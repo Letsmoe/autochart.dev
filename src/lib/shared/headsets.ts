@@ -18,6 +18,16 @@ export interface HeadsetSong {
 	sha256: string;
 }
 
+/** A level in progress, as a headset sees it. */
+export interface HeadsetLevel {
+	id: string;
+	/** Goes up with every change. */
+	revision: number;
+	songName: string;
+	songAuthorName: string;
+	hasSong: boolean;
+}
+
 export const headsetLimits = {
 	headsets: 5,
 	songs: 200,

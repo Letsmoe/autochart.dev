@@ -16,7 +16,8 @@ test('links a headset, which then gets the songs of the account', async ({ page,
 
 	await page.goto('/my-levels');
 	await page.getByRole('navigation', { name: 'Add a level' }).getByText('Headset').click();
-	await page.getByLabel('Code').fill(code);
+	await page.getByLabel('Character 1 of 8').pressSequentially(code);
+	await expect(page.getByLabel('Character 8 of 8')).toHaveValue(code.slice(-1));
 	await page.getByRole('button', { name: 'Link', exact: true }).click();
 	await expect(page.getByText('Your headset goes on by itself.')).toBeVisible();
 

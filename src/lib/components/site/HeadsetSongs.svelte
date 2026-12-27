@@ -1,9 +1,8 @@
-<!-- @component The songs an account keeps for its headsets, with a tile that uploads more. -->
+<!-- @component The songs an account keeps for its headsets, with a button that uploads more. -->
 <script lang="ts">
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import { invalidateAll } from '$app/navigation';
-	import { ProgressBar, showToast } from '#lib/components/ui/index.ts';
-	import MenuTile from '#lib/menu/MenuTile.svelte';
+	import { Button, ProgressBar, showToast } from '#lib/components/ui/index.ts';
 	import { headsetLimits, headsetSongsPath, type HeadsetSong } from '#lib/shared/headsets.ts';
 	import { send, sendFile } from './siteRequest.ts';
 
@@ -37,7 +36,7 @@
 	}
 </script>
 
-<div class="flex flex-col gap-4">
+<section class="lean-right panel flex min-w-0 flex-col" aria-labelledby="songs-heading">
 	<input
 		bind:this={picker}
 		type="file"
@@ -47,29 +46,30 @@
 		aria-label="Song files"
 		onchange={upload}
 	/>
-	{#if uploading}
-		<section class="panel" aria-label="Uploading">
-			<ProgressBar label={uploading.name} fraction={(uploading.done + 0.5) / uploading.count} />
-		</section>
-	{:else}
-		<MenuTile
-			label="Add songs"
-			hint="MP3, OGG, FLAC, WAV or M4A"
-			color="red"
-			icon={PlusIcon}
+	<div class="mb-3 flex items-start justify-between gap-4">
+		<div>
+			<h2 id="songs-heading" class="text-2xl">Songs</h2>
+			<p class="text-sm text-muted tabular-nums">
+				{Math.round(usedMegabytes)} of {headsetLimits.totalBytes / 1_000_000} MB used
+			</p>
+		</div>
+		<Button
+			variant="danger"
+			size="small"
+			class="shrink-0"
+			title="MP3, OGG, FLAC, WAV or M4A"
+			disabled={uploading !== undefined}
 			onclick={() => picker?.click()}
-		/>
+		>
+			<PlusIcon weight="bold" class="size-4" aria-hidden="true" />
+			Add songs
+		</Button>
+	</div>
+	{#if uploading}
+		<div class="mb-3" role="group" aria-label="Uploading">
+			<ProgressBar label={uploading.name} fraction={(uploading.done + 0.5) / uploading.count} />
+		</div>
 	{/if}
-	<p class="panel text-sm text-muted">
-		Only you and your headsets get these songs back. Your headset turns them into levels by itself.
-	</p>
-</div>
-
-<section class="lean-right panel flex min-w-0 flex-col" aria-labelledby="songs-heading">
-	<h2 id="songs-heading" class="text-2xl">Songs</h2>
-	<p class="mb-3 text-sm text-muted tabular-nums">
-		{Math.round(usedMegabytes)} of {headsetLimits.totalBytes / 1_000_000} MB used
-	</p>
 	<ul class="scroll-box flex flex-col gap-1">
 		{#each songs as song (song.id)}
 			<li class="flex items-center gap-3 border-t border-line py-2 first:border-t-0">
@@ -91,4 +91,7 @@
 			<li class="text-muted">Nothing here yet.</li>
 		{/each}
 	</ul>
+	<p class="mt-3 border-t border-line pt-3 text-sm text-muted">
+		Only you and your headsets get these songs back. Your headset fetches them by itself.
+	</p>
 </section>

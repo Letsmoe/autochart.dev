@@ -78,8 +78,9 @@
 		</li>
 		<li>
 			<strong>Your headsets, if you link any:</strong> when each was linked and last seen, and the songs
-			you upload for them, with a fingerprint of their sound. If you switch on "Save to account" in the
-			mod, it also uploads the songs on your headset. Only you and your headsets get them back.
+			you upload for them, with a fingerprint of their sound. Your headsets also fetch your unfinished
+			levels. If you switch on saving to your account in the mod, it also uploads the songs on your headset
+			and the levels it made, which become unfinished levels. Only you and your headsets get them back.
 		</li>
 		<li><strong>Hotkeys:</strong> those you choose in the editor.</li>
 	</ul>

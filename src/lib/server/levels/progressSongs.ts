@@ -10,6 +10,9 @@ import { blockedSongStatus } from '#lib/shared/blockedSongs.ts';
 import { progressLimits } from '#lib/shared/levelsInProgress.ts';
 import { userRecord } from './levelRecords';
 
+/** Whose level it is. */
+export type Owner = Pick<SessionUser, 'id'>;
+
 function megabytes(bytes: number): number {
 	return bytes / 1_000_000;
 }
@@ -23,14 +26,8 @@ export class ProgressSongs {
 	) {}
 
 	/** Keeps the song of a level that is in the account already. */
-	async keep(user: SessionUser, record: RecordId, upload: Uint8Array): Promise<void> {
-		const song = withoutSongTags(upload);
-		if (!song) throw new RequestError(422, 'The song has to be an Ogg Vorbis file.');
-		if (song.length > progressLimits.songBytes) {
-			const limit = megabytes(progressLimits.songBytes);
-			throw new RequestError(413, `Songs of up to ${limit} MB are kept in your account.`);
-		}
-		await this.assertAllowed(hashContent(song));
+	async keep(user: Owner, record: RecordId, upload: Uint8Array): Promise<void> {
+		const song = await this.accepted(upload);
 		await this.files.withLock(async () => {
 			const songHash = await this.previousHash(user, record);
 			await this.assertRoom(user, record, song.length);
@@ -42,7 +39,13 @@ export class ProgressSongs {
 		});
 	}
 
-	async load(user: SessionUser, record: RecordId): Promise<Uint8Array | undefined> {
+	/** Refuses as `keep` would, for a level that may not be in the account yet. */
+	async assertKeepable(user: Owner, record: RecordId, upload: Uint8Array): Promise<void> {
+		const song = await this.accepted(upload);
+		await this.assertRoom(user, record, song.length);
+	}
+
+	async load(user: Owner, record: RecordId): Promise<Uint8Array | undefined> {
 		const hash = await this.previousHash(user, record);
 		if (!hash) return undefined;
 		await this.assertAllowed(hash);
@@ -63,6 +66,18 @@ export class ProgressSongs {
 		});
 	}
 
+	/** As it is stored: without tags. */
+	private async accepted(upload: Uint8Array): Promise<Uint8Array> {
+		const song = withoutSongTags(upload);
+		if (!song) throw new RequestError(422, 'The song has to be an Ogg Vorbis file.');
+		if (song.length > progressLimits.songBytes) {
+			const limit = megabytes(progressLimits.songBytes);
+			throw new RequestError(413, `Songs of up to ${limit} MB are kept in your account.`);
+		}
+		await this.assertAllowed(hashContent(song));
+		return song;
+	}
+
 	private async assertAllowed(hash: string): Promise<void> {
 		if (!(await this.isRefused(hash))) return;
 		throw new RequestError(
@@ -71,7 +86,7 @@ export class ProgressSongs {
 		);
 	}
 
-	private async previousHash(user: SessionUser, record: RecordId): Promise<string | undefined> {
+	private async previousHash(user: Owner, record: RecordId): Promise<string | undefined> {
 		const level = await queryFirst<{ songHash?: string }>(
 			this.surreal,
 			surql`SELECT songHash FROM ${record} WHERE owner = ${userRecord(user.id)}`
@@ -80,7 +95,7 @@ export class ProgressSongs {
 		return level.songHash;
 	}
 
-	private async assertRoom(user: SessionUser, record: RecordId, bytes: number): Promise<void> {
+	private async assertRoom(user: Owner, record: RecordId, bytes: number): Promise<void> {
 		const sizes = await queryRows<number>(
 			this.surreal,
 			surql`SELECT VALUE songBytes FROM levelInProgress

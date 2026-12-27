@@ -6,6 +6,7 @@ import { connectDatabase } from './db/client';
 import { runMigrations } from './db/migrate';
 import { removeEditorSettings } from './editorSettings';
 import { FeedbackIssues } from './feedback/feedbackIssues';
+import { HeadsetLevels } from './headsets/headsetLevels';
 import { Headsets } from './headsets/headsets';
 import { HeadsetSongs } from './headsets/headsetSongs';
 import { CommentService } from './levels/comments';
@@ -41,6 +42,7 @@ export interface Services {
 	levelsInProgress: LevelsInProgress;
 	headsets: Headsets;
 	headsetSongs: HeadsetSongs;
+	headsetLevels: HeadsetLevels;
 	ratings: RatingService;
 	comments: CommentService;
 	takedowns: TakedownService;
@@ -131,6 +133,9 @@ export async function startServices(environment: Environment, framework: BetterA
 	const headsetSongs = new HeadsetSongs(surreal, songFiles, (fingerprint) =>
 		levels.isRecordingRefused(fingerprint)
 	);
+	const headsetLevels = new HeadsetLevels(levelsInProgress, (fingerprint) =>
+		levels.isRecordingRefused(fingerprint)
+	);
 	const ratings = new RatingService(surreal);
 	const comments = new CommentService(surreal);
 	const mailer = createMailer(settings.mail);
@@ -160,6 +165,7 @@ export async function startServices(environment: Environment, framework: BetterA
 		levelsInProgress,
 		headsets,
 		headsetSongs,
+		headsetLevels,
 		ratings,
 		comments,
 		takedowns,
