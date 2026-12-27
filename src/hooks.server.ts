@@ -19,7 +19,7 @@ import { applySecurityHeaders } from '#lib/server/security/headers.ts';
 /** Everything is small but levels, sabers, shapes and songs. */
 const ordinaryBodyBytes = 200_000;
 const uploadPath =
-	/^(\/api\/levels(-in-progress)?(\/[^/]+(\/song)?)?|\/api\/sabers|\/api\/shapes|\/api\/headset-songs|\/api\/v1\/headset\/songs|\/admin\/songs)$/;
+	/^(\/api\/levels(-in-progress)?(\/[^/]+(\/song)?)?|\/api\/sabers|\/api\/shapes|\/api\/headset-songs|\/api\/v1\/headset\/(songs|levels\/[^/]+)|\/admin\/songs)$/;
 
 export const init: ServerInit = async () => {
 	if (building) return;

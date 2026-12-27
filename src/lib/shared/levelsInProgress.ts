@@ -24,7 +24,7 @@ export const progressLimits = {
 	coverBytes: 60_000,
 	songBytes: 30_000_000,
 	songBytesPerUser: 500_000_000,
-	levelsPerUser: 50
+	levelsPerUser: 200
 };
 
 export const progressPath = '/api/levels-in-progress';

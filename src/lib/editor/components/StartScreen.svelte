@@ -120,23 +120,25 @@
 		{/key}
 	{:else}
 		<div
-			class="room fills my-auto grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:13deg] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.2fr)_minmax(0,1fr)] fit:items-center fit:pb-6"
+			class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:3deg] lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] fit:pb-6"
 		>
-			<div class="lean-left flex min-w-0 flex-col max-lg:order-3">
+			<div class="lean-left flex min-w-0 flex-col max-lg:order-2">
 				<LevelsInProgress title="Continue where you left off" class="scroll-box">
 					{#snippet empty()}
-						<p class="text-muted">Nothing unfinished. What you make here waits here.</p>
+						<p class="text-muted">
+							Nothing unfinished. Drop a song anywhere in this window to begin; what you make waits
+							here.
+						</p>
 					{/snippet}
 				</LevelsInProgress>
 			</div>
 
-			<div class="grid gap-3">
+			<div class="lean-right flex min-w-0 flex-col gap-3">
 				<MenuTile
-					label="Drop a song"
-					hint="or click to choose one"
-					color="red"
-					class="drop-tile"
 					icon={MusicNotesIcon}
+					label="Drop a song"
+					color="red"
+					small
 					onclick={() => picker?.click()}
 				/>
 				<MenuTile
@@ -146,12 +148,11 @@
 					small
 					onclick={() => picker?.click()}
 				/>
+				<section class="panel scroll-box" aria-labelledby="steps-heading">
+					<h2 id="steps-heading" class="mb-3 text-2xl">How it works</h2>
+					<StepList {steps} />
+				</section>
 			</div>
-
-			<section class="lean-right panel scroll-box" aria-labelledby="steps-heading">
-				<h2 id="steps-heading" class="mb-3 text-2xl">How it works</h2>
-				<StepList {steps} />
-			</section>
 		</div>
 	{/if}
 </EditorFrame>
@@ -163,10 +164,6 @@
 {/if}
 
 <style>
-	div > :global(.drop-tile.drop-tile) {
-		height: clamp(10rem, 100vh - 26rem, 20rem);
-	}
-
 	.drop-here {
 		position: fixed;
 		inset: 0.75rem;

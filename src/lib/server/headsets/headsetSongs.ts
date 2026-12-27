@@ -41,7 +41,7 @@ function storedName(fileName: string): string {
 	return name || 'Song';
 }
 
-async function fingerprintOf(song: Uint8Array): Promise<Uint32Array> {
+export async function fingerprintOf(song: Uint8Array): Promise<Uint32Array> {
 	try {
 		return (await listenTo(song)).fingerprint;
 	} catch (error) {

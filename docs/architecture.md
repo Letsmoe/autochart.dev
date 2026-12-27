@@ -118,13 +118,16 @@ Signing in is optional in the mod. A linked headset sends `Authorization: Bearer
 - `GET /api/v1/headset` answers `{ accountName, songs: { id, name, extension, bytes, sha256 }[] }`.
 - `GET /api/v1/headset/songs/<id>` answers with the song file, `451` if it is blocked.
 - `POST /api/v1/headset/songs?name=` takes a song file as its body.
+- `GET /api/v1/headset/levels` answers `{ accountId, levels: { id, revision, songName, songAuthorName, hasSong }[] }`: the account's levels in progress.
+- `GET /api/v1/headset/levels/<id>` answers with the zip of the level with its song, `404` without one in the account, `451` if it is blocked.
+- `POST /api/v1/headset/levels/<id>?basedOn=<revision>` takes such a zip as its body, at most 40 MB, and answers `{ revision }`. `basedOn` is 0 for a new level, whose id the headset makes up (32 hexadecimal digits). `409` means the level was changed somewhere else; an upload that the account has already is answered with its revision.
 - `POST /api/v1/headset/unlink` ends the link.
 
 The page `/headset` uses `POST /api/headset-songs?name=` and `DELETE /api/headset-songs/<id>`.
 
 ## Headsets
 
-`src/lib/server/headsets/` links headsets to accounts and keeps the songs that go to them. The headset shows a short code, its owner enters it on `/headset`, and the headset then fetches its token with the secret only it knows. The database holds hashes of secrets and tokens. A headset can only list, fetch and add songs and unlink itself.
+`src/lib/server/headsets/` links headsets to accounts and keeps the songs that go to them. The headset shows a short code, its owner enters it on `/headset`, and the headset then fetches its token with the secret only it knows. The database holds hashes of secrets and tokens. A headset can only list, fetch and add songs and levels in progress of its account (`headsetLevels.ts`, see "Levels in progress") and unlink itself. It cannot delete either.
 
 The song files share the storage with those of levels in progress (`songs/accountSongFiles.ts`): a file goes when neither a level in progress nor a song for headsets refers to it. Songs that a notice or a moderator stands against are not taken and not handed out.
 

@@ -6,7 +6,6 @@ import { RecordId, surql, type Surreal } from 'surrealdb';
 import { LevelError, readLevel, summarizeLevel, writeLevel } from '#lib/level/index.ts';
 import type { Level } from '#lib/level/index.ts';
 import { unzip } from '#lib/level/zip.ts';
-import type { SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { levelLimits } from '#lib/shared/catalogue.ts';
@@ -17,7 +16,7 @@ import {
 	type LevelInProgress
 } from '#lib/shared/levelsInProgress.ts';
 import { userRecord } from './levelRecords';
-import type { ProgressSongs } from './progressSongs';
+import type { Owner, ProgressSongs } from './progressSongs';
 
 export interface ProgressUpload {
 	content: Uint8Array;
@@ -137,7 +136,7 @@ export class LevelsInProgress {
 	}
 
 	/** Resolves to the new revision. Refuses with 409 if the level has changed since `basedOn`. */
-	async save(user: SessionUser, id: string, upload: ProgressUpload): Promise<number> {
+	async save(user: Owner, id: string, upload: ProgressUpload): Promise<number> {
 		const record = progressRecord(id);
 		const { cover, publishedId, basedOn } = upload;
 		const inspected = await inspect(upload.content);
@@ -163,7 +162,7 @@ export class LevelsInProgress {
 		return changes.revision;
 	}
 
-	async content(user: SessionUser, id: string): Promise<StoredContent> {
+	async content(user: Owner, id: string): Promise<StoredContent> {
 		const found = await queryFirst<{
 			content: ArrayBuffer;
 			revision: number;
@@ -178,7 +177,7 @@ export class LevelsInProgress {
 		return { content: new Uint8Array(found.content), revision, publishedId };
 	}
 
-	async cover(user: SessionUser, id: string): Promise<Uint8Array | undefined> {
+	async cover(user: Owner, id: string): Promise<Uint8Array | undefined> {
 		const found = await queryFirst<{ cover?: ArrayBuffer }>(
 			this.surreal,
 			surql`SELECT cover FROM ${progressRecord(id)} WHERE owner = ${userRecord(user.id)}`
@@ -187,15 +186,19 @@ export class LevelsInProgress {
 		return new Uint8Array(found.cover);
 	}
 
-	async keepSong(user: SessionUser, id: string, song: Uint8Array): Promise<void> {
+	async keepSong(user: Owner, id: string, song: Uint8Array): Promise<void> {
 		await this.songs.keep(user, progressRecord(id), song);
 	}
 
-	async song(user: SessionUser, id: string): Promise<Uint8Array | undefined> {
+	async assertSongKeepable(user: Owner, id: string, song: Uint8Array): Promise<void> {
+		await this.songs.assertKeepable(user, progressRecord(id), song);
+	}
+
+	async song(user: Owner, id: string): Promise<Uint8Array | undefined> {
 		return this.songs.load(user, progressRecord(id));
 	}
 
-	async remove(user: SessionUser, id: string): Promise<void> {
+	async remove(user: Owner, id: string): Promise<void> {
 		const record = progressRecord(id);
 		const owned = await this.recordsOf(user.id);
 		if (owned.some((other) => other.equals(record))) await this.songs.deleteLevels([record]);
@@ -213,7 +216,7 @@ export class LevelsInProgress {
 		);
 	}
 
-	private async assertRoom(user: SessionUser, record: RecordId, bytes: number): Promise<void> {
+	private async assertRoom(user: Owner, record: RecordId, bytes: number): Promise<void> {
 		const sizes = await queryRows<number>(
 			this.surreal,
 			surql`SELECT VALUE contentBytes FROM levelInProgress
@@ -228,7 +231,7 @@ export class LevelsInProgress {
 		);
 	}
 
-	private async create(user: SessionUser, record: RecordId, changes: object): Promise<void> {
+	private async create(user: Owner, record: RecordId, changes: object): Promise<void> {
 		const owner = userRecord(user.id);
 		const owned = await this.recordsOf(user.id);
 		if (owned.length >= progressLimits.levelsPerUser) {
