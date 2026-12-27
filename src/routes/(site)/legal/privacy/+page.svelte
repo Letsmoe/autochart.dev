@@ -182,6 +182,9 @@
 			{#if data.posthogKey}
 				If you object to the usage statistics, that is kept there too.
 			{/if}
+			{#if data.googleClientId}
+				So is that you have chosen to sign in through Google, to offer it again.
+			{/if}
 		</li>
 	</ul>
 {/snippet}
@@ -255,8 +258,12 @@
 		{/if}
 		{#if signInServices}
 			<li>
-				<strong>{signInServices},</strong> only if you choose to sign in there: the service then learns
-				that you use this site.
+				<strong>{signInServices},</strong> only if you choose to sign in there: the service then
+				learns that you use this site.
+				{#if data.googleClientId}
+					Once you have chosen Google in a browser, Google's sign-in banner loads there while you
+					are signed out, so Google sees which of our pages you open then.
+				{/if}
 			</li>
 		{/if}
 	</ul>

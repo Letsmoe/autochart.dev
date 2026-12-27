@@ -37,16 +37,29 @@ export default defineConfig({
 				mode: 'auto',
 				directives: {
 					'default-src': ['self'],
-					// WebAssembly for generation; Turnstile is Cloudflare's bot check
-					'script-src': ['self', 'wasm-unsafe-eval', 'blob:', 'https://challenges.cloudflare.com'],
-					'style-src': ['self', 'unsafe-inline'],
+					// WebAssembly for generation; Turnstile is Cloudflare's bot check. Google's addresses are for its
+					// sign-in banner, see `googleBanner.ts`
+					'script-src': [
+						'self',
+						'wasm-unsafe-eval',
+						'blob:',
+						'https://challenges.cloudflare.com',
+						'https://accounts.google.com/gsi/client'
+					],
+					'style-src': ['self', 'unsafe-inline', 'https://accounts.google.com/gsi/style'],
 					'img-src': ['self', 'data:', 'blob:'],
 					'media-src': ['self', 'blob:'],
 					'font-src': ['self', 'data:'],
 					// PostHog takes the usage statistics, see `src/lib/analytics`
-					'connect-src': ['self', 'blob:', 'data:', 'https://eu.i.posthog.com'],
+					'connect-src': [
+						'self',
+						'blob:',
+						'data:',
+						'https://eu.i.posthog.com',
+						'https://accounts.google.com/gsi/'
+					],
 					'worker-src': ['self', 'blob:'],
-					'frame-src': ['https://challenges.cloudflare.com'],
+					'frame-src': ['https://challenges.cloudflare.com', 'https://accounts.google.com/gsi/'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'form-action': ['self'],

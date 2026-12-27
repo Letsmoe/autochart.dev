@@ -10,6 +10,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
 		user: visitorOf(locals),
 		turnstileSiteKey: turnstile?.siteKey,
 		signInProviders,
+		googleClientId: social.google?.clientId,
 		donationUrl
 	};
 };

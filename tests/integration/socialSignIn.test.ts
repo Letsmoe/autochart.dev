@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { surql } from 'surrealdb';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hasPassword } from '#lib/server/auth/accounts.ts';
@@ -102,6 +103,74 @@ describe('signing in through GitHub', () => {
 		const response = await signInWithGithub('198.51.100.33');
 
 		expect(response.headers.get('location')).toContain('error=ACCOUNT_SUSPENDED');
+	});
+});
+
+const googleKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+
+/** What Google's banner hands to the site, signed by `googleKeys`. */
+function googleIdToken(email: string, audience = 'test-google-client'): string {
+	const now = Math.floor(Date.now() / 1000);
+	const claims = {
+		iss: 'https://accounts.google.com',
+		aud: audience,
+		sub: `google-${email}`,
+		email,
+		email_verified: true,
+		name: 'Player',
+		iat: now,
+		exp: now + 600
+	};
+	const signed = [{ alg: 'RS256', kid: 'test-key' }, claims]
+		.map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+		.join('.');
+	const signature = sign('RSA-SHA256', Buffer.from(signed), googleKeys.privateKey);
+	return `${signed}.${signature.toString('base64url')}`;
+}
+
+function publishGoogleKeys() {
+	const key = { ...googleKeys.publicKey.export({ format: 'jwk' }), kid: 'test-key', alg: 'RS256' };
+	const passOn = globalThis.fetch;
+	vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
+		const { hostname } = new URL(new Request(input).url);
+		if (hostname !== 'www.googleapis.com') return passOn(input, init);
+		return Promise.resolve(Response.json({ keys: [key] }));
+	});
+}
+
+function useGoogleBanner(idToken: string, address: string): Promise<Response> {
+	const headers = { 'x-autochart-client-address': address };
+	return harness.request('/api/auth/one-tap/callback', { idToken }, headers);
+}
+
+describe("Google's banner", () => {
+	it('signs in to the account with the address', async () => {
+		const email = 'banner@example.org';
+		actAsGithub({ id: 5, name: 'Player', email, verified: true });
+		await signInWithGithub('198.51.100.34');
+		publishGoogleKeys();
+		const response = await useGoogleBanner(googleIdToken(email), '198.51.100.34');
+
+		expect(response.status).toBe(200);
+		expect(sessionCookie(response)).toContain('session_token');
+	});
+
+	it('creates no account, as nobody has seen the terms', async () => {
+		const email = 'newcomer@example.org';
+		publishGoogleKeys();
+		const response = await useGoogleBanner(googleIdToken(email), '198.51.100.35');
+
+		expect(response.status).toBe(401);
+		expect(await userWith(email)).toBeUndefined();
+	});
+
+	it('refuses what Google signed for another site', async () => {
+		publishGoogleKeys();
+		const idToken = googleIdToken('banner@example.org', 'another-client');
+		const response = await useGoogleBanner(idToken, '198.51.100.36');
+
+		expect(response.status).toBe(400);
+		expect(sessionCookie(response)).not.toContain('session_token=');
 	});
 });
 
