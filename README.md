@@ -86,6 +86,7 @@ Secrets, under Settings → Secrets and variables → Actions:
 | `TUNNEL_TOKEN`                                                                                                              | The Cloudflare Tunnel, see below                                |
 | `BETTER_AUTH_SECRET`, `SURREALDB_PASSWORD`, `SURREALDB_ROOT_PASSWORD`                                                       | Random values                                                   |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`                                                      | Uploaded files                                                  |
+| `BACKUP_R2_ACCESS_KEY_ID`, `BACKUP_R2_SECRET_ACCESS_KEY`                                                                    | The daily backup, see below                                     |
 | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                               | Mail                                                            |
 | `OPERATOR_*`, `AGENT_*`, `MAIL_PROVIDER`, `TERMS_DATE`                                                                      | The legal pages, see step 2 above                               |
 | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET`              | Optional: sign-in. GitHub allows no names that begin `GITHUB_`  |
@@ -196,22 +197,35 @@ records are for, for example `AutoChart <no-reply@autochart.dev>`.
 
 ### Backup and restore
 
-Two things hold data: the database and the bucket. Copy the bucket with a tool for S3 storage, for
-example `rclone sync`, after the export of the database; then the copy has every file the export
-names, unless it was deleted in between. Back up daily, and delete backups after 30 days: the privacy
-notice promises that.
+With `COMPOSE_PROFILES=backup` the service `backup` exports the database every night to an R2
+bucket of its own. If that fails, `OPERATOR_EMAIL` gets a mail. The workflow “Deploy” also makes a backup
+before it starts the new version, and stops if that fails. By hand:
+
+```sh
+docker compose run --rm --no-deps backup node server/backup.js --once
+```
+
+1. Create a second private bucket in the same jurisdiction as the first, with a rule that deletes
+   the backups, as the privacy notice promises to do that within 30 days, and one that keeps them from
+   being deleted earlier:
+
+   ```sh
+   bunx wrangler r2 bucket create autochart-backups -J eu
+   bunx wrangler r2 bucket lifecycle add autochart-backups delete-after-29-days "" --expire-days 29 -J eu
+   bunx wrangler r2 bucket lock add autochart-backups keep-28-days "" --retention-days 28 -J eu
+   ```
+
+2. Create an API token with "Object Read & Write" for this bucket only, and set `BACKUP_R2_BUCKET`,
+   `BACKUP_R2_ACCESS_KEY_ID` and `BACKUP_R2_SECRET_ACCESS_KEY`.
+
+The uploaded files are not part of it: R2 keeps several copies of each, but a file that is deleted is
+gone.
+
+To restore, download a backup from the bucket and unpack it with `gunzip` to `database.surql`.
+Restore into an empty volume, `down -v` deletes the current database.
 
 ```sh
 set -a; . ./.env; set +a
-docker compose exec -T surrealdb /surreal export --log none -e http://127.0.0.1:8000 \
-  -u "$SURREALDB_ROOT_USERNAME" -p "$SURREALDB_ROOT_PASSWORD" \
-  --ns "$SURREALDB_NAMESPACE" --db "$SURREALDB_DATABASE" - > database.surql
-```
-
-Restore into an empty volume, and copy missing files back into the bucket. `down -v` deletes the
-current database.
-
-```sh
 docker compose down -v
 docker compose up -d --wait surrealdb
 docker compose cp database.surql surrealdb:/data/restore.surql
