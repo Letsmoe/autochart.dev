@@ -35,7 +35,9 @@ jobs:
           SITE_SURREALDB_ROOT_USERNAME: root
           SITE_SURREALDB_ROOT_PASSWORD: ${{ secrets.SURREALDB_ROOT_PASSWORD }}
           SITE_SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SITE_SMTP_PORT: '587'
+          # Encrypted from the start; Hetzner blocks the usual port 465
+          SITE_SMTP_PORT: '2465'
+          SITE_SMTP_SECURE: 'true'
           SITE_SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SITE_SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           SITE_MAIL_FROM: AutoChart <no-reply@autochart.dev>
