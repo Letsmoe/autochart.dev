@@ -5,6 +5,7 @@ import { adminAction, fullAdminAction, type AdminForm } from '#lib/server/admin/
 import { permissionsOf, setRole } from '#lib/server/admin/team.ts';
 import { services } from '#lib/server/app.ts';
 import { isAdmin, may, requirePermission, type SessionUser } from '#lib/server/auth/guards.ts';
+import { mayUploadInBulk, setBulkUploads } from '#lib/server/levels/bulkUploads.ts';
 import { listLevelsOfOwner } from '#lib/server/levels/levelRecords.ts';
 import { parsePage } from '#lib/server/moderation/reportQueue.ts';
 import {
@@ -31,6 +32,12 @@ async function roleFor(viewer: SessionUser, { id, role }: AdminAccount) {
 	return { role, permissions: await permissionsOf(services().surreal, id) };
 }
 
+/** Only full admins get to know and to decide it. */
+async function bulkUploadsFor(viewer: SessionUser, accountId: string) {
+	if (!isAdmin(viewer)) return undefined;
+	return { allowed: await mayUploadInBulk(services().surreal, accountId) };
+}
+
 export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const viewer = requirePermission(locals, 'accounts');
 	const { surreal } = services();
@@ -46,6 +53,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			featuredHidden: profile.featuredHidden,
 			featuredOptOut: profile.featuredOptOut
 		},
+		bulkUploads: await bulkUploadsFor(viewer, account.id),
 		strikes: await strikesFor(viewer, account.id),
 		levels: await listLevelsOfOwner(surreal, account.id, false),
 		sabers: await listSabersOfOwner(surreal, account.id, 'saber'),
@@ -75,6 +83,12 @@ function changeRole({ decision, form }: AdminForm) {
 
 export const actions: Actions = {
 	role: fullAdminAction(changeRole),
+	allowBulkUploads: fullAdminAction(({ decision }) =>
+		setBulkUploads(services().surreal, decision, true)
+	),
+	stopBulkUploads: fullAdminAction(({ decision }) =>
+		setBulkUploads(services().surreal, decision, false)
+	),
 	removePicture: adminAction('profiles', ({ decision }) => clearPicture(decision)),
 	removeBio: adminAction('profiles', ({ decision }) => clearBio(decision)),
 	hideFeatured: adminAction('profiles', ({ decision }) => setFeaturedHidden(decision, true)),

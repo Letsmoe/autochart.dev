@@ -1,7 +1,7 @@
 /**
  * Headsets linked to accounts. A headset shows a code, its owner enters it on the site while signed in, and the
- * headset gets a token for it. The token opens the account's songs for headsets and nothing else. Only hashes of
- * secrets are stored.
+ * headset gets a token for it. The token opens what the routes under `/api/v1/headset` offer and nothing else.
+ * Only hashes of secrets are stored.
  */
 import { randomBytes } from 'node:crypto';
 import { RecordId, surql, type Surreal } from 'surrealdb';

@@ -14,9 +14,13 @@ import type { BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { createLock } from '#lib/server/storage/lock.ts';
 import { levelLimits } from '#lib/shared/catalogue.ts';
 import { isOwner } from './access';
+import { mayUploadInBulk } from './bulkUploads';
 import { inspectArchive, type LevelArchive } from './levelArchive';
 import type { LevelDetails } from './levelInput';
 import { findLevel, levelRecord, userRecord, type LevelRow } from './levelRecords';
+
+/** The account that a new level belongs to. */
+type LevelOwner = Pick<SessionUser, 'id'>;
 
 /** What a version of a level refers to. */
 interface VersionFiles {
@@ -83,7 +87,7 @@ export class LevelService {
 	}
 
 	/** `archive` is the level as it was uploaded. */
-	async publish(owner: SessionUser, details: LevelDetails, archive: Uint8Array): Promise<string> {
+	async publish(owner: LevelOwner, details: LevelDetails, archive: Uint8Array): Promise<string> {
 		await this.assertBelowLevelLimit(owner);
 		const content = await inspectArchive(archive);
 		return this.withFileLock(async () => {
@@ -200,7 +204,8 @@ export class LevelService {
 		return { ...details, searchText: searchText(details, summary) };
 	}
 
-	private async assertBelowLevelLimit(owner: SessionUser): Promise<void> {
+	private async assertBelowLevelLimit(owner: LevelOwner): Promise<void> {
+		if (await mayUploadInBulk(this.surreal, owner.id)) return;
 		const levels = await queryRows(
 			this.surreal,
 			surql`SELECT VALUE id FROM level WHERE owner = ${userRecord(owner.id)}`
@@ -210,7 +215,7 @@ export class LevelService {
 		}
 	}
 
-	private async store(user: SessionUser, content: LevelArchive): Promise<StoredArchive> {
+	private async store(user: LevelOwner, content: LevelArchive): Promise<StoredArchive> {
 		const { summary, aiGenerated, archive, song, thumbnail } = content;
 		const sameSongs = await this.songs.findSame(song.fingerprint);
 		await this.staydown.assertAllowed(user.id, [song.hash, ...sameSongs]);
@@ -227,7 +232,7 @@ export class LevelService {
 
 	private async createLevel(
 		id: string,
-		owner: SessionUser,
+		owner: LevelOwner,
 		details: LevelDetails,
 		stored: StoredArchive
 	): Promise<void> {

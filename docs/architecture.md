@@ -123,13 +123,14 @@ Signing in is optional in the mod. A linked headset sends `Authorization: Bearer
 - `POST /api/v1/headset/levels/<id>?basedOn=<revision>` takes such a zip as its body, at most 40 MB, and answers `{ revision }`. `basedOn` is 0 for a new level, whose id the headset makes up (32 hexadecimal digits). `409` means the level was changed somewhere else; an upload that the account has already is answered with its revision.
 - `POST /api/v1/headset/levels/<id>/merged` with `{ revision, into }` removes a level whose difficulties are all in the level `into`. `409` if it was changed since that revision, is linked to a published level or holds something else.
 - `GET /api/v1/headset/ranking`, `POST /api/v1/headset/plays/tickets` and `POST /api/v1/headset/plays` are for sending results, `GET /api/v1/levels/<id>/leaderboard` for showing them. See `rankings.md`.
+- `POST /api/v1/headset/published` publishes a level and answers `201 { id }`. It takes the form of `POST /api/levels` with the site as `Origin`, and is for scripts of accounts for which an admin switched on “Bulk uploads” (`levels/bulkUploads.ts`); others get `403`.
 - `POST /api/v1/headset/unlink` ends the link.
 
 The page `/headset` uses `POST /api/headset-songs?name=` and `DELETE /api/headset-songs/<id>`.
 
 ## Headsets
 
-`src/lib/server/headsets/` links headsets to accounts and keeps the songs that go to them. The headset shows a short code, its owner enters it on `/headset`, and the headset then fetches its token with the secret only it knows. The database holds hashes of secrets and tokens. A headset can only list, fetch and add songs and levels in progress of its account (`headsetLevels.ts`, see "Levels in progress") and unlink itself. It cannot delete songs, and of the levels only those it has made a part of another one: a headset generates one difficulty at a time and saves those of a song as one level.
+`src/lib/server/headsets/` links headsets to accounts and keeps the songs that go to them. The headset shows a short code, its owner enters it on `/headset`, and the headset then fetches its token with the secret only it knows. The database holds hashes of secrets and tokens. A headset can only list, fetch and add songs and levels in progress of its account (`headsetLevels.ts`, see "Levels in progress") and unlink itself; only that of an account with bulk uploads can publish. It cannot delete songs, and of the levels only those it has made a part of another one: a headset generates one difficulty at a time and saves those of a song as one level.
 
 The song files share the storage with those of levels in progress (`songs/accountSongFiles.ts`): a file goes when neither a level in progress nor a song for headsets refers to it. Songs that a notice or a moderator stands against are not taken and not handed out.
 

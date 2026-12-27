@@ -84,7 +84,8 @@ it('keeps what a used database holds, and rates the levels that were there', asy
 		'0016_friends',
 		'0017_activity',
 		'0018_ranking_numbers',
-		'0019_movement_training'
+		'0019_movement_training',
+		'0020_bulk_uploads'
 	]);
 	expect(await readAll()).toEqual(known);
 
