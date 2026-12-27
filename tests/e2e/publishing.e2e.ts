@@ -105,7 +105,7 @@ test('sign up, publish, find, watch, download, edit, report and hide a level', a
 		await expect(author.locator('dt:text-is("Downloads") + dd')).toHaveText('1');
 		const profilePath = new URL(author.url()).pathname;
 
-		await menu.getByRole('link', { name: 'My levels' }).click();
+		await menu.getByRole('link', { name: 'Create' }).click();
 		const own = author.getByRole('listitem').filter({ hasText: title });
 		await expect(own).toContainText('Public');
 		await expect(own).toContainText(/1\s*thumbs up/);

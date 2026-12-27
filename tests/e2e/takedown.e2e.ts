@@ -2,6 +2,7 @@ import { grantAdmin, joinAndConfirm, mailedLink } from '../support/browserAccoun
 import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
 import { publishLevel } from '../support/publishing';
+import { skipIntroductions } from './editing';
 
 test('take a level down with a notice, answer it and reject it', async ({ newContext }) => {
 	test.setTimeout(90_000);
@@ -13,6 +14,7 @@ test('take a level down with a notice, answer it and reject it', async ({ newCon
 	const sender = await (await newContext()).newPage();
 	const operator = await (await newContext()).newPage();
 
+	await skipIntroductions(author);
 	await joinAndConfirm(author, 'Maker', authorAddress);
 	const levelPath = await publishLevel(author, title);
 
@@ -38,7 +40,7 @@ test('take a level down with a notice, answer it and reject it', async ({ newCon
 	});
 
 	await test.step('the author can go on editing, but not publish the song', async () => {
-		await author.goto('/my-levels');
+		await author.goto('/editor');
 		await author.getByRole('link', { name: 'Edit the charts' }).click();
 		await expect(author.getByRole('heading', { name: 'Add the song' })).toBeVisible();
 

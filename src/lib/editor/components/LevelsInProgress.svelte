@@ -131,10 +131,6 @@
 			{/if}
 			<span class="sr-only">{placeOf(level)}</span>
 		</span>
-		<span class="continue menu-text" aria-hidden="true">
-			<PlayIcon weight="fill" class="size-5" />
-			Continue
-		</span>
 		<span class="names">
 			<span class="menu-text block truncate pt-1 pr-1 text-2xl">{nameOf(level)}</span>
 			<span class="block truncate text-sm text-white/75">
@@ -155,6 +151,12 @@
 				<span class="mt-1 block text-xs text-warning">You will be asked for the song</span>
 			{/if}
 		</span>
+		<span class="continue menu-text" aria-hidden="true">
+			<span class="button">
+				<PlayIcon weight="fill" class="size-5" />
+				Continue
+			</span>
+		</span>
 	</a>
 {/snippet}
 
@@ -172,10 +174,12 @@
 </Dialog>
 
 <style>
+	/* As many as fit, but never more than four in a row */
 	.covers {
+		--gap: 1rem;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-		gap: 1rem;
+		grid-template-columns: repeat(auto-fill, minmax(max(9.5rem, (100% - 3 * var(--gap)) / 4), 1fr));
+		gap: var(--gap);
 	}
 
 	.card,
@@ -209,7 +213,6 @@
 		border-radius: inherit;
 		aspect-ratio: auto;
 		object-fit: cover;
-		transition: filter 200ms;
 	}
 
 	.shade {
@@ -264,31 +267,36 @@
 		background-color: var(--color-hand-left-strong);
 	}
 
+	/* Darkens the whole card, so that the button stands out on any cover */
 	.continue {
 		position: absolute;
-		top: 27%;
-		left: 50%;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		border-radius: inherit;
+		background-color: rgb(4 8 20 / 0.78);
+		opacity: 0;
+		transition: opacity 160ms;
+	}
+
+	.button {
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
 		border-radius: 999px;
-		background-color: rgb(10 111 208 / 0.92);
+		background-color: rgb(10 111 208);
 		padding: 0.5rem 1.1rem 0.4rem 0.9rem;
 		font-size: 1.35rem;
-		opacity: 0;
-		translate: -50% 0.4rem;
-		transition:
-			opacity 160ms,
-			translate 220ms var(--spring);
+		translate: 0 0.4rem;
+		transition: translate 220ms var(--spring);
 	}
 
 	.card:is(:hover, :focus-visible) > .continue {
 		opacity: 1;
-		translate: -50% 0;
 	}
 
-	.card:is(:hover, :focus-visible) > :global(.picture) {
-		filter: brightness(1.15) saturate(1.15);
+	.card:is(:hover, :focus-visible) .button {
+		translate: 0 0;
 	}
 
 	.difficulty {

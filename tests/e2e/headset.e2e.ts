@@ -1,6 +1,7 @@
 import { joinAndConfirm } from '../support/browserAccounts';
 import { expect, test } from '../support/browserTest';
 import { makeSong } from '../support/songs';
+import { skipIntroductions } from './editing';
 
 interface HeadsetAnswer {
 	accountName: string;
@@ -8,13 +9,14 @@ interface HeadsetAnswer {
 }
 
 test('links a headset, which then gets the songs of the account', async ({ page, request }) => {
+	await skipIntroductions(page);
 	await joinAndConfirm(page, 'Headset owner', `headset-${Date.now()}@example.org`);
 	const started = await request.post('/api/v1/headset-links', { data: {} });
 	const { code, secret } = (await started.json()) as { code: string; secret: string };
 	const claim = () => request.post('/api/v1/headset-links/claim', { data: { secret } });
 	expect((await claim()).status()).toBe(202);
 
-	await page.goto('/my-levels');
+	await page.goto('/editor');
 	await page.getByRole('navigation', { name: 'Add a level' }).getByText('Headset').click();
 	await page.getByLabel('Character 1 of 8').pressSequentially(code);
 	await expect(page.getByLabel('Character 8 of 8')).toHaveValue(code.slice(-1));

@@ -45,9 +45,9 @@ test('go on with a level on another device, and publish it as generated', async 
 		});
 		await skipIntroductions(away);
 		const laptop = await away.newPage();
-		await laptop.goto('/my-levels');
+		await laptop.goto('/editor');
 		const card = laptop
-			.getByRole('region', { name: 'In progress' })
+			.getByRole('region', { name: 'Continue where you left off' })
 			.getByRole('link', { name: songName });
 		await card.click();
 		expect(await noteCount(laptop)).toBe(41);
@@ -58,7 +58,7 @@ test('go on with a level on another device, and publish it as generated', async 
 	});
 
 	await test.step('the first browser goes on from there', async () => {
-		await desk.goto('/my-levels');
+		await desk.goto('/editor');
 		await desk.getByRole('link', { name: songName }).click();
 		expect(await noteCount(desk)).toBe(42);
 	});
@@ -77,7 +77,7 @@ test('go on with a level on another device, and publish it as generated', async 
 	});
 
 	await test.step('it is no longer in progress', async () => {
-		await desk.goto('/my-levels');
+		await desk.goto('/editor');
 		await expect(desk.getByText('Nothing unfinished.')).toBeVisible();
 		await expect(desk.getByRole('listitem').filter({ hasText: songName })).toContainText(
 			'AI Generated'
@@ -89,7 +89,7 @@ test('go on with a level on another device, and publish it as generated', async 
 		await expect(desk.getByText('Saved in your account', { exact: true })).toBeVisible({
 			timeout: 20_000
 		});
-		await desk.goto('/my-levels');
+		await desk.goto('/editor');
 		await desk.getByRole('button', { name: `Delete ${songName}` }).click();
 		await desk.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 		await expect(desk.getByText('Nothing unfinished.')).toBeVisible();
