@@ -1,7 +1,9 @@
-<!-- @component One account for staff: its role, strikes, a suspension, its profile and its levels. -->
+<!-- @component One account for staff: its role, strikes, a suspension, its profile, its levels and what it does. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import AccountNumbers from '#lib/components/admin/AccountNumbers.svelte';
+	import AccountTimeline from '#lib/components/admin/AccountTimeline.svelte';
 	import AdminLevelRow from '#lib/components/admin/AdminLevelRow.svelte';
 	import RolePanel from '#lib/components/admin/RolePanel.svelte';
 	import Avatar from '#lib/components/site/Avatar.svelte';
@@ -96,13 +98,6 @@
 				<p class="mt-3 text-sm">
 					<a href={resolve(`users/${account.id}`)} class="text-link">Public profile</a>
 				</p>
-				{#if holdsPermission(data.user, 'statistics')}
-					<p class="mt-2 text-sm">
-						<a href={resolve(`admin/accounts/${account.id}/activity`)} class="text-link">
-							Activity and numbers
-						</a>
-					</p>
-				{/if}
 			</section>
 
 			{#if data.strikes}
@@ -179,6 +174,8 @@
 			{/if}
 		</div>
 
+		{#if data.activity}<AccountNumbers statistics={data.activity.statistics} />{/if}
+
 		{#if data.team && !isSelf}
 			{#key account.id}
 				<RolePanel
@@ -241,5 +238,7 @@
 
 		{@render models('Sabers', data.sabers)}
 		{@render models('Shapes', data.shapes)}
+
+		{#if data.activity}<AccountTimeline accountId={account.id} activity={data.activity} />{/if}
 	</div>
 </div>

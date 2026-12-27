@@ -47,7 +47,7 @@
 					{#each data.busy as { id, name, count, lastActiveAt } (id)}
 						<li class="border-t border-white/8">
 							<a
-								href={resolve(`admin/accounts/${id}/activity`)}
+								href={resolve(`admin/accounts/${id}`)}
 								class="flex flex-wrap items-baseline justify-between gap-x-4 rounded-md px-2 py-2 no-underline hover:bg-hand-right/15"
 							>
 								<strong class="menu-text min-w-0 truncate pt-1 pr-1 text-xl">{name}</strong>

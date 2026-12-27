@@ -1,10 +1,12 @@
 import { error } from '@sveltejs/kit';
+import { accountActivity } from '#lib/server/activity/accountActivity.ts';
 import { accountFor, findAdminAccount, type AdminAccount } from '#lib/server/admin/accounts.ts';
 import { adminAction, fullAdminAction, type AdminForm } from '#lib/server/admin/adminAction.ts';
 import { permissionsOf, setRole } from '#lib/server/admin/team.ts';
 import { services } from '#lib/server/app.ts';
 import { isAdmin, may, requirePermission, type SessionUser } from '#lib/server/auth/guards.ts';
 import { listLevelsOfOwner } from '#lib/server/levels/levelRecords.ts';
+import { parsePage } from '#lib/server/moderation/reportQueue.ts';
 import {
 	clearBio,
 	clearPicture,
@@ -29,7 +31,7 @@ async function roleFor(viewer: SessionUser, { id, role }: AdminAccount) {
 	return { role, permissions: await permissionsOf(services().surreal, id) };
 }
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const viewer = requirePermission(locals, 'accounts');
 	const { surreal } = services();
 	const account = await findAdminAccount(surreal, params.id);
@@ -47,7 +49,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		strikes: await strikesFor(viewer, account.id),
 		levels: await listLevelsOfOwner(surreal, account.id, false),
 		sabers: await listSabersOfOwner(surreal, account.id, 'saber'),
-		shapes: await listSabersOfOwner(surreal, account.id, 'shape')
+		shapes: await listSabersOfOwner(surreal, account.id, 'shape'),
+		activity: await accountActivity(viewer, account.id, parsePage(url.searchParams))
 	};
 };
 
