@@ -227,6 +227,26 @@
 
 		<section class="panel mt-5" aria-labelledby="levels-heading">
 			<h2 id="levels-heading" class="mb-3 text-2xl">Levels</h2>
+			{#if data.bulkUploads}
+				<form
+					method="post"
+					class="mb-4 flex flex-wrap items-center gap-3 text-sm"
+					{@attach enhance()}
+				>
+					<input type="hidden" name="targetId" value={account.id} />
+					{#if data.bulkUploads.allowed}
+						<Button type="submit" variant="secondary" size="small" formaction="?/stopBulkUploads">
+							Stop bulk uploads
+						</Button>
+						<p class="text-muted">Publishes without limits, also through the API.</p>
+					{:else}
+						<Button type="submit" variant="secondary" size="small" formaction="?/allowBulkUploads">
+							Allow bulk uploads
+						</Button>
+						<p class="text-muted">Lifts the limits on uploads.</p>
+					{/if}
+				</form>
+			{/if}
 			<ul class="flex flex-col gap-2">
 				{#each data.levels as level (level.id)}
 					<AdminLevelRow {level} viewer={data.user} />
