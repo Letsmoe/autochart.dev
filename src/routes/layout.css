@@ -1,0 +1,653 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/teko';
+@import '@fontsource-variable/instrument-sans';
+@plugin '@tailwindcss/forms';
+
+/* A window with room for a whole page: its panels scroll, not the page, see `PageFrame.svelte` */
+@custom-variant fit (@media (min-width: 64rem) and (min-height: 38rem));
+
+@theme {
+	--font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Teko Variable', 'Arial Narrow', ui-sans-serif, sans-serif;
+
+	/* Backgrounds, darkest first */
+	--color-night: #040814;
+	--color-surface: #0a1426;
+	--color-raised: #12213a;
+	--color-line: #27405f;
+
+	--color-ink: #f2f8ff;
+	--color-muted: #a5bbd4;
+
+	/* The two hand colours: red is the left saber, blue the right one */
+	--color-hand-left: #ff4f7b;
+	--color-hand-left-strong: #d61f55;
+	--color-hand-right: #35c2ff;
+	--color-hand-right-strong: #0a6fd0;
+
+	--color-success: #5fd9a3;
+	--color-warning: #ffc45c;
+}
+
+/*
+ * Where the visitor looks, from -1 to 1; the menu's room moves these on leaning panels. They change with
+ * every frame, so they are not inherited: the elements inside would all be styled anew.
+ */
+@property --look-x {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 0;
+}
+
+@property --look-y {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 0;
+}
+
+@layer base {
+	:root {
+		color-scheme: dark;
+		/* Height in a room where panels neither rise nor fall towards the sides */
+		--eye-height: 4rem;
+		/* How far panels turn towards the visitor; tall ones less, or they would slope too steeply */
+		--lean: 17deg;
+		/* Light around controls */
+		--neon-pink: #ff2d8e;
+		--neon-cyan: #1fd0ff;
+		/* Overshoots by a hair, for what springs back */
+		--spring: cubic-bezier(0.3, 1.25, 0.5, 1);
+	}
+
+	body {
+		background-color: var(--color-night);
+		color: var(--color-ink);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-display);
+		font-style: italic;
+		font-weight: 600;
+		line-height: 1.05;
+		text-wrap: balance;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-hand-right);
+		outline-offset: 2px;
+	}
+
+	a {
+		text-underline-offset: 0.2em;
+	}
+
+	[type='checkbox'] {
+		border: 1px solid rgb(255 255 255 / 0.3);
+		border-radius: 0.3rem;
+		background-color: rgb(4 8 20 / 0.75);
+		cursor: pointer;
+		transition: box-shadow 150ms;
+	}
+
+	[type='checkbox']:is(:checked, :checked:hover, :checked:focus) {
+		border-color: transparent;
+		background-color: var(--color-hand-right-strong);
+		box-shadow: 0 0 10px -1px var(--neon-cyan);
+	}
+
+	::file-selector-button {
+		margin-right: 0.8rem;
+		border: 0;
+		border-radius: 0.35rem;
+		background-color: var(--color-hand-right-strong);
+		padding: 0.2rem 0.8rem 0.1rem;
+		color: white;
+		font: italic 500 1.2rem/1.3 var(--font-display);
+		cursor: pointer;
+	}
+
+	/* The game's colours for how hard a level is */
+	[data-difficulty] {
+		--level-color: var(--neon-cyan);
+	}
+	[data-difficulty='Easy'] {
+		--level-color: #3cb371;
+	}
+	[data-difficulty='Normal'] {
+		--level-color: #59b0f4;
+	}
+	[data-difficulty='Hard'] {
+		--level-color: #ff8a3d;
+	}
+	[data-difficulty='Expert'] {
+		--level-color: #ff4f6d;
+	}
+	[data-difficulty='ExpertPlus'] {
+		--level-color: #b06bff;
+	}
+}
+
+@layer components {
+	.control {
+		width: 100%;
+		border-radius: 0.375rem;
+		border: 1px solid var(--color-line);
+		background-color: rgb(4 8 20 / 0.75);
+		color: var(--color-ink);
+		padding: 0.55rem 0.8rem;
+	}
+
+	.control:focus {
+		border-color: var(--color-hand-right);
+		--tw-ring-color: var(--color-hand-right);
+	}
+
+	/* The ring next to its border shows the focus already */
+	.control:focus-visible {
+		outline: none;
+	}
+
+	.control[aria-invalid='true'] {
+		border-color: var(--color-hand-left);
+	}
+
+	.control option {
+		background-color: var(--color-surface);
+	}
+
+	/* The box around a `select.control`, which carries its glow and arrow */
+	.select-frame {
+		display: flex;
+		min-width: 0;
+		border-radius: 0.375rem;
+	}
+
+	.select-frame > select {
+		appearance: none;
+		background-image: none;
+		cursor: pointer;
+		padding-right: 2.25rem;
+		transition: border-color 150ms;
+	}
+
+	.select-frame > select:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	.select-frame > select:not(:disabled):hover {
+		border-color: var(--neon-cyan);
+	}
+
+	.select-arrow {
+		position: absolute;
+		top: calc(50% - 0.5rem);
+		right: 0.6rem;
+		width: 1rem;
+		height: 1rem;
+		pointer-events: none;
+		color: var(--neon-cyan);
+		transition:
+			translate 220ms var(--spring),
+			rotate 220ms var(--spring);
+	}
+
+	.select-frame:has(> select:not(:disabled):hover) > .select-arrow {
+		translate: 0 2px;
+	}
+
+	/* Dark frosted glass in front of the room */
+	.panel {
+		border-radius: 0.75rem;
+		background-color: rgb(7 14 30 / 0.55);
+		padding: 1.25rem;
+		backdrop-filter: blur(18px) saturate(1.4);
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.12),
+			inset 0 0 0 1px rgb(255 255 255 / 0.06);
+	}
+
+	/* A panel for long texts and forms: of the room behind it only a calm shimmer shows through */
+	.panel.reading {
+		background-color: rgb(7 14 30 / 0.78);
+		backdrop-filter: blur(36px) saturate(1.4);
+	}
+
+	/* What is between header and footer */
+	.page-content {
+		position: relative;
+		min-height: 0;
+		flex: 1;
+		overflow: hidden auto;
+		outline: none;
+		scrollbar-width: thin;
+		scrollbar-color: rgb(165 187 212 / 0.4) transparent;
+
+		@media print {
+			overflow: visible;
+		}
+
+		/* Leaning panels reach further down than they are laid out, which is nothing to scroll to */
+		@variant fit {
+			&:has(.fills) {
+				overflow: clip;
+			}
+		}
+	}
+
+	/* The columns of a page: they take the height that is left, and none gets taller than that */
+	.fills {
+		@variant fit {
+			min-height: 0;
+			flex: 1;
+			grid-template-rows: minmax(0, 1fr);
+			align-items: start;
+
+			& > * {
+				max-height: 100%;
+			}
+		}
+	}
+
+	/* A panel or a column of panels that scrolls by itself */
+	.scroll-box {
+		@variant fit {
+			position: relative;
+			min-height: 0;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+			scrollbar-width: thin;
+			scrollbar-color: rgb(165 187 212 / 0.4) transparent;
+
+			& > * {
+				flex-shrink: 0;
+			}
+
+			/* Room for the light around controls, which would be cut off at the edge */
+			&:not(.panel) {
+				margin: -0.5rem -0.75rem 0;
+				padding: 0.5rem 0.75rem;
+			}
+		}
+	}
+
+	/* Large writing like a neon sign, in the logo's colours */
+	.neon-text {
+		display: inline-block;
+		max-width: 100%;
+		padding: 0.15em 0.2em 0.05em;
+		background: linear-gradient(100deg, var(--neon-pink) 20%, var(--neon-cyan) 80%);
+		background-clip: text;
+		color: transparent;
+		filter: drop-shadow(0 0 18px rgb(120 120 255 / 0.55));
+	}
+
+	/* A coloured block with rounded edges that catch the light, like the notes of a level */
+	.note {
+		position: relative;
+		border-radius: var(--note-radius, 0.55rem);
+		color: white;
+		text-shadow: 0 1px 5px rgb(4 8 20 / 0.5);
+		background:
+			linear-gradient(170deg, rgb(255 255 255 / 0.38), transparent 38%),
+			linear-gradient(180deg, rgb(var(--note-light) / 0.9), rgb(var(--note-dark) / 0.86));
+		backdrop-filter: blur(12px);
+		box-shadow:
+			inset 0 1.5px 0 rgb(255 255 255 / 0.65),
+			inset 0 0 0 1px rgb(255 255 255 / 0.2),
+			inset 0 calc(var(--note-edge, 0.2rem) * -1) 0 rgb(var(--note-edge-color) / 0.8),
+			0 0 22px -4px rgb(var(--note-light) / 0.65);
+	}
+
+	/*
+	 * Light around a control that is pointed at, in `--glow-color`: it fades in, then breathes. Drawn
+	 * by `::after`, so the control needs its own border radius and no clipping by `overflow`. It has no
+	 * edge of its own, which would be a second border next to the control's.
+	 */
+	.glow {
+		--glow-color: var(--neon-cyan);
+		position: relative;
+	}
+
+	.glow-pink {
+		--glow-color: var(--neon-pink);
+	}
+
+	/* A control with a note as its face shines in the note's colour, see `.note-red` and `.note-blue` */
+	.glow:has(> .note) {
+		--glow-color: rgb(var(--note-light));
+	}
+
+	.glow::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+		opacity: 0;
+		box-shadow:
+			0 0 12px color-mix(in srgb, var(--glow-color) 55%, transparent),
+			0 0 26px 2px color-mix(in srgb, var(--glow-color) 28%, transparent);
+		transition: opacity 220ms ease-out;
+	}
+
+	/* For controls in boxes that clip, such as scrolling rows: the light rises inside */
+	.glow.glow-inner::after {
+		box-shadow: inset 0 -16px 16px -12px color-mix(in srgb, var(--glow-color) 85%, transparent);
+	}
+
+	.glow:not(:disabled, :has(:disabled)):focus-visible::after {
+		opacity: 1;
+	}
+
+	@media (hover: hover) {
+		.glow:not(:disabled, :has(:disabled)):hover {
+			z-index: 1;
+		}
+
+		.glow:not(:disabled, :has(:disabled)):hover::after {
+			opacity: 1;
+			animation: glow-breathe 2.4s ease-in-out 220ms infinite;
+		}
+	}
+
+	/* A quick push down and a small spring back */
+	.press,
+	.press-inside > * {
+		transition:
+			translate 180ms var(--spring),
+			scale 180ms var(--spring),
+			box-shadow 150ms,
+			color 150ms,
+			background-color 150ms,
+			border-color 150ms;
+	}
+
+	.press:not(:disabled, :has(:disabled)):active {
+		translate: 0 1px;
+		scale: 0.985;
+		transition-duration: 60ms;
+	}
+
+	/* The same for what moves inside the control, whose own edge stays where it is clicked */
+	.press-inside:not(:disabled):active > * {
+		--note-edge: 0.05rem;
+		translate: 0 2px;
+		scale: 0.99;
+		transition-duration: 60ms;
+	}
+
+	.note-red,
+	.glow:has(> .note-red) {
+		--note-light: 255 62 140;
+		--note-dark: 205 14 92;
+		--note-edge-color: 122 6 62;
+	}
+
+	.note-blue,
+	.glow:has(> .note-blue) {
+		--note-light: 44 160 255;
+		--note-dark: 8 96 206;
+		--note-edge-color: 4 48 122;
+	}
+
+	/* The arrow at the top of a note */
+	.note.note-marked::before {
+		content: '';
+		position: absolute;
+		top: 0.2rem;
+		left: 50%;
+		width: 1.4rem;
+		height: 0.32rem;
+		background: white;
+		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		transform: translateX(-50%);
+	}
+
+	/* A line of light in the logo's colours */
+	.title-beam {
+		border-bottom: 3px solid;
+		border-image: linear-gradient(90deg, #ff2d8e, #1fd0ff 55%, transparent) 1;
+	}
+
+	/* Writing on buttons and in lists */
+	.menu-text {
+		font-family: var(--font-display);
+		font-style: italic;
+		font-weight: 500;
+		line-height: 1;
+	}
+
+	/* The lit bar behind a chosen row */
+	.lit {
+		background-image: linear-gradient(90deg, rgb(10 150 235 / 0.95), rgb(10 111 208 / 0.45));
+	}
+
+	/* A block that has been cut through */
+	.sliced {
+		clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.1rem), calc(100% - 1.1rem) 100%, 0 100%);
+	}
+
+	.text-link {
+		color: var(--color-hand-right);
+		text-decoration: underline;
+	}
+}
+
+/*
+ * Cut buttons, see `sliceable.ts`. `data-cut` is `closed` while the blade is on its way and while the
+ * halves close again, `open` while the pointer is on the button, and `flying` once it is used.
+ *
+ * Outside of the layers, so that these win over the utility classes the halves copy from the face.
+ */
+[data-cut] > [data-face] {
+	/* Unseen, but still read out */
+	clip-path: inset(50%);
+}
+
+.cut-half {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	transition:
+		transform 190ms cubic-bezier(0.2, 1.5, 0.4, 1),
+		opacity 190ms;
+}
+
+[data-cut='open'] > .cut-half {
+	transform: translate(
+			calc(var(--away-x) * var(--cut-gap, 3px)),
+			calc(var(--away-y) * var(--cut-gap, 3px))
+		)
+		rotate(calc(var(--away-turn) * 0.8deg));
+}
+
+[data-cut='flying'] > .cut-half {
+	opacity: 0;
+	transform: translate(
+			calc(var(--away-x) * var(--cut-gap, 3px) * 9),
+			calc(var(--away-y) * var(--cut-gap, 3px) * 9 + 14px)
+		)
+		rotate(calc(var(--away-turn) * 16deg));
+	transition:
+		transform 420ms cubic-bezier(0.1, 0.6, 0.4, 1),
+		opacity 420ms ease-in;
+}
+
+.cut-glow {
+	position: absolute;
+	height: 3px;
+	border-radius: 3px;
+	pointer-events: none;
+	background: white;
+	box-shadow:
+		0 0 8px white,
+		0 0 20px rgb(120 210 255);
+	transform-origin: left center;
+	translate: 0 -50%;
+	animation: cut-glow 420ms 60ms ease-out both;
+}
+
+@keyframes cut-glow {
+	from {
+		opacity: 0;
+		transform: scaleX(0);
+	}
+	30% {
+		opacity: 1;
+		transform: scaleX(1);
+	}
+	to {
+		opacity: 0;
+		transform: scaleX(1);
+	}
+}
+
+/*
+ * Panels stand around the visitor, but only where there is room for it. Each has a perspective of its
+ * own: with a shared one on `.room`, Firefox neither blurs behind the panels nor lets all of their
+ * buttons be clicked.
+ */
+@media (min-width: 64rem) {
+	@layer components {
+		.room {
+			/* The panels' outer edges stand closer and so reach further out */
+			padding-inline: clamp(0rem, (90rem - 100vw) / 2, 5rem);
+		}
+
+		.lean-left,
+		.lean-right {
+			/* From a panel's hinge to the point the visitor looks at */
+			--sight-x: calc(var(--sight-side) * 6rem + var(--look-x) * 4rem);
+			--sight-y: calc(var(--look-y) * 1.5rem);
+			transform: translate(var(--sight-x), var(--sight-y)) perspective(72rem)
+				translate(calc(var(--sight-x) * -1), calc(var(--sight-y) * -1))
+				rotateY(calc(var(--sight-side) * var(--lean)));
+		}
+
+		.lean-left {
+			--sight-side: 1;
+			transform-origin: right var(--eye-height);
+		}
+
+		.lean-right {
+			--sight-side: -1;
+			transform-origin: left var(--eye-height);
+		}
+	}
+}
+
+@keyframes glow-breathe {
+	50% {
+		filter: opacity(0.65);
+	}
+}
+
+/*
+ * Browsers that can style the open list of a native select; others keep their own. The select stays
+ * a select for keyboards, forms and screen readers.
+ */
+@supports (appearance: base-select) {
+	@layer components {
+		.select-frame > select,
+		.select-frame > select::picker(select) {
+			appearance: base-select;
+		}
+
+		.select-frame > select {
+			min-height: 0;
+			align-items: center;
+			line-height: 1.5rem;
+			white-space: nowrap;
+		}
+
+		.select-frame > select::picker-icon {
+			display: none;
+		}
+
+		.select-frame > select::picker(select) {
+			margin-block: 0.4rem;
+			max-height: min(20rem, 60vh);
+			min-width: anchor-size(width);
+			border: 1px solid color-mix(in srgb, var(--neon-cyan) 55%, transparent);
+			border-radius: 0.6rem;
+			background-color: rgb(8 16 34 / 0.97);
+			padding: 0.3rem;
+			color: var(--color-ink);
+			box-shadow:
+				0 18px 40px -12px rgb(0 0 0 / 0.8),
+				0 0 24px -4px color-mix(in srgb, var(--neon-cyan) 55%, transparent);
+			opacity: 0;
+			translate: 0 -0.5rem;
+			transition:
+				opacity 180ms,
+				translate 220ms var(--spring),
+				display 220ms allow-discrete,
+				overlay 220ms allow-discrete;
+		}
+
+		.select-frame > select:open::picker(select) {
+			opacity: 1;
+			translate: 0 0;
+		}
+
+		@starting-style {
+			.select-frame > select:open::picker(select) {
+				opacity: 0;
+				translate: 0 -0.5rem;
+			}
+		}
+
+		.select-frame > select option {
+			min-height: 2rem;
+			border-radius: 0.4rem;
+			background-color: transparent;
+			padding: 0.25rem 0.6rem;
+			cursor: pointer;
+			transition:
+				box-shadow 160ms,
+				background-color 160ms;
+		}
+
+		.select-frame > select option::checkmark {
+			display: none;
+		}
+
+		.select-frame > select option:checked {
+			background-color: color-mix(in srgb, var(--neon-pink) 28%, transparent);
+			box-shadow: inset 3px 0 0 var(--neon-pink);
+		}
+
+		.select-frame > select option:is(:hover, :focus-visible) {
+			outline: none;
+			background-color: color-mix(in srgb, var(--neon-cyan) 22%, transparent);
+			box-shadow:
+				inset 0 0 0 1px var(--neon-cyan),
+				inset 0 0 14px color-mix(in srgb, var(--neon-cyan) 50%, transparent);
+		}
+
+		.select-frame:has(> select:open) > .select-arrow {
+			rotate: 180deg;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+
+	@supports (appearance: base-select) {
+		select::picker(select) {
+			transition-duration: 0.01ms !important;
+		}
+	}
+}

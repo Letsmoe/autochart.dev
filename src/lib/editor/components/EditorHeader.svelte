@@ -1,0 +1,123 @@
+<!-- @component The bar above the editor: the level on the left, playback in the middle, what to do with it on the right. -->
+<script lang="ts">
+	import Logo from '#lib/components/site/Logo.svelte';
+	import { Button, Select } from '#lib/components/ui/index.ts';
+	import { labelOf, timeText } from '#lib/preview/levelChoice.ts';
+	import { handmadeShare, handmadeShareNeeded } from '#lib/level/index.ts';
+	import { wholePercent } from '#lib/shared/percent.ts';
+	import type { EditorState } from '../editorState.svelte';
+	import type { SaveStatus } from '../progressSaver.svelte';
+	import IconButton from './IconButton.svelte';
+	import Kbd from './Kbd.svelte';
+
+	interface Props {
+		editor: EditorState;
+		status: SaveStatus;
+		onclose: () => void;
+		onhelp: () => void;
+		ondownload: () => void;
+		onpublish: () => void;
+	}
+
+	const statusTexts: Record<SaveStatus, string> = {
+		unchanged: 'Not changed yet',
+		saving: 'Saving…',
+		browser: 'Saved in this browser',
+		account: 'Saved in your account'
+	};
+
+	let { editor, status, onclose, onhelp, ondownload, onpublish }: Props = $props();
+
+	let songName = $derived(editor.level.info.songName || 'Untitled');
+	let difficultyOptions = $derived(
+		editor.level.difficulties.map((difficulty, index) => ({
+			value: String(index),
+			label: labelOf(difficulty)
+		}))
+	);
+	let handmade = $derived(handmadeShare(editor.level));
+	let beat = $derived(editor.tempo.beat(editor.playback.seconds).toFixed(2));
+
+	function chooseDifficulty(value: string): void {
+		editor.difficultyIndex = Number(value);
+		editor.selection = new Set();
+	}
+</script>
+
+<header
+	class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface px-3 py-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+>
+	<div class="flex min-w-0 items-center gap-3">
+		<IconButton icon="close" label="Close" onclick={onclose} />
+		<Logo class="hidden h-7 shrink-0 xl:block" />
+		<div class="min-w-0">
+			<h1 class="truncate pr-1 text-xl leading-tight" title={songName}>{songName}</h1>
+			<p class="flex h-4 gap-2 text-xs whitespace-nowrap text-muted">
+				<span>{statusTexts[status]}</span>
+				{#if handmade < 1}
+					<span
+						class={['truncate', handmade < handmadeShareNeeded && 'text-hand-right']}
+						title="How many of the notes, bombs and walls you placed, changed or removed. Below {wholePercent(
+							handmadeShareNeeded
+						)}%, the level is published with the label “AI Generated”."
+					>
+						{wholePercent(handmade)}% by hand
+					</span>
+				{/if}
+			</p>
+		</div>
+		<Select
+			label="Difficulty"
+			compact
+			hiddenLabel
+			class="shrink-0"
+			options={difficultyOptions}
+			bind:value={
+				() => String(editor.level.difficulties.indexOf(editor.difficulty)), chooseDifficulty
+			}
+		/>
+	</div>
+
+	<div class="flex items-center gap-1.5" data-tour="playback">
+		<IconButton
+			icon="undo"
+			label="Undo"
+			action="undo"
+			disabled={!editor.canUndo}
+			onclick={() => editor.undo()}
+		/>
+		<IconButton
+			icon="redo"
+			label="Redo"
+			action="redo"
+			disabled={!editor.canRedo}
+			onclick={() => editor.redo()}
+		/>
+		<IconButton
+			icon={editor.playback.playing ? 'pause' : 'play'}
+			label={editor.playback.playing ? 'Pause' : 'Play'}
+			action="play"
+			main
+			onclick={() => editor.playback.toggle()}
+		/>
+		<p class="ml-2 w-32 leading-tight tabular-nums" data-testid="position">
+			<span class="font-semibold">{timeText(editor.playback.seconds)}</span>
+			<span class="text-sm text-muted">/ {timeText(editor.playback.durationSeconds)}</span>
+			<span class="block text-xs text-muted">Beat {beat}</span>
+		</p>
+	</div>
+
+	<div class="ml-auto flex items-center gap-2">
+		<IconButton
+			icon="keyboard"
+			label="Hotkeys"
+			action="help"
+			onclick={onhelp}
+			data-tour="hotkeys"
+		/>
+		<Button size="small" variant="secondary" onclick={ondownload} data-tour="download">
+			Download <Kbd action="download" />
+		</Button>
+		<Button size="small" onclick={onpublish} data-tour="publish">Publish</Button>
+	</div>
+</header>

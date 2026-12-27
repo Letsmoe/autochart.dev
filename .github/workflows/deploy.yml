@@ -1,0 +1,113 @@
+name: Deploy
+
+# Started by hand: Actions → Deploy → Run workflow. The README lists the secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      # GitHub allows no secret whose name begins with GITHUB_
+      - name: Write the settings
+        env:
+          SITE_ORIGIN: https://autochart.dev
+          SITE_BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          SITE_SURREALDB_NAMESPACE: autochart
+          SITE_SURREALDB_DATABASE: autochart
+          SITE_SURREALDB_USERNAME: app
+          SITE_SURREALDB_PASSWORD: ${{ secrets.SURREALDB_PASSWORD }}
+          SITE_SURREALDB_ROOT_USERNAME: root
+          SITE_SURREALDB_ROOT_PASSWORD: ${{ secrets.SURREALDB_ROOT_PASSWORD }}
+          SITE_SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SITE_SMTP_PORT: '587'
+          SITE_SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SITE_SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SITE_MAIL_FROM: AutoChart <no-reply@autochart.dev>
+          SITE_OPERATOR_NAME: ${{ secrets.OPERATOR_NAME }}
+          SITE_OPERATOR_ADDRESS: ${{ secrets.OPERATOR_ADDRESS }}
+          SITE_OPERATOR_EMAIL: ${{ secrets.OPERATOR_EMAIL }}
+          SITE_OPERATOR_PHONE: ${{ secrets.OPERATOR_PHONE }}
+          SITE_AGENT_NAME: ${{ secrets.AGENT_NAME }}
+          SITE_AGENT_ADDRESS: ${{ secrets.AGENT_ADDRESS }}
+          SITE_AGENT_EMAIL: ${{ secrets.AGENT_EMAIL }}
+          SITE_AGENT_PHONE: ${{ secrets.AGENT_PHONE }}
+          SITE_MAIL_PROVIDER: ${{ secrets.MAIL_PROVIDER }}
+          SITE_TERMS_DATE: ${{ secrets.TERMS_DATE }}
+          SITE_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          SITE_R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          SITE_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          SITE_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          SITE_TRUST_CLOUDFLARE: ${{ vars.TRUST_CLOUDFLARE }}
+          SITE_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITE_CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          SITE_TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+          SITE_TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          SITE_GITHUB_CLIENT_ID: ${{ secrets.OAUTH_GITHUB_CLIENT_ID }}
+          SITE_GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}
+          SITE_GOOGLE_CLIENT_ID: ${{ secrets.OAUTH_GOOGLE_CLIENT_ID }}
+          SITE_GOOGLE_CLIENT_SECRET: ${{ secrets.OAUTH_GOOGLE_CLIENT_SECRET }}
+          SITE_POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+          SITE_FEEDBACK_REPOSITORY: ${{ github.repository }}
+          SITE_FEEDBACK_TOKEN: ${{ secrets.FEEDBACK_TOKEN }}
+          SITE_DONATION_URL: ${{ vars.DONATION_URL }}
+        run: |
+          umask 077
+          node tools/deploy/environmentFile.js > .env
+
+      - name: Check that the legal pages will have no gaps
+        run: |
+          for name in {OPERATOR,AGENT}_{NAME,ADDRESS,EMAIL,PHONE} MAIL_PROVIDER TERMS_DATE; do
+            grep -q "^$name=" .env || { echo "::error::The secret $name is missing."; missing=1; }
+          done
+          [ -z "$missing" ]
+
+      - name: Fetch the generator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download generator --repo "$GITHUB_REPOSITORY" --pattern generation.tar.gz
+          tar --extract --gzip --file generation.tar.gz --directory static
+          rm generation.tar.gz
+
+      # The .dockerignore keeps .env out of the image
+      - name: Build
+        run: docker build --label project=autochart-web --tag autochart-web .
+
+      - name: Set up the connection to the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Start the new version
+        run: |
+          set -o pipefail
+          docker save autochart-web | gzip | ssh server 'gunzip | docker load'
+          ssh server 'mkdir -p autochart-web && cat > autochart-web/compose.yaml' < compose.yaml
+          ssh server 'umask 077 && cat > autochart-web/.env' < .env
+          ssh server 'cd autochart-web && docker compose up --detach --no-build --wait'
+          ssh server 'docker image prune --force --filter label=project=autochart-web'

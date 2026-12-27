@@ -1,0 +1,70 @@
+# Production: only the app's port is published, and only on this machine.
+name: autochart-web
+
+services:
+  app:
+    image: autochart-web
+    build: .
+    restart: unless-stopped
+    env_file: ${APP_ENV_FILE:-.env}
+    environment:
+      SURREALDB_URL: ws://surrealdb:8000/rpc
+      # Uploaded files go to R2: this container keeps nothing
+      DATA_DIRECTORY: ''
+      SURREALDB_ROOT_USERNAME: ''
+      SURREALDB_ROOT_PASSWORD: ''
+    ports:
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
+    networks: [frontend, backend]
+    depends_on:
+      database-setup:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  # Creates the app's own database user, then ends
+  database-setup:
+    image: autochart-web
+    build: .
+    command: node server/prepareDatabase.js
+    env_file: ${APP_ENV_FILE:-.env}
+    environment:
+      SURREALDB_URL: ws://surrealdb:8000/rpc
+    networks: [backend]
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      disable: true
+
+  surrealdb:
+    image: surrealdb/surrealdb:v4.0.2
+    restart: unless-stopped
+    # The new volume belongs to root, which the image's default user cannot write
+    user: root
+    command: start --log warn rocksdb:/data/database
+    environment:
+      SURREAL_USER: ${SURREALDB_ROOT_USERNAME:?set it in .env}
+      SURREAL_PASS: ${SURREALDB_ROOT_PASSWORD:?set it in .env}
+    volumes:
+      - database:/data
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', '/surreal', 'is-ready', '--endpoint', 'http://127.0.0.1:8000']
+      interval: 5s
+      retries: 30
+    security_opt: ['no-new-privileges:true']
+
+networks:
+  frontend:
+  # No way out and no way in from the host
+  backend:
+    internal: true
+
+volumes:
+  database:

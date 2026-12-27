@@ -1,0 +1,585 @@
+/** The 3D view of a difficulty. Every picture follows from the song's moment alone, so any can be shown in any order. */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import type { TempoMap } from '#lib/level/index.ts';
+import { chosenBox, isSameBox, type ScreenBox } from './chosenBox';
+import type { PreviewContent } from './content';
+import type { ElementGizmo, ElementTool } from './elementGizmo';
+import { gridBoxes, type CellBox } from './gridProjection';
+import {
+	airShare,
+	coreLayer,
+	layerLights,
+	LightHazePass,
+	lightLayer,
+	workLightShare
+} from './lightHazePass';
+import { DimmedLights } from './lights/dimmedLights';
+import { HighlightedLights, type LightName } from './lights/highlightedLights';
+import { MomentLights } from './lights/showLights';
+import type { StageLights } from './lights/stageLights';
+import { PreviewLights } from './previewLights';
+import { CutEffects } from './models/cutEffects';
+import { ElementModels } from './models/elementModels';
+import { ExtraObjects } from './models/extraObjects';
+import { bloom, darkness, frontLayer } from './models/look';
+import { NoteModels } from './models/noteModels';
+import {
+	cellHeight,
+	cellX,
+	jumpOf,
+	moveInSeconds,
+	noteTurn,
+	noteZ,
+	risenHeight,
+	type Jump
+} from './noteMotion';
+import { cutsOf, swingsOf, type Swing } from './saberMotion';
+import { SaberPair } from './saberPair';
+import { ShapedStage } from './shapedStage';
+import { stageInfo } from './stages/catalog';
+import { createDarkStage, createStage } from './stages/createStage';
+import { registeredStageModel, type StageModel, type StageModelFactory } from './stages/stageModel';
+import {
+	hands,
+	tempoOf,
+	timedArcs,
+	timedNotes,
+	within,
+	type Hand,
+	type TimedArc,
+	type TimedNote
+} from './timeline';
+import { ViewControls, type CanvasPoint } from './viewControls';
+import { pointUnder, roomOf } from './viewPivot';
+import { WorkLight } from './workLight';
+
+export type CameraMode = 'player' | 'free';
+export type Quality = 'low' | 'medium' | 'high';
+
+const cameraPosition = new THREE.Vector3(0, 1.85, 1.55);
+/** Close to where the notes are cut. */
+const cameraTarget = new THREE.Vector3(0, 1.51, -1.6);
+const editingLeadSeconds = 0.001;
+/** What the way from beats to seconds and back may lose. */
+const beatTolerance = 1e-4;
+const fieldOfView = 58;
+/** Metres; the longest lamps and roads of the stages end before it. */
+const viewDistance = 3000;
+
+const qualities: Record<Quality, { pixelRatio: number; bloom: boolean; samples: number }> = {
+	low: { pixelRatio: 1, bloom: false, samples: 0 },
+	medium: { pixelRatio: 1.25, bloom: true, samples: 4 },
+	high: { pixelRatio: 2, bloom: true, samples: 4 }
+};
+
+type PerHand<Value> = Record<Hand, Value>;
+
+/** What has handles or an outline, which it keeps while it is dark. */
+function placedIds(tool: ElementTool | undefined): ReadonlySet<string> {
+	if (tool === undefined) {
+		return new Set();
+	}
+	if (tool.mainId === undefined) {
+		return tool.outlinedIds;
+	}
+	return new Set([...tool.outlinedIds, tool.mainId]);
+}
+
+export class PreviewScene {
+	private renderer: THREE.WebGLRenderer;
+	private composer: EffectComposer | null = null;
+	private hazePass: LightHazePass | null = null;
+	private camera = new THREE.PerspectiveCamera(fieldOfView, 1, 0.05, viewDistance);
+	private controls: ViewControls;
+	private scene = new THREE.Scene();
+	/** The colour of the background and of the fog in front of it. */
+	private air = new THREE.Color();
+	private fog = new THREE.FogExp2(0);
+	private workLight = new WorkLight();
+	private environment: THREE.Texture;
+	private models = new NoteModels();
+	private extras = new ExtraObjects();
+	private elements = new ElementModels(() => this.renderIfStill());
+	private shapedStage = new ShapedStage();
+	private elementTool: ElementTool | undefined;
+	private gizmo: ElementGizmo | null = null;
+	private cutEffects = new CutEffects(this.models);
+	private sabers = new SaberPair();
+	private shownNotes = new Map<TimedNote, THREE.Object3D>();
+	private lights = new PreviewLights();
+	private stage: StageModel | null = null;
+	/** What is left while the level hides its stage. */
+	private darkStage = createDarkStage();
+	private stageName = '';
+	private stageFactory: StageModelFactory | undefined;
+	private stageRequest = 0;
+	private content: PreviewContent | null = null;
+	private handNotes: PerHand<TimedNote[]> = { left: [], right: [] };
+	private cuts: PerHand<Swing[]> = { left: [], right: [] };
+	private notesSource: TimedNote[] | null = null;
+	private arcsSource: TimedArc[] | null = null;
+	private quality: Quality | null = null;
+	private cameraMode: CameraMode = 'player';
+	private size = { width: 1, height: 1 };
+	private seconds = 0;
+	/** Of the next picture, while one is asked for. */
+	private frame = 0;
+	/** Shines alone, to show which light it is. */
+	highlighted: LightName | undefined;
+	/** While playing, the next moment's picture follows anyway. */
+	playing = false;
+	/** Shows only what stands in the grid, without the sabers and cuts of the moment. */
+	editing = false;
+	/** Told where the chosen elements are on the canvas whenever that changes; undefined for out of view. */
+	onchosenbox: ((box: ScreenBox | undefined) => void) | undefined;
+	private chosenBox: ScreenBox | undefined;
+
+	constructor(
+		private canvas: HTMLCanvasElement,
+		/** Set for visitors who prefer little motion: the lights then stay still. */
+		private calm: boolean
+	) {
+		this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+		this.renderer.toneMapping = THREE.NeutralToneMapping;
+		const surroundings = new THREE.PMREMGenerator(this.renderer);
+		this.environment = surroundings.fromScene(new RoomEnvironment(), 0.04).texture;
+		surroundings.dispose();
+		this.prepareScene();
+		this.controls = new ViewControls({
+			camera: this.camera,
+			canvas,
+			calm,
+			pivotAt: (point, purpose) => this.pivotAt(point, purpose),
+			onchange: () => {
+				if (!this.playing) {
+					this.render(this.seconds);
+				}
+			}
+		});
+		this.scene.add(this.controls.marker);
+		this.resetView();
+		this.setQuality('medium');
+	}
+
+	setContent(content: PreviewContent): void {
+		if (content === this.content) {
+			return;
+		}
+		this.content = content;
+		this.applyColors(content);
+		this.prepareNotes(content);
+		this.elements.setShow(content.show);
+		this.sabers.choose(content.saber, () => this.renderIfStill());
+		this.showStage(content.environmentName);
+	}
+
+	/** Lets the visitor move elements in the view, or not without a tool. */
+	setElementTool(tool: ElementTool | undefined): void {
+		if (tool === this.elementTool) {
+			return;
+		}
+		this.elementTool = tool;
+		if (tool === undefined) {
+			this.gizmo?.dispose();
+			this.gizmo = null;
+			return;
+		}
+		void this.useGizmo();
+	}
+
+	setQuality(quality: Quality): void {
+		if (quality === this.quality) {
+			return;
+		}
+		this.quality = quality;
+		const settings = qualities[quality];
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.pixelRatio));
+		this.composer?.dispose();
+		this.composer = null;
+		this.hazePass = null;
+		if (settings.bloom) {
+			this.composer = this.glowingComposer(settings.samples);
+		}
+		this.resize(this.size.width, this.size.height);
+	}
+
+	setCameraMode(mode: CameraMode): void {
+		if (mode === this.cameraMode) {
+			return;
+		}
+		this.cameraMode = mode;
+		this.controls.enabled = mode === 'free';
+		if (mode === 'player') {
+			this.lookAsPlayer();
+		}
+	}
+
+	/** Lights up the room beyond what the level's own lights do. */
+	setWorkLight(isOn: boolean): void {
+		this.workLight.turn(isOn);
+	}
+
+	resize(width: number, height: number): void {
+		if (width === 0 || height === 0) {
+			return;
+		}
+		this.size = { width, height };
+		this.renderer.setSize(width, height, false);
+		this.composer?.setPixelRatio(this.renderer.getPixelRatio());
+		this.composer?.setSize(width, height);
+		this.camera.aspect = width / height;
+		// Narrow views keep the whole grid in sight.
+		this.camera.fov = Math.min(100, fieldOfView * Math.max(1, 1.5 / this.camera.aspect));
+		this.camera.updateProjectionMatrix();
+		this.render(this.seconds);
+	}
+
+	resetView(): void {
+		this.controls.lookFrom(cameraPosition, cameraTarget);
+		if (this.cameraMode === 'player') {
+			this.lookAsPlayer();
+		}
+		this.renderIfStill();
+	}
+
+	/** Moves the free camera to the chosen elements, or back to where the player stands if none is chosen. */
+	showChosen(): void {
+		const room = roomOf(this.elements.player, this.elementTool?.outlinedIds || new Set());
+		if (room.isEmpty()) {
+			this.resetView();
+			return;
+		}
+		const { center, radius } = room.getBoundingSphere(new THREE.Sphere());
+		this.controls.showWhole(center, radius);
+	}
+
+	/** Makes the stage anew if another model has been registered for it. */
+	reloadStage(): void {
+		const name = this.stageName;
+		if (!name || registeredStageModel(name) === this.stageFactory) {
+			return;
+		}
+		this.stageName = '';
+		this.showStage(name);
+	}
+
+	render(seconds: number): void {
+		this.seconds = seconds;
+		if (this.content === null) {
+			return;
+		}
+		if (this.editing) {
+			// What stands exactly at the cursor would count as gone
+			seconds -= editingLeadSeconds;
+		}
+		const content = this.content;
+		const tempo = tempoOf(content.beatsPerMinute, content.beatmap.bpmEvents);
+		const jump = jumpOf(content.noteJumpSpeed, content.noteJumpOffset, content.beatsPerMinute);
+		this.poseNotes(seconds, jump);
+		this.extras.pose(content.beatmap, tempo, seconds, jump);
+		this.poseStage(seconds);
+		this.cutEffects.pose(this.cuts, seconds);
+		this.sabers.pose(seconds);
+		const played = [this.cutEffects.object, ...this.sabers.objects];
+		played.forEach((object) => (object.visible = !this.editing));
+		this.draw();
+		this.reportChosenBox();
+	}
+
+	/** Where the grid's cells are in the player's view. */
+	gridCells(): CellBox[] {
+		const camera = this.camera.clone();
+		camera.position.copy(cameraPosition);
+		camera.lookAt(cameraTarget);
+		camera.updateMatrixWorld();
+		return gridBoxes(camera, this.size);
+	}
+
+	dispose(): void {
+		cancelAnimationFrame(this.frame);
+		this.stageRequest++;
+		this.stage?.dispose();
+		this.stage = null;
+		this.elementTool = undefined;
+		this.gizmo?.dispose();
+		this.darkStage.dispose();
+		this.workLight.dispose();
+		this.elements.dispose();
+		this.shapedStage.dispose();
+		this.sabers.dispose();
+		this.extras.dispose();
+		this.models.dispose();
+		this.environment.dispose();
+		this.controls.dispose();
+		this.composer?.dispose();
+		this.renderer.dispose();
+		this.renderer.forceContextLoss();
+	}
+
+	private reportChosenBox(): void {
+		if (this.onchosenbox === undefined) {
+			return;
+		}
+		let box: ScreenBox | undefined;
+		if (this.elementTool !== undefined) {
+			const { outlinedIds } = this.elementTool;
+			box = chosenBox(this.elements.player, outlinedIds, this.camera, this.size);
+		}
+		if (!isSameBox(box, this.chosenBox)) {
+			this.chosenBox = box;
+			this.onchosenbox(box);
+		}
+	}
+
+	private draw(): void {
+		if (this.composer === null) {
+			this.renderer.render(this.scene, this.camera);
+			return;
+		}
+		this.composer.render();
+	}
+
+	/** However often it is called, there is one picture for each of the screen's. */
+	private renderIfStill(): void {
+		if (this.playing || this.frame !== 0) {
+			return;
+		}
+		this.frame = requestAnimationFrame(() => {
+			this.frame = 0;
+			if (!this.playing) {
+				this.render(this.seconds);
+			}
+		});
+	}
+
+	private lookAsPlayer(): void {
+		this.camera.position.copy(cameraPosition);
+		this.camera.lookAt(cameraTarget);
+		this.camera.updateMatrixWorld();
+	}
+
+	/** The camera turns around what is chosen, and around what is under the pointer otherwise. */
+	private pivotAt(point: CanvasPoint, purpose: 'turn' | 'zoom'): THREE.Vector3 {
+		const { player } = this.elements;
+		if (purpose === 'turn' && this.elementTool !== undefined) {
+			const room = roomOf(player, this.elementTool.outlinedIds);
+			if (!room.isEmpty()) {
+				return room.getCenter(new THREE.Vector3());
+			}
+		}
+		const objects = [this.stage?.object, this.darkStage.object].filter(
+			(object) => object !== undefined && object.visible
+		) as THREE.Object3D[];
+		return pointUnder({ camera: this.camera, size: this.size, objects, player }, point);
+	}
+
+	private prepareScene(): void {
+		this.camera.layers.enable(lightLayer);
+		this.camera.layers.enable(coreLayer);
+		this.camera.layers.enable(frontLayer);
+		this.scene.environment = this.environment;
+		this.fog.color = this.air;
+		this.scene.background = this.air;
+		this.scene.fog = this.fog;
+		const ambient = new THREE.HemisphereLight(0x9fb4e8, darkness, 0.6);
+		const key = new THREE.DirectionalLight(0xffffff, 1.6);
+		key.position.set(0.5, 4, 5);
+		this.scene.add(ambient, key, this.extras.object, this.cutEffects.object);
+		this.scene.add(...this.sabers.objects, this.elements.object, this.darkStage.object);
+		this.scene.add(this.shapedStage.object, this.workLight.object);
+	}
+
+	private async useGizmo(): Promise<void> {
+		const { ElementGizmo } = await import('./elementGizmo');
+		const tool = this.elementTool;
+		if (tool === undefined) {
+			return;
+		}
+		if (this.gizmo === null) {
+			const redraw = () => this.renderIfStill();
+			const { scene, camera, canvas, controls } = this;
+			this.gizmo = new ElementGizmo(scene, camera, canvas, controls, redraw);
+		}
+		this.gizmo.use(tool);
+		this.renderIfStill();
+	}
+
+	private glowingComposer(samples: number): EffectComposer {
+		const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples });
+		const composer = new EffectComposer(this.renderer, target);
+		this.hazePass = new LightHazePass(this.scene, this.camera, samples);
+		composer.addPass(this.hazePass);
+		const size = new THREE.Vector2(1, 1);
+		composer.addPass(new UnrealBloomPass(size, bloom.strength, bloom.radius, bloom.threshold));
+		composer.addPass(new OutputPass());
+		return composer;
+	}
+
+	private showStage(environmentName: string): void {
+		const name = stageInfo(environmentName).environmentName;
+		if (name === this.stageName) {
+			return;
+		}
+		this.stageName = name;
+		this.stageFactory = registeredStageModel(name);
+		const request = ++this.stageRequest;
+		void createStage(name).then((stage) => this.replaceStage(stage, request));
+	}
+
+	private replaceStage(stage: StageModel, request: number): void {
+		if (request !== this.stageRequest) {
+			stage.dispose();
+			return;
+		}
+		if (this.stage !== null) {
+			this.scene.remove(this.stage.object);
+			this.stage.dispose();
+		}
+		this.stage = stage;
+		layerLights(stage.object);
+		this.scene.add(stage.object);
+		this.render(this.seconds);
+	}
+
+	private poseRoom(): void {
+		const { night, fogDensity, mirrored, onStages } = this.workLight.room;
+		workLightShare.value = onStages;
+		this.air.set(night);
+		this.fog.density = fogDensity;
+		this.scene.environmentIntensity = mirrored;
+		if (this.hazePass !== null) {
+			this.hazePass.night = night;
+		}
+	}
+
+	private poseStage(seconds: number): void {
+		this.poseRoom();
+		if (this.content === null) {
+			return;
+		}
+		const { beatmap, beatsPerMinute } = this.content;
+		let lights = this.lights.at(this.content, this.calm, this.cuts, seconds);
+		if (this.highlighted !== undefined) {
+			lights = new HighlightedLights(lights, this.highlighted);
+		}
+		const tempo = tempoOf(beatsPerMinute, beatmap.bpmEvents);
+		// Unlike notes, a cue at the cursor has come
+		const beat = tempo.beat(this.seconds) + beatTolerance;
+		const brightness = this.poseElements(this.content, lights, tempo, beat);
+		this.darkStage.object.visible = brightness === 0;
+		this.workLight.poseFloor(brightness > 0);
+		// Loads after everything else, which can be seen and edited meanwhile
+		if (this.stage !== null) {
+			this.poseStageModel(this.stage, lights, brightness);
+		}
+		this.shapedStage.poseAround(this.elements.player, beat, this.elementTool?.outlinedIds);
+		airShare.value *= this.workLight.room.air;
+	}
+
+	private poseStageModel(stage: StageModel, lights: StageLights, brightness: number): void {
+		stage.object.visible = brightness > 0;
+		if (brightness > 0) {
+			this.shapedStage.pose(stage, new DimmedLights(lights, brightness), this.elements.player);
+			this.air.add(stage.airLight);
+		}
+	}
+
+	/** Returns how bright the stage is next to them. */
+	private poseElements(
+		{ colors, environmentName }: PreviewContent,
+		lights: StageLights,
+		tempo: TempoMap,
+		beat: number
+	): number {
+		let viewerSeconds: number | undefined;
+		if (this.playing) {
+			viewerSeconds = performance.now() / 1000;
+		}
+		const moment = {
+			beat,
+			beatsPerMinute: tempo.beatsPerMinuteAt(beat),
+			isCalm: this.calm,
+			turns: lights,
+			lights: new MomentLights(lights, colors, stageInfo(environmentName))
+		};
+		const { player } = this.elements;
+		player.placedIds = placedIds(this.elementTool);
+		const brightness = this.elements.pose(moment, viewerSeconds);
+		this.gizmo?.follow(player);
+		return brightness;
+	}
+
+	private applyColors({ colors }: PreviewContent): void {
+		const saberColors = { left: colors.saberLeft, right: colors.saberRight };
+		for (const hand of hands) {
+			this.models.setColor(hand, saberColors[hand]);
+			this.cutEffects.setColor(hand, saberColors[hand]);
+		}
+		this.sabers.setColors(saberColors);
+		this.extras.setColors(colors.saberLeft, colors.saberRight, colors.obstacle);
+	}
+
+	private prepareNotes({ beatmap, beatsPerMinute }: PreviewContent): void {
+		const tempo = tempoOf(beatsPerMinute, beatmap.bpmEvents);
+		const notes = timedNotes(beatmap.notes, tempo);
+		const arcs = timedArcs(beatmap.arcs, tempo);
+		if (notes === this.notesSource && arcs === this.arcsSource) {
+			return;
+		}
+		this.notesSource = notes;
+		this.arcsSource = arcs;
+		const swings: PerHand<Swing[]> = { left: [], right: [] };
+		for (const hand of hands) {
+			const ofHand = (timed: { hand: Hand }) => timed.hand === hand;
+			this.handNotes[hand] = notes.filter(ofHand);
+			swings[hand] = swingsOf(this.handNotes[hand], arcs.filter(ofHand));
+			this.cuts[hand] = cutsOf(this.handNotes[hand], swings[hand]);
+		}
+		this.sabers.setSwings(swings);
+		const current = new Set(notes);
+		for (const timed of this.shownNotes.keys()) {
+			if (!current.has(timed)) {
+				this.hideNote(timed);
+			}
+		}
+	}
+
+	private poseNotes(seconds: number, jump: Jump): void {
+		const until = seconds + jump.halfSeconds + moveInSeconds;
+		const visible = new Set(within(this.notesSource || [], seconds, until));
+		for (const timed of this.shownNotes.keys()) {
+			if (!visible.has(timed)) {
+				this.hideNote(timed);
+			}
+		}
+		visible.forEach((timed) => this.poseNote(timed, timed.seconds - seconds, jump));
+	}
+
+	private hideNote(timed: TimedNote): void {
+		const object = this.shownNotes.get(timed);
+		if (object !== undefined) {
+			this.scene.remove(object);
+			this.shownNotes.delete(timed);
+		}
+	}
+
+	private poseNote(timed: TimedNote, secondsUntilHit: number, jump: Jump): void {
+		let object = this.shownNotes.get(timed);
+		if (object === undefined) {
+			object = this.models.note(timed.hand, timed.note.direction);
+			this.shownNotes.set(timed, object);
+			this.scene.add(object);
+		}
+		const { x, y, direction, angleOffset } = timed.note;
+		object.position.set(
+			cellX(x),
+			risenHeight(cellHeight(y), secondsUntilHit, jump),
+			noteZ(secondsUntilHit, jump)
+		);
+		object.rotation.z = noteTurn(direction, angleOffset, secondsUntilHit, jump);
+	}
+}

@@ -1,0 +1,22 @@
+/** Closes the open reports about something once it has been decided on or is gone. */
+import { surql, type BoundQuery, type RecordId } from 'surrealdb';
+import type { ReportKind, ReportOutcome } from '#lib/shared/catalogue.ts';
+
+export interface Settlement {
+	outcome: ReportOutcome;
+	/** The moderator's name; none if the owner deleted what was reported. */
+	decidedBy?: string;
+}
+
+export function settleReports(
+	kind: ReportKind,
+	subject: RecordId,
+	{ outcome, decidedBy }: Settlement
+): BoundQuery {
+	if (kind === 'level') {
+		return surql`UPDATE report SET status = 'resolved', resolvedAt = time::now(),
+			outcome = ${outcome}, decidedBy = ${decidedBy} WHERE level = ${subject} AND status = 'open'`;
+	}
+	return surql`UPDATE saberReport SET status = 'resolved', resolvedAt = time::now(),
+		outcome = ${outcome}, decidedBy = ${decidedBy} WHERE saber = ${subject} AND status = 'open'`;
+}

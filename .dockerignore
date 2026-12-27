@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+build
+.svelte-kit
+data
+test-results
+tests
+.env
+.env.*
+.tools
+wasm/build
