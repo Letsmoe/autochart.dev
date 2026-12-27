@@ -108,6 +108,9 @@
 	</div>
 
 	<aside class="lean-right scroll-box flex min-w-0 flex-col gap-4 [--eye-height:45%] [--lean:8deg]">
+		{#if data.isOwner && level.moderation !== 'removed'}
+			<LevelOwnerPanel {level} />
+		{/if}
 		<LevelStats {level} {difficulty} />
 		<LevelLeaderboard
 			levelId={level.id}
@@ -116,9 +119,6 @@
 			onwatch={(place: ChartPlace) => (watched = place)}
 		/>
 		<SongCredits {level} />
-		{#if data.isOwner && level.moderation !== 'removed'}
-			<LevelOwnerPanel {level} />
-		{/if}
 		{#if data.mayModerate}
 			<section class="panel" aria-labelledby="moderate-heading">
 				<h2 id="moderate-heading" class="mb-3 text-lg">Moderate</h2>

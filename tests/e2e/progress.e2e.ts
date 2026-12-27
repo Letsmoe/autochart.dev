@@ -90,7 +90,10 @@ test('go on with a level on another device, and publish it as generated', async 
 			timeout: 20_000
 		});
 		await desk.goto('/editor');
-		await desk.getByRole('button', { name: `Delete ${songName}` }).click();
+		await desk
+			.getByRole('region', { name: 'Continue where you left off' })
+			.getByRole('button', { name: `Delete ${songName}` })
+			.click();
 		await desk.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 		await expect(desk.getByText('Nothing unfinished.')).toBeVisible();
 	});

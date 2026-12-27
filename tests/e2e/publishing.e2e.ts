@@ -157,4 +157,14 @@ test('sign up, publish, find, watch, download, edit, report and hide a level', a
 		const archive = await visitor.request.get(`/api${levelPath}/archive`);
 		expect(archive.status()).toBe(404);
 	});
+
+	await test.step('delete the own level', async () => {
+		await author.goto('/editor');
+		const own = author.getByRole('listitem').filter({ hasText: title });
+		await own.getByRole('button', { name: `Delete ${title}` }).click();
+		await author.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+		await expect(author.getByText(`“${title}” is deleted.`)).toBeVisible();
+		await expect(own).toHaveCount(0);
+		expect((await author.request.get(levelPath)).status()).toBe(404);
+	});
 });
