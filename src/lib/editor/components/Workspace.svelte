@@ -3,6 +3,7 @@
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { track } from '#lib/analytics/analytics.ts';
+	import { reportActivity } from '#lib/components/site/reportActivity.ts';
 	import { showToast, Tabs } from '#lib/components/ui/index.ts';
 	import { handmadeShare, writeLevel } from '#lib/level/index.ts';
 	import { wholePercent } from '#lib/shared/percent.ts';
@@ -12,7 +13,7 @@
 	import type { ElementPlace } from '#lib/preview/elementGizmo.ts';
 	import PreviewCanvas from '#lib/preview/PreviewCanvas.svelte';
 	import { audibleCuts, CutSoundPlayer } from '#lib/preview/cutSounds.ts';
-	import { installStagePacks, storedCutSounds } from '#lib/preview/stagePack/index.ts';
+	import { storedCutSounds } from '#lib/preview/cutSoundStore.ts';
 	import type { CameraMode, Quality } from '#lib/preview/scene.ts';
 	import { timedNotes } from '#lib/preview/timeline.ts';
 	import { storedQuality, storedWorkLight } from '#lib/preview/viewOptions.ts';
@@ -135,7 +136,6 @@
 	let cuts = $derived(audibleCuts(timedNotes(editor.difficulty.beatmap.notes, editor.tempo)));
 
 	onMount(() => {
-		installStagePacks().catch((failure: unknown) => console.error(failure));
 		quality = storedQuality();
 		workLight = storedWorkLight();
 		paneSizes.restore();
@@ -236,7 +236,7 @@
 	$effect(() => {
 		if (editor.playback.playing) {
 			storedCutSounds()
-				.then((packed) => cutSounds.use(packed))
+				.then((files) => cutSounds.use(files))
 				.catch((failure: unknown) => console.error(failure));
 		}
 	});
@@ -283,6 +283,7 @@
 			const name = `${editor.level.info.songName || 'level'}`.replaceAll(/[/\\:*?"<>|]/g, '');
 			link.download = `${name}.zip`;
 			link.click();
+			reportActivity('levelExported');
 			track('level exported', { handmadePercent: wholePercent(handmadeShare(editor.level)) });
 			setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 		} catch (failure) {
@@ -296,7 +297,7 @@
 			await saver.save();
 		} catch {
 			showToast(
-				'This browser cannot hand the level over. Download it and publish the zip.',
+				'That did not work in this browser. Download the level and publish the zip.',
 				'error'
 			);
 			return;

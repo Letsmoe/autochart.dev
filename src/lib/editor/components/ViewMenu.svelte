@@ -72,7 +72,7 @@
 		/>
 		<Toggle
 			label="Work light"
-			title="Lights up the stage while the song is paused. It is not part of the level."
+			title="Lights up the stage while paused."
 			bind:checked={workLight}
 			onchange={() => storeWorkLight(workLight)}
 		/>

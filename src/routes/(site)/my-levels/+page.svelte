@@ -35,9 +35,7 @@
 	<div class="lean-left flex min-w-0 flex-col max-lg:order-2">
 		<LevelsInProgress title="In progress" class="scroll-box">
 			{#snippet empty()}
-				<p class="text-muted">
-					Nothing unfinished. What you make in the editor waits here, on every device.
-				</p>
+				<p class="text-muted">Nothing unfinished. Your library is synced.</p>
 			{/snippet}
 		</LevelsInProgress>
 	</div>
@@ -92,7 +90,7 @@
 			<a
 				href="{resolve('editor')}?level={level.id}"
 				class="text-link"
-				title="Opens without the song; you add your own copy"
+				title="Opens without the song"
 				data-sveltekit-reload
 			>
 				Edit the charts

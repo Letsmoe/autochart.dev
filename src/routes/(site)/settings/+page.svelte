@@ -1,8 +1,9 @@
-<!-- @component Account settings: display name, mail address, password and deletion. -->
+<!-- @component Account settings: display name, profile, mail address, password and deletion. -->
 <script lang="ts">
 	import { formText } from '#lib/shared/formText.ts';
 	import { resolve } from '$app/paths';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { enhance } from '$app/forms';
 	import { authClient, failureMessage } from '#lib/components/site/authClient.ts';
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
@@ -11,7 +12,7 @@
 	import { Button, Dialog, Field, showToast } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	let confirmingDeletion = $state(false);
 
@@ -56,13 +57,11 @@
 <PageTitle title="Account settings" back={`/users/${data.account.id}`} />
 {#if data.isNew}
 	<div class="mb-5 max-w-xl">
-		<Notice kind="success">
-			Welcome! Everyone can see your display name, so choose the one you want to be known by.
-		</Notice>
+		<Notice kind="success">Welcome! Choose your display name. Everyone can see it.</Notice>
 	</div>
 {/if}
 <div
-	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:14deg] lg:grid-cols-3 fit:pb-6"
+	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:25%] [--lean:9deg] lg:grid-cols-3 fit:pt-[1.5dvh] fit:pb-[5dvh]"
 >
 	<div class="lean-left scroll-box flex flex-col gap-5">
 		<section class="panel" aria-labelledby="name-heading">
@@ -70,6 +69,35 @@
 			<ScriptForm submitLabel="Save name" submit={changeName}>
 				<Field label="Display name" name="name" value={data.account.name} maxlength={40} required />
 			</ScriptForm>
+		</section>
+		<section class="panel" aria-labelledby="profile-heading">
+			<h2 id="profile-heading" class="mb-3 text-2xl">Profile</h2>
+			<p class="mb-3 text-sm">
+				<a href={resolve('settings/profile')} class="text-link">Edit your profile</a>
+			</p>
+			<form
+				method="post"
+				action="?/featured"
+				class="flex flex-col items-start gap-3"
+				{@attach enhance(
+					() =>
+						({ update }) =>
+							update({ reset: false })
+				)}
+			>
+				<label class="flex items-start gap-2 text-sm">
+					<input type="checkbox" name="mayBeFeatured" checked={data.mayBeFeatured} class="mt-0.5" />
+					<span> Feature me on the start page </span>
+				</label>
+				<Button type="submit" variant="secondary" size="small">Save choice</Button>
+				{#if form?.savedFeatured}
+					<p class="text-sm text-muted" role="status">Saved.</p>
+				{/if}
+			</form>
+		</section>
+		<section class="panel" aria-labelledby="rankings-heading">
+			<h2 id="rankings-heading" class="mb-2 text-2xl">Rankings and privacy</h2>
+			<Button variant="secondary" size="small" href="/settings/rankings">Open</Button>
 		</section>
 		{#if data.strikes.list.length > 0}
 			<section class="panel" aria-labelledby="strikes-heading">
@@ -101,7 +129,7 @@
 			</ScriptForm>
 		{:else}
 			<p class="text-sm text-muted">
-				You sign in through another service. To also sign in with a password,
+				To also sign in with a password,
 				<a href={resolve('forgot-password')} class="text-link">have a link sent to you</a>.
 			</p>
 		{/if}

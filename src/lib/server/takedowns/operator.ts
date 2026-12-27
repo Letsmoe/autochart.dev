@@ -36,6 +36,16 @@ export async function requireNotice(context: TakedownContext, noticeId: string):
 	return notice;
 }
 
+export async function noticeOfComplaint(
+	context: TakedownContext,
+	complaintId: string
+): Promise<string> {
+	const record = new RecordId('takedownComplaint', complaintId);
+	const complaint = await queryFirst<Complaint>(context.surreal, surql`SELECT * FROM ${record}`);
+	if (!complaint) throw new RequestError(409, 'There is no such objection waiting.');
+	return complaint.noticeId;
+}
+
 /** Puts a notice into effect, whatever held or ended it before. */
 export async function operatorTakeDown(
 	context: TakedownContext,

@@ -23,9 +23,8 @@
 >
 	<h2 class="text-lg font-bold">Counter-notice</h2>
 	<p class="text-sm text-muted">
-		Send this only if it was taken down by mistake or misidentification. Everything you enter here,
-		including your address and telephone number, is passed to the sender of the notice. A false
-		statement can make you liable.
+		Only for takedowns by mistake or misidentification. Everything you enter, including your address
+		and telephone number, goes to the sender of the notice. A false statement can make you liable.
 	</p>
 	<Field label="Full name" name="name" autocomplete="name" maxlength={200} required />
 	<Field label="Postal address" name="address" multiline rows={3} maxlength={500} required />

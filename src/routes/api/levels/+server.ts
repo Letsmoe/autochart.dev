@@ -9,6 +9,8 @@ export const POST: RequestHandler = ({ locals, request }) =>
 	answer(async () => {
 		const { user, form } = await readUpload(locals, request);
 		const details = parseLevelDetails(form);
-		const id = await services().levels.publish(user, details, await readLevelUpload(form));
+		const { levels, activity } = services();
+		const id = await levels.publish(user, details, await readLevelUpload(form));
+		activity.record(user.id, 'levelPublished', { kind: 'level', id });
 		return json({ id }, { status: 201 });
 	});

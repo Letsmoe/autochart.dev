@@ -76,6 +76,16 @@ export class TakedownService {
 		return this.answer(token, role, (notice) => answers.complain(this.context, notice, role, text));
 	}
 
+	/** The account whose upload a notice is about. */
+	async uploaderOf(noticeId: string): Promise<string> {
+		const notice = await operator.requireNotice(this.context, noticeId);
+		return notice.uploaderId;
+	}
+
+	async uploaderOfComplaint(complaintId: string): Promise<string> {
+		return this.uploaderOf(await operator.noticeOfComplaint(this.context, complaintId));
+	}
+
 	operatorTakeDown(noticeId: string, adminName: string) {
 		return this.change(() => operator.operatorTakeDown(this.context, noticeId, adminName));
 	}

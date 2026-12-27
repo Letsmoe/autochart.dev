@@ -1,19 +1,22 @@
 /** What accounts say about levels. Whether they may see the level is checked by the caller. */
 import { RecordId, surql, type Surreal } from 'surrealdb';
-import { isAdmin, type SessionUser } from '#lib/server/auth/guards.ts';
+import { may, type SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { logDecision } from '#lib/server/moderation/moderation.ts';
+import { readBadge, readBadges } from '#lib/server/profiles/profileRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { commentLength, type CommentPage, type LevelComment } from '#lib/shared/comments.ts';
+import { emptyBadge, type ProfileBadge } from '#lib/shared/profiles.ts';
 import { levelRecord, userRecord, type LevelRow } from './levelRecords';
 
 const commentsPerPage = 20;
 const commentId = /^[a-z0-9]{10,40}$/;
 
-type CommentRow = Omit<LevelComment, 'createdAt'> & { createdAt: unknown };
+type CommentRow = Omit<LevelComment, 'createdAt' | 'authorBadge'> & { createdAt: unknown };
 
-function toComment({ id, text, authorId, authorName, createdAt }: CommentRow): LevelComment {
-	return { id, text, authorId, authorName, createdAt: String(createdAt) };
+function toComment(row: CommentRow, authorBadge: ProfileBadge = emptyBadge): LevelComment {
+	const { id, text, authorId, authorName, createdAt } = row;
+	return { id, text, authorId, authorName, authorBadge, createdAt: String(createdAt) };
 }
 
 export function parseCommentText(text: unknown): string {
@@ -41,8 +44,13 @@ export class CommentService {
 				WHERE level = ${levelRecord(levelId)} AND author.suspended = false
 				ORDER BY createdAt DESC LIMIT ${commentsPerPage + 1} START ${skip}`
 		);
+		const shown = rows.slice(0, commentsPerPage);
+		const badges = await readBadges(
+			this.surreal,
+			shown.map((row) => row.authorId)
+		);
 		return {
-			comments: rows.slice(0, commentsPerPage).map(toComment),
+			comments: shown.map((row) => toComment(row, badges.get(row.authorId))),
 			hasMore: rows.length > commentsPerPage
 		};
 	}
@@ -56,15 +64,15 @@ export class CommentService {
 				author.name AS authorName`
 		);
 		if (!created) throw new Error('The database returned no comment');
-		return toComment(created);
+		return toComment(created, await readBadge(this.surreal, author.id));
 	}
 
-	/** For the author and for admins, whose removals are logged. */
+	/** For the author and for moderators of comments, whose removals are logged. */
 	async remove(user: SessionUser, level: LevelRow, id: string): Promise<void> {
 		const comment = await this.find(level, id);
 		if (!comment) throw new RequestError(404, 'There is no such comment.');
 		const isAuthor = comment.authorId === user.id;
-		if (!isAuthor && !isAdmin(user)) {
+		if (!isAuthor && !may(user, 'comments')) {
 			throw new RequestError(403, 'You can only delete your own comments.');
 		}
 		await this.surreal.query(surql`DELETE ${new RecordId('levelComment', id)}`);

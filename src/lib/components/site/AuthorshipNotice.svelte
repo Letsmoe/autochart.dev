@@ -18,7 +18,7 @@
 				This level will carry the label <AiLabel />
 			</p>
 		{:else}
-			<p>This level counts as made by you, so it gets no “AI Generated” label.</p>
+			<p>This level counts as made by you.</p>
 		{/if}
 		<div
 			class="meter"
@@ -32,8 +32,7 @@
 		<p class="text-sm text-muted">
 			<strong class="text-ink">{wholePercent(handmade)}% edited by hand.</strong>
 			{#if isLabelled}
-				Place, change or remove {needed}% of the notes, bombs and walls and the label goes away.
-				Lights do not count.
+				Place, change or remove {needed}% of the notes, bombs and walls to remove the label.
 			{/if}
 		</p>
 	</section>

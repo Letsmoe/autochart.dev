@@ -51,8 +51,8 @@
 
 <Dialog bind:open={confirmingDeletion} title="Delete this {saber.kind}?">
 	<p class="text-muted">
-		It is removed from the site for good. Players who already downloaded it keep their copy.
-		{#if saber.kind === 'shape'}It disappears from the light shows of all levels that use it.{/if}
+		It is removed for good. Downloaded copies stay.
+		{#if saber.kind === 'shape'}Levels that use it lose it.{/if}
 	</p>
 	{#snippet actions()}
 		<Button variant="secondary" onclick={() => (confirmingDeletion = false)}>Keep it</Button>

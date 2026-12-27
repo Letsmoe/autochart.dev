@@ -31,7 +31,7 @@
 
 	async function write(part: ShowPart): Promise<void> {
 		if (await shows.write(part)) {
-			showToast('The show is ready. Change whatever you like, or undo it.', 'info');
+			showToast('The show is ready.', 'info');
 		}
 	}
 </script>
@@ -46,10 +46,6 @@
 			<SparkleIcon weight="fill" class="size-4 text-hand-right" aria-hidden="true" />
 			Basic show
 		</h3>
-		<p class="mt-1 text-sm text-muted">
-			Gives you lines, rings and frames that move with the song, to build on. What you made yourself
-			stays.
-		</p>
 	</div>
 	{#if shows.progress}
 		<GenerationProgress progress={shows.progress} oncancel={() => shows.cancel()} />

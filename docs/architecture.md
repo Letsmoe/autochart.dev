@@ -121,6 +121,7 @@ Signing in is optional in the mod. A linked headset sends `Authorization: Bearer
 - `GET /api/v1/headset/levels` answers `{ accountId, levels: { id, revision, songName, songAuthorName, hasSong }[] }`: the account's levels in progress.
 - `GET /api/v1/headset/levels/<id>` answers with the zip of the level with its song, `404` without one in the account, `451` if it is blocked.
 - `POST /api/v1/headset/levels/<id>?basedOn=<revision>` takes such a zip as its body, at most 40 MB, and answers `{ revision }`. `basedOn` is 0 for a new level, whose id the headset makes up (32 hexadecimal digits). `409` means the level was changed somewhere else; an upload that the account has already is answered with its revision.
+- `GET /api/v1/headset/ranking`, `POST /api/v1/headset/plays/tickets` and `POST /api/v1/headset/plays` are for sending results, `GET /api/v1/levels/<id>/leaderboard` for showing them. See `rankings.md`.
 - `POST /api/v1/headset/unlink` ends the link.
 
 The page `/headset` uses `POST /api/headset-songs?name=` and `DELETE /api/headset-songs/<id>`.
@@ -143,6 +144,16 @@ The song files share the storage with those of levels in progress (`songs/accoun
 
 **Shapes** for light shows are the same kind of upload: a 3D model with rights, reports, moderation and notices. They share the table `saber`, whose field `kind` tells the two apart, and all of the code above; the functions take the kind (`ModelKind`). Their addresses begin with `shapes` instead of `sabers`. `src/lib/elements/uploadedShapes.ts` keeps the loaded ones for drawing, picking and measuring.
 
+## Profiles
+
+`src/lib/server/profiles/` keeps what a player shows about themselves: picture, bio, colour, stage, favourite level and saber. The table `profile` (migration `0013_profiles`) has the id of the account; an account without a record has an empty profile. Profiles hold no web addresses and are shown as plain text. A suspended account shows none.
+
+- **Picture.** The browser crops it to a square; `POST /api/profile/picture` (multipart `picture`, for the signed-in account) takes PNG, JPEG or WebP up to 2 MB, and `ffmpeg` writes it anew as a WebP of 256 pixels, so no metadata or other bytes of the upload remain. `DELETE` removes it. It lies in the same storage as the other files, under `/api/files/<hash>.webp`, is deleted when no profile shows it any more, and a database event purges it from Cloudflare.
+- **Colour.** `src/lib/shared/profileColors.ts` derives from any colour the shades the profile page uses, so that text stays readable.
+- **Stage.** `StageBackdrop.svelte` shows the still picture of the stage and, in large windows with a graphics card and without reduced motion, loads the 3D model after the page.
+- **Moderation.** Profile reports are kept in `profileReport` and appear in the report queue. A moderator can remove the picture or the bio and keep an account off the featured players; the account gets the reason by mail.
+- **Featured players.** `featuredPlayers.ts` ranks players by the ratings of the past 7 days for their public, visible levels. Each rater counts once for a player, and at least three raters, more of them for than against, are needed. The ranking is kept in memory for five minutes; opting out, hiding and suspension take effect at once.
+
 ## Songs
 
 `src/lib/server/songs/` looks after the songs of published levels:
@@ -154,7 +165,27 @@ The song files share the storage with those of levels in progress (`songs/accoun
 
 ## Admin pages
 
-`src/routes/(site)/admin/`, for accounts with the role `admin`; everybody else gets a 404. Each page and form checks that itself, forms through `adminAction`. The server's part is in `src/lib/server/admin/`. Decisions go into `moderationLog`, steps of the takedown process into `takedownLog`; `/admin/log` shows both. The account or owner concerned gets the reason by mail.
+`src/routes/(site)/admin/`, for staff; everybody else gets a 404. Each page and form checks its right itself, forms through `adminAction`. The server's part is in `src/lib/server/admin/`. Decisions go into `moderationLog`, steps of the takedown process into `takedownLog`; `/admin/log` shows both. The account or owner concerned gets the reason by mail.
+
+## Staff roles
+
+An account has the role `user`, `moderator` (limited rights) or `admin` (every right). `src/lib/shared/permissions.ts` lists the rights; `src/lib/server/auth/guards.ts` checks them. A new right is a line in that list and a check with it where it applies.
+
+- Only admins change roles and rights, on `/admin/accounts/<id>`; `/admin/team` lists the staff. Nobody changes their own role, so these pages cannot take the last admin away. `server/grantAdmin.js` makes the first one.
+- A moderator's rights are read from the database with every request (`hooks.server.ts`), so a change applies at once. Better Auth accepts neither `role` nor `permissions` from a visitor.
+- A suspended account has no rights and cannot become staff.
+- Moderators cannot strike or suspend staff or themselves, and cannot decide on their own uploads, profile, or the reports and notices about them.
+- What a viewer has no right to is left out on the server: mail addresses, strikes, suspensions, and what was written about copyright notices.
+
+## Rankings, friends and the activity log
+
+`rankings.md` explains stars, points, the recordings of plays, the checks and the verification queue.
+
+- `src/lib/rating/` works out the stars of a difficulty from its notes. It has no dependencies; `tools/rating/` trains its weights.
+- `src/lib/server/rankings/` takes plays, keeps the boards and the queue. Everything goes through `Rankings`, which runs changes one after another. A job rates new and changed levels every 20 seconds.
+- `src/lib/server/friends/` holds friends, blocks and suggestions. A refused or blocked request looks open to who sent it.
+- `src/lib/server/activity/activityLog.ts` notes what accounts do, for 90 days. `record` only adds to a list in memory that is written every few seconds, so it can neither slow a request nor make it fail; a crash loses the last seconds. `activityReads.ts` holds the functions for pages about it. An account that objects is no longer recorded, and what was there is deleted.
+- `rankingGuards.ts` decides who may use the queue and who may read the activity log.
 
 ## Usage statistics
 

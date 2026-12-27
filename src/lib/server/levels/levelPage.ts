@@ -3,13 +3,16 @@ import { formText } from '#lib/shared/formText.ts';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { services } from '#lib/server/app.ts';
 import {
-	isAdmin,
-	requireAdmin,
+	may,
 	requireConfirmedUser,
+	requirePermission,
 	type SessionUser
 } from '#lib/server/auth/guards.ts';
+import { handled } from '#lib/server/formAction.ts';
 import { decideOnLevel } from '#lib/server/moderation/levelDecision.ts';
+import { readBadge } from '#lib/server/profiles/profileRecords.ts';
 import type { Rating } from '#lib/shared/catalogue.ts';
+import { concernsThemselves } from '#lib/shared/permissions.ts';
 import { canView, isOwner } from './access';
 import { parseLevelDetails } from './levelInput';
 import { findLevel, toCard } from './levelRecords';
@@ -35,10 +38,12 @@ export async function loadLevelPage({ locals, params }: Pick<LevelEvent, 'locals
 			versionNumber: level.versionNumber,
 			publishedAt: String(level.publishedAt || level.createdAt)
 		},
+		ownerBadge: await readBadge(surreal, level.ownerId),
 		newestComments: await comments.list(level.id),
 		ownRating,
 		isOwner: isOwner(level, locals.user),
-		isAdmin: isAdmin(locals.user)
+		mayModerate: may(locals.user, 'levels') && !concernsThemselves(locals.user, level.ownerId),
+		mayDeleteComments: may(locals.user, 'comments')
 	};
 }
 
@@ -58,9 +63,11 @@ export async function editLevel({ locals, params, request }: LevelEvent) {
 }
 
 export async function moderateLevel({ locals, params, request }: LevelEvent) {
-	const admin = requireAdmin(locals);
+	const admin = requirePermission(locals, 'levels');
 	const form = await request.formData();
 	const decision = { admin, targetId: params.id, note: formText(form, 'note') };
-	await decideOnLevel(decision, formText(form, 'state'));
-	return { saved: true };
+	return handled(async () => {
+		await decideOnLevel(decision, formText(form, 'state'));
+		return { saved: true };
+	});
 }

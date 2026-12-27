@@ -28,6 +28,7 @@ export async function removeOldRecords(
 			AND (doneAt != NONE OR attempts >= ${attemptLimit})`,
 		surql`DELETE report WHERE resolvedAt != NONE AND resolvedAt <= ${oldestRecord}`,
 		surql`DELETE saberReport WHERE resolvedAt != NONE AND resolvedAt <= ${oldestRecord}`,
+		surql`DELETE profileReport WHERE resolvedAt != NONE AND resolvedAt <= ${oldestRecord}`,
 		surql`DELETE strike WHERE createdAt <= ${oldestRecord}`,
 		surql`DELETE moderationLog WHERE createdAt <= ${oldestRecord}`
 	];

@@ -3,10 +3,11 @@
  * are records of the same table with another kind, and everything here is about them as well.
  */
 import { BoundQuery, RecordId, surql } from 'surrealdb';
-import { isAdmin, type SessionUser } from '#lib/server/auth/guards.ts';
+import { may, type SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import type { ModerationState, Visibility } from '#lib/shared/catalogue.ts';
+import { concernsThemselves } from '#lib/shared/permissions.ts';
 import type { ModelKind, SaberCard } from '#lib/shared/sabers.ts';
 
 export interface SaberRow {
@@ -65,9 +66,14 @@ export function isSaberAccessible(saber: SaberRow): boolean {
 	return saber.moderation === 'visible' && saber.visibility !== 'draft';
 }
 
-/** Drafts and hidden sabers are the owner's; removed and taken down ones are left to admins. */
+/** A moderator's rights do not open their own removed or taken down sabers. */
+function seesAsStaff(saber: SaberRow, user: SessionUser | undefined): boolean {
+	return may(user, 'models') && !concernsThemselves(user, saber.ownerId);
+}
+
+/** Drafts and hidden sabers are the owner's; removed and taken down ones are left to staff. */
 export function canViewSaber(saber: SaberRow, user: SessionUser | undefined): boolean {
-	if (isAdmin(user) || isSaberAccessible(saber)) return true;
+	if (seesAsStaff(saber, user) || isSaberAccessible(saber)) return true;
 	if (saber.takenDown || saber.moderation === 'removed' || saber.ownerSuspended) return false;
 	return isSaberOwner(saber, user);
 }

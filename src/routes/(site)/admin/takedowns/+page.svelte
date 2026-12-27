@@ -9,5 +9,5 @@
 
 <PageTitle title="Takedowns" back="/admin" />
 <div class="fills grid grid-cols-1">
-	<div class="scroll-box"><TakedownQueue queue={data.queue} /></div>
+	<div class="scroll-box"><TakedownQueue queue={data.queue} viewer={data.user} /></div>
 </div>

@@ -11,7 +11,11 @@
 </script>
 
 <MenuBackdrop turn={-0.2} />
-<PageFrame user={page.data.user} donationUrl={page.data.donationUrl}>
+<PageFrame
+	user={page.data.user}
+	userBadge={page.data.userBadge}
+	donationUrl={page.data.donationUrl}
+>
 	<!-- A full load, since the other pages must not get the editor's isolation headers -->
 	<div class="shrink-0" data-sveltekit-reload><PageTitle {title} /></div>
 	{@render children()}

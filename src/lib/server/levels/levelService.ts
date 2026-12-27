@@ -75,7 +75,9 @@ export class LevelService {
 	constructor(
 		private readonly surreal: Surreal,
 		private readonly storage: BlobStorage,
-		private readonly staydown: Staydown
+		private readonly staydown: Staydown,
+		/** Called before the records of a level are deleted. */
+		private readonly beforeDelete: (id: string) => Promise<void> = () => Promise.resolve()
 	) {
 		this.songs = new SongLibrary(surreal);
 	}
@@ -297,6 +299,7 @@ export class LevelService {
 
 	private async deleteRecords(id: string): Promise<void> {
 		const record = levelRecord(id);
+		await this.beforeDelete(id);
 		await this.removeVersions(id);
 		await this.surreal.query(surql`DELETE levelRating WHERE level = ${record}`);
 		await this.surreal.query(surql`DELETE levelComment WHERE level = ${record}`);

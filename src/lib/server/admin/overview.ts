@@ -1,20 +1,18 @@
 /** The numbers of the admin's overview. */
 import { BoundQuery, surql, type DateTime } from 'surrealdb';
+import { may, type SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { listable } from '#lib/server/levels/search.ts';
 import { addDays } from '#lib/server/takedowns/time.ts';
+import type { DayCount } from '#lib/shared/activity.ts';
 
 /** What waits for a person. */
 export interface OpenWork {
 	reports: number;
 	/** Notices held back and objections. */
 	takedowns: number;
-}
-
-export interface DayCount {
-	/** `YYYY-MM-DD`, in UTC. */
-	day: string;
-	count: number;
+	/** Levels and plays before they count in the rankings. */
+	verification: number;
 }
 
 export interface Overview {
@@ -29,7 +27,39 @@ export interface Overview {
 	signUps: DayCount[];
 }
 
+/** The part of the overview that a viewer's rights cover. */
+export interface ShownOverview {
+	totals: Partial<Overview['totals']>;
+	uploads?: DayCount[];
+	signUps?: DayCount[];
+}
+
 const daysShown = 30;
+
+export function openWorkFor(viewer: SessionUser, work: OpenWork): Partial<OpenWork> {
+	const shown: Partial<OpenWork> = {};
+	if (may(viewer, 'reports')) shown.reports = work.reports;
+	if (may(viewer, 'takedowns')) shown.takedowns = work.takedowns;
+	if (may(viewer, 'scores')) shown.verification = work.verification;
+	return shown;
+}
+
+export function overviewFor(viewer: SessionUser, overview: Overview): ShownOverview {
+	const { totals, uploads, signUps } = overview;
+	const shown: ShownOverview = { totals: {} };
+	if (may(viewer, 'levels')) {
+		shown.totals.publicLevels = totals.publicLevels;
+		shown.totals.downloads = totals.downloads;
+		shown.uploads = uploads;
+	}
+	if (may(viewer, 'accounts')) {
+		shown.totals.accounts = totals.accounts;
+		shown.signUps = signUps;
+	}
+	if (may(viewer, 'suspensions')) shown.totals.suspendedAccounts = totals.suspendedAccounts;
+	if (may(viewer, 'songs')) shown.totals.blockedSongs = totals.blockedSongs;
+	return shown;
+}
 
 async function count(database: Queryable, source: BoundQuery): Promise<number> {
 	const query = surql`SELECT count() AS total FROM `.append(source).append(surql` GROUP ALL`);
@@ -38,13 +68,17 @@ async function count(database: Queryable, source: BoundQuery): Promise<number> {
 }
 
 export async function countOpenWork(database: Queryable): Promise<OpenWork> {
-	const [levelReports, saberReports, held, objections] = await Promise.all([
-		count(database, surql`report WHERE status = 'open'`),
-		count(database, surql`saberReport WHERE status = 'open'`),
-		count(database, surql`takedownNotice WHERE status = 'held'`),
-		count(database, surql`takedownComplaint WHERE answeredAt = NONE`)
-	]);
-	return { reports: levelReports + saberReports, takedowns: held + objections };
+	const [levelReports, saberReports, profileReports, held, objections, verification] =
+		await Promise.all([
+			count(database, surql`report WHERE status = 'open'`),
+			count(database, surql`saberReport WHERE status = 'open'`),
+			count(database, surql`profileReport WHERE status = 'open'`),
+			count(database, surql`takedownNotice WHERE status = 'held'`),
+			count(database, surql`takedownComplaint WHERE answeredAt = NONE`),
+			count(database, surql`verificationEntry WHERE state = 'waiting'`)
+		]);
+	const reports = levelReports + saberReports + profileReports;
+	return { reports, takedowns: held + objections, verification };
 }
 
 function dayOf(date: Date): string {

@@ -11,20 +11,11 @@
 		/** Names the picture; a choice without one is no particular stage. */
 		environmentName?: string;
 	}
-
-	const pictures = import.meta.glob<string>('../../assets/stages/*.webp', {
-		eager: true,
-		query: '?no-inline',
-		import: 'default'
-	});
-
-	function pictureOf(environmentName: string | undefined): string | undefined {
-		return pictures[`../../assets/stages/${environmentName}.webp`];
-	}
 </script>
 
 <script lang="ts">
 	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
+	import { stagePictureOf } from '#lib/shared/stagePictures.ts';
 
 	interface Props {
 		label: string;
@@ -41,7 +32,7 @@
 		const wanted = search.trim().toLowerCase();
 		return choices
 			.filter((choice) => choice.label.toLowerCase().includes(wanted))
-			.map((choice) => ({ ...choice, picture: pictureOf(choice.environmentName) }));
+			.map((choice) => ({ ...choice, picture: stagePictureOf(choice.environmentName) }));
 	});
 
 	/** Scrolls the list, and only the list, to the chosen stage. */

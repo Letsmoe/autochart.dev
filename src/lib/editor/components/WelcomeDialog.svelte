@@ -27,16 +27,12 @@
 <Dialog bind:open title="The best part is you" onclose={remember}>
 	<div class="grid gap-3">
 		<p>
-			Our tools are pretty decent on their own. They're even better with someone who takes what they
-			write and improves it.
-		</p>
-		<p>
-			So see a generated level as a first draft. Move notes, change the lights, throw out what you
-			don't like, and use your own ideas instead of just relying on the model.
+			A generated level is a first draft. Move notes, change the lights, throw out what you don’t
+			like.
 		</p>
 		<p class="text-muted">
-			Once {wholePercent(handmadeShareNeeded)}% of a level is edited by hand, it counts as yours and
-			gets a boost in our recommendations.
+			Once {wholePercent(handmadeShareNeeded)}% is edited by hand, the level counts as yours and
+			gets recommended more.
 		</p>
 	</div>
 	{#snippet actions()}

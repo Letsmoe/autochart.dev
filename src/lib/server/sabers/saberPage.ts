@@ -1,10 +1,12 @@
 /** The data and form actions of a saber's or shape's page. */
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { services } from '#lib/server/app.ts';
-import { isAdmin, requireAdmin, requireConfirmedUser } from '#lib/server/auth/guards.ts';
+import { may, requireConfirmedUser, requirePermission } from '#lib/server/auth/guards.ts';
+import { handled } from '#lib/server/formAction.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { isOwnSaber, ownSabers } from '#lib/sabers/ownSabers.ts';
 import { formText } from '#lib/shared/formText.ts';
+import { concernsThemselves } from '#lib/shared/permissions.ts';
 import type { ModelKind } from '#lib/shared/sabers.ts';
 import { decideOnSaber } from './saberDecision';
 import { parseSaberDetails } from './saberInput';
@@ -30,7 +32,7 @@ function shownOnPage(saber: SaberRow, { user }: App.Locals) {
 	return {
 		saber: { ...toSaberCard(saber), publishedAt: String(saber.publishedAt || saber.createdAt) },
 		isOwner: isSaberOwner(saber, user),
-		isAdmin: isAdmin(user)
+		mayModerate: may(user, 'models') && !concernsThemselves(user, saber.ownerId)
 	};
 }
 
@@ -48,7 +50,7 @@ export async function loadSaberPage({ locals, params }: Pick<SaberEvent, 'locals
 	const { id } = params;
 	if (isOwnSaber(id)) {
 		const design = ownSabers.find((saber) => saber.id === id);
-		return { design, saber: undefined, isOwner: false, isAdmin: false };
+		return { design, saber: undefined, isOwner: false, mayModerate: false };
 	}
 	const saber = await findSaber(services().surreal, id);
 	if (saber?.kind !== 'saber' || !canViewSaber(saber, locals.user)) {
@@ -65,9 +67,11 @@ export async function editSaber({ locals, params, request }: SaberEvent) {
 }
 
 export async function moderateSaber({ locals, params, request }: SaberEvent) {
-	const admin = requireAdmin(locals);
+	const admin = requirePermission(locals, 'models');
 	const form = await request.formData();
 	const decision = { admin, targetId: params.id, note: formText(form, 'note') };
-	await decideOnSaber(decision, formText(form, 'state'));
-	return { saved: true };
+	return handled(async () => {
+		await decideOnSaber(decision, formText(form, 'state'));
+		return { saved: true };
+	});
 }

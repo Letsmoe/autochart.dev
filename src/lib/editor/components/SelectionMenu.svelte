@@ -47,7 +47,7 @@
 				label="Regenerate"
 				action="regenerate"
 				tone="cyan"
-				title="Writes this part anew, in the style of what is around it"
+				title="Rewrites this part in the style around it"
 				onclick={() => void rewriting.regenerateSelection()}
 			/>
 		{/if}
@@ -56,7 +56,7 @@
 				label="Continue from here"
 				action="continue"
 				tone="pink"
-				title="Writes everything after the selection anew, in the style of what comes before"
+				title="Rewrites everything after the selection in your style"
 				onclick={() => void rewriting.continueNotes()}
 			/>
 		{/if}

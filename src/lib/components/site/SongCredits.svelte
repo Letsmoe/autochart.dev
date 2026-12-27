@@ -26,7 +26,7 @@
 		<p>
 			Shared under
 			<a href={licence.address} class="text-link" rel="license external">{licence.name}</a>.
-			<span class="text-muted">It may have been cut or converted for this level.</span>
+			<span class="text-muted">Possibly cut or converted.</span>
 		</p>
 	{:else if level.songLicence === 'own'}
 		<p class="text-muted">The uploader made this song.</p>

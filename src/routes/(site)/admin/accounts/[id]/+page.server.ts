@@ -1,9 +1,16 @@
 import { error } from '@sveltejs/kit';
-import { findAdminAccount } from '#lib/server/admin/accounts.ts';
-import { adminAction, type AdminForm } from '#lib/server/admin/adminAction.ts';
+import { accountFor, findAdminAccount, type AdminAccount } from '#lib/server/admin/accounts.ts';
+import { adminAction, fullAdminAction, type AdminForm } from '#lib/server/admin/adminAction.ts';
+import { permissionsOf, setRole } from '#lib/server/admin/team.ts';
 import { services } from '#lib/server/app.ts';
-import { requireAdmin } from '#lib/server/auth/guards.ts';
+import { isAdmin, may, requirePermission, type SessionUser } from '#lib/server/auth/guards.ts';
 import { listLevelsOfOwner } from '#lib/server/levels/levelRecords.ts';
+import {
+	clearBio,
+	clearPicture,
+	setFeaturedHidden
+} from '#lib/server/profiles/profileModeration.ts';
+import { badgeOf, findProfile } from '#lib/server/profiles/profileRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { listSabersOfOwner } from '#lib/server/sabers/saberRecords.ts';
 import { strikesView } from '#lib/server/takedowns/strikesView.ts';
@@ -11,14 +18,33 @@ import { addDays } from '#lib/server/takedowns/time.ts';
 import { formText } from '#lib/shared/formText.ts';
 import type { Actions, PageServerLoad } from './$types';
 
+async function strikesFor(viewer: SessionUser, accountId: string) {
+	if (!may(viewer, 'strikes')) return undefined;
+	return strikesView(accountId);
+}
+
+/** What the panel for the role starts from. Only full admins get it. */
+async function roleFor(viewer: SessionUser, { id, role }: AdminAccount) {
+	if (!isAdmin(viewer)) return undefined;
+	return { role, permissions: await permissionsOf(services().surreal, id) };
+}
+
 export const load: PageServerLoad = async ({ locals, params }) => {
-	requireAdmin(locals);
+	const viewer = requirePermission(locals, 'accounts');
 	const { surreal } = services();
 	const account = await findAdminAccount(surreal, params.id);
 	if (!account) error(404, 'There is no such account.');
+	const profile = await findProfile(surreal, account.id);
 	return {
-		account,
-		strikes: await strikesView(account.id),
+		account: accountFor(viewer, account),
+		team: await roleFor(viewer, account),
+		profile: {
+			badge: badgeOf(profile),
+			bio: profile.bio,
+			featuredHidden: profile.featuredHidden,
+			featuredOptOut: profile.featuredOptOut
+		},
+		strikes: await strikesFor(viewer, account.id),
 		levels: await listLevelsOfOwner(surreal, account.id, false),
 		sabers: await listSabersOfOwner(surreal, account.id, 'saber'),
 		shapes: await listSabersOfOwner(surreal, account.id, 'shape')
@@ -36,9 +62,22 @@ function suspend({ decision, form }: AdminForm) {
 	return services().takedowns.suspend(decision, until);
 }
 
+function changeRole({ decision, form }: AdminForm) {
+	return setRole(services().surreal, decision, {
+		role: formText(form, 'role'),
+		permissions: form.getAll('permission').map(String),
+		confirmed: form.get('confirmed') === 'yes'
+	});
+}
+
 export const actions: Actions = {
-	strike: adminAction(({ decision }) => services().takedowns.giveStrike(decision)),
-	revoke: adminAction(({ decision }) => services().takedowns.revokeStrike(decision)),
-	suspend: adminAction(suspend),
-	lift: adminAction(({ decision }) => services().takedowns.liftSuspension(decision))
+	role: fullAdminAction(changeRole),
+	removePicture: adminAction('profiles', ({ decision }) => clearPicture(decision)),
+	removeBio: adminAction('profiles', ({ decision }) => clearBio(decision)),
+	hideFeatured: adminAction('profiles', ({ decision }) => setFeaturedHidden(decision, true)),
+	showFeatured: adminAction('profiles', ({ decision }) => setFeaturedHidden(decision, false)),
+	strike: adminAction('strikes', ({ decision }) => services().takedowns.giveStrike(decision)),
+	revoke: adminAction('strikes', ({ decision }) => services().takedowns.revokeStrike(decision)),
+	suspend: adminAction('suspensions', suspend),
+	lift: adminAction('suspensions', ({ decision }) => services().takedowns.liftSuspension(decision))
 };

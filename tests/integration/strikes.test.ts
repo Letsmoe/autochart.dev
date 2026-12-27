@@ -157,7 +157,11 @@ describe("the admins' pages", () => {
 		await world.publish(player);
 		await world.takedowns.suspend(decision('Spam'));
 
-		expect(await countOpenWork(world.surreal)).toEqual({ reports: 0, takedowns: 0 });
+		expect(await countOpenWork(world.surreal)).toEqual({
+			reports: 0,
+			takedowns: 0,
+			verification: 0
+		});
 		const overview = await readOverview(world.surreal, new Date());
 		expect(overview.totals).toEqual({
 			publicLevels: 0,

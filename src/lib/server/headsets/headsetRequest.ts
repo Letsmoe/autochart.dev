@@ -24,11 +24,12 @@ export async function addHeadsetSong(
 	request: Request,
 	url: URL
 ): Promise<Response> {
-	const { limits, headsetSongs } = services();
+	const { limits, headsetSongs, activity } = services();
 	if (!limits.headsetSongs.allow(ownerId)) {
 		throw new RequestError(429, 'Too many songs in a short time. Try again in an hour.');
 	}
 	const song = new Uint8Array(await request.arrayBuffer());
 	const id = await headsetSongs.add(ownerId, url.searchParams.get('name') || '', song);
+	activity.recordHourly(ownerId, 'songsSynced');
 	return Response.json({ id }, { status: 201 });
 }

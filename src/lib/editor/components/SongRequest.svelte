@@ -38,10 +38,8 @@
 	>
 		<section class="lean-left panel flex flex-col gap-3" aria-label="About the song">
 			<p class="menu-text text-3xl break-words">{names.join(' by ') || 'Your level'}</p>
-			<p>This level comes without its song. Choose your own copy; only you get to hear it.</p>
-			<p class="text-sm text-muted">
-				Take the same recording: in another version the notes will not sit on the music.
-			</p>
+			<p>This level comes without its song. Choose your own copy.</p>
+			<p class="text-sm text-muted">It has to be the same recording, or the notes are off.</p>
 		</section>
 
 		{#if task.progress}

@@ -24,9 +24,11 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
 		const level = await viewableLevel(locals, params.id);
 		const { text } = await readJson(request);
 		const parsed = parseCommentText(text);
-		const { comments, limits } = services();
+		const { comments, limits, activity } = services();
 		if (!limits.comments.allow(user.id)) {
 			throw new RequestError(429, 'That was a lot of comments. Take a short break.');
 		}
-		return json(await comments.add(user, level.id, parsed), { status: 201 });
+		const comment = await comments.add(user, level.id, parsed);
+		activity.record(user.id, 'levelCommented', { kind: 'level', id: level.id });
+		return json(comment, { status: 201 });
 	});

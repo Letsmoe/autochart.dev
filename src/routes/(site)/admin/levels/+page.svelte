@@ -23,7 +23,7 @@
 		</form>
 		<ul class="scroll-box flex flex-col gap-2">
 			{#each data.levels as level (level.id)}
-				<AdminLevelRow {level} showOwner />
+				<AdminLevelRow {level} showOwner viewer={data.user} />
 			{:else}
 				<li class="text-muted">No level found.</li>
 			{/each}

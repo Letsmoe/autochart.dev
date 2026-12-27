@@ -8,6 +8,7 @@ import { getRequestEvent } from '$app/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
+import { permissionsOf } from '#lib/server/admin/team.ts';
 import { services, startServices } from '#lib/server/app.ts';
 import {
 	clientAddressHeader,
@@ -16,10 +17,10 @@ import {
 } from '#lib/server/security/clientAddress.ts';
 import { applySecurityHeaders } from '#lib/server/security/headers.ts';
 
-/** Everything is small but levels, sabers, shapes and songs. */
+/** Everything is small but levels, sabers, shapes, songs and pictures. */
 const ordinaryBodyBytes = 200_000;
 const uploadPath =
-	/^(\/api\/levels(-in-progress)?(\/[^/]+(\/song)?)?|\/api\/sabers|\/api\/shapes|\/api\/headset-songs|\/api\/v1\/headset\/(songs|levels\/[^/]+)|\/admin\/songs)$/;
+	/^(\/api\/levels(-in-progress)?(\/[^/]+(\/song)?)?|\/api\/sabers|\/api\/shapes|\/api\/headset-songs|\/api\/v1\/headset\/(songs|plays|levels\/[^/]+)|\/api\/profile\/picture|\/admin\/songs)$/;
 
 export const init: ServerInit = async () => {
 	if (building) return;
@@ -36,7 +37,11 @@ async function loadSession(event: RequestEvent) {
 	headers.set(clientAddressHeader, event.locals.clientAddress);
 	const session = await services().auth.api.getSession({ headers });
 	if (!session || session.user.suspended) return;
-	event.locals.user = session.user;
+	const { user } = session;
+	event.locals.user = user;
+	if (user.role !== 'moderator') return;
+	const permissions = await permissionsOf(services().surreal, user.id);
+	event.locals.user = { ...user, permissions };
 }
 
 async function respond(event: RequestEvent, resolve: Parameters<Handle>[0]['resolve']) {

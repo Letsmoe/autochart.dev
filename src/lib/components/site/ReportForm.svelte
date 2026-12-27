@@ -1,4 +1,4 @@
-<!-- @component Reporting a level, saber or shape to the moderators, with the way to a copyright notice beside it. -->
+<!-- @component Reporting a level, saber, shape or profile to the moderators, with the way to a copyright notice beside it. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
@@ -19,10 +19,13 @@
 
 	let { kind, subject, about = '', turnstileSiteKey, result }: Props = $props();
 
-	const reasonOptions = [
+	let reasonOptions = $derived([
 		{ value: '', label: 'Choose a reason' },
-		...Object.entries(reportReasons).map(([value, label]) => ({ value, label }))
-	];
+		...Object.entries(reportReasons)
+			// A profile cannot be broken
+			.filter(([value]) => kind !== 'profile' || value !== 'broken')
+			.map(([value, label]) => ({ value, label }))
+	]);
 </script>
 
 <div
@@ -31,17 +34,23 @@
 	<section class="lean-left panel scroll-box" aria-labelledby="about-heading">
 		<h2 id="about-heading" class="mb-2 text-2xl break-words">About “{subject.title}”</h2>
 		<p class="text-muted">A moderator reads your report and decides what happens to the {kind}.</p>
-		<p class="mt-3 text-sm text-muted">
-			Is your work, such as a song, a picture or a model, used without permission? Send a
-			<a href={resolve(`takedowns/new?${kind}=${subject.id}`)} class="text-link">
-				copyright notice
-			</a>.
-		</p>
+		{#if kind === 'profile'}
+			<p class="mt-3 text-sm text-muted">
+				For the name, picture and bio. Report uploads on their own page.
+			</p>
+		{:else}
+			<p class="mt-3 text-sm text-muted">
+				Is your work used without permission? Send a
+				<a href={resolve(`takedowns/new?${kind}=${subject.id}`)} class="text-link">
+					copyright notice
+				</a>.
+			</p>
+		{/if}
 	</section>
 
 	<div class="panel scroll-box reading">
 		{#if result && 'sent' in result}
-			<Notice kind="success">Thank you. A moderator will look at your report.</Notice>
+			<Notice kind="success">Thank you. A moderator will look at it.</Notice>
 		{:else}
 			<form
 				method="post"

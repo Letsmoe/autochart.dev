@@ -74,16 +74,11 @@
 			<input type="checkbox" class="mt-0.5" bind:checked={elements.editsAllSharing} />
 			<span>
 				Also change it in {sharing}
-				<span class="block text-muted">
-					They have the same show. Otherwise your next change gives this difficulty its own.
-				</span>
+				<span class="block text-muted"> They share one show until you change this one. </span>
 			</span>
 		</label>
 	{/if}
 	{#if rows.length === 0}
-		<p class="text-sm text-muted">
-			Build a light show from small pieces and ready shapes, and let them move with the song.
-		</p>
 		<Button onclick={onadd}>Add an element <Kbd action="elementAdd" /></Button>
 	{:else}
 		<ul aria-label="Light elements" class="flex flex-col">
@@ -144,11 +139,8 @@
 			{/each}
 		</ul>
 		{#if rows.length === mostRows}
-			<p class="text-sm text-muted">The list ends here. Choose the others in the 3D view.</p>
+			<p class="text-sm text-muted">Choose the others in the 3D view.</p>
 		{/if}
-		<p class="text-sm text-muted">
-			Hold Shift to choose several. Group them to move and light them as one.
-		</p>
 	{/if}
 	<Button size="small" variant="ghost" onclick={onlearn}>How do elements work?</Button>
 </div>

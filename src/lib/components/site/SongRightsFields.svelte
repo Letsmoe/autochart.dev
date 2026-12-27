@@ -29,16 +29,13 @@
 		bind:value={chosen}
 		required
 	/>
-	<p class="text-sm text-muted">
-		Licences with NC (non-commercial) or ND (no changes) need the rights holder's permission as
-		well.
-	</p>
+	<p class="text-sm text-muted">NC and ND licences also need the rights holder's permission.</p>
 </div>
 <Field
 	label={sourceNeeded ? 'Link to the song' : 'Link to the song (optional)'}
 	name="songSource"
 	type="url"
-	hint="The page where the song and its licence can be found. Shown on the level."
+	hint="Where the song and its licence can be found."
 	maxlength={songSourceLength}
 	value={source}
 	required={sourceNeeded}

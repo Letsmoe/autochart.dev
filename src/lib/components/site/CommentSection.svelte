@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Button, showToast } from '#lib/components/ui/index.ts';
 	import { commentLength, type CommentPage, type LevelComment } from '#lib/shared/comments.ts';
+	import Avatar from './Avatar.svelte';
 	import { formatAge, formatDate } from './formatting';
 	import { inviteToJoin, send } from './siteRequest';
 
@@ -12,10 +13,11 @@
 		/** As loaded with the page. */
 		newest: CommentPage;
 		user: { id: string; name: string } | undefined;
-		isAdmin: boolean;
+		/** Whether the visitor may delete the comments of others. */
+		mayDeleteAll: boolean;
 	}
 
-	let { levelId, levelOwnerId, newest, user, isAdmin }: Props = $props();
+	let { levelId, levelOwnerId, newest, user, mayDeleteAll }: Props = $props();
 
 	const fieldId = $props.id();
 
@@ -96,12 +98,7 @@
 	<ul class="mt-4 flex flex-col" aria-label="Comments">
 		{#each comments as comment (comment.id)}
 			<li class="flex gap-3 border-t border-white/8 py-4">
-				<span
-					class="menu-text grid size-10 shrink-0 place-items-center rounded-lg bg-linear-to-br from-[#ff2d8e] to-[#1fb0ff] pt-1 text-2xl text-white"
-					aria-hidden="true"
-				>
-					{[...comment.authorName][0].toUpperCase()}
-				</span>
+				<Avatar name={comment.authorName} badge={comment.authorBadge} class="size-10 text-2xl" />
 				<div class="min-w-0 flex-1">
 					<p class="flex flex-wrap items-baseline gap-x-2 text-sm">
 						<a
@@ -123,7 +120,7 @@
 					</p>
 					<p class="mt-1 break-words whitespace-pre-line">{comment.text}</p>
 					<p class="mt-1 flex gap-4 text-xs text-muted">
-						{#if comment.authorId === user?.id || isAdmin}
+						{#if comment.authorId === user?.id || mayDeleteAll}
 							<button
 								type="button"
 								class="cursor-pointer hover:text-ink"

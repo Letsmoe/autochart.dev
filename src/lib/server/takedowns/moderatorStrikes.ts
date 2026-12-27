@@ -1,5 +1,6 @@
 /** Strikes a moderator gives an account or takes back. */
 import { RecordId, surql, type BoundQuery } from 'surrealdb';
+import { assertAbove } from '#lib/server/auth/guards.ts';
 import { queryFirst } from '#lib/server/db/client.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
 import { RequestError } from '#lib/server/requestError.ts';
@@ -39,6 +40,7 @@ export async function giveStrike(context: TakedownContext, decision: Decision): 
 	const { targetId: userId, admin } = decision;
 	const account = await requireAccount(context.surreal, userId);
 	if (account.role === 'admin') throw new RequestError(403, 'Admins cannot get strikes.');
+	assertAbove(admin, account);
 	const reason = decision.note.trim();
 	if (!reason || reason.length > longestReason) {
 		throw new RequestError(400, `A strike needs a reason, up to ${longestReason} characters.`);
@@ -64,6 +66,7 @@ export async function revokeStrike(context: TakedownContext, decision: Decision)
 	}
 	const { userId, reason } = strike;
 	const account = await requireAccount(context.surreal, userId);
+	assertAbove(decision.admin, account);
 	const strikes = await listStrikes(context, userId);
 	const number = strikes.filter((other) => other.counts && other.id !== id).length;
 	await commit(context, [

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { track } from '#lib/analytics/analytics.ts';
+	import LevelLeaderboard from '#lib/components/rankings/LevelLeaderboard.svelte';
 	import CommentSection from '#lib/components/site/CommentSection.svelte';
 	import DifficultyPicker from '#lib/components/site/DifficultyPicker.svelte';
 	import LevelHero from '#lib/components/site/LevelHero.svelte';
@@ -13,7 +14,6 @@
 	import RatingButtons from '#lib/components/site/RatingButtons.svelte';
 	import SongCredits from '#lib/components/site/SongCredits.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
-	import StagePackControls from '#lib/preview/stagePack/StagePackControls.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -33,7 +33,7 @@
 	<div class="mb-4"><Notice kind="error">{form.message}</Notice></div>
 {/if}
 
-<LevelHero {level}>
+<LevelHero {level} ownerBadge={data.ownerBadge}>
 	<Button
 		href="/api/levels/{level.id}/archive?download"
 		data-sveltekit-reload
@@ -65,7 +65,6 @@
 				<LevelPreviewSlot {level} difficulty="{difficulty.characteristic}/{difficulty.name}" />
 			{/key}
 			<DifficultyPicker difficulties={level.difficulties} bind:index={difficultyIndex} />
-			<StagePackControls />
 		</div>
 		{#if level.description || level.tags.length > 0}
 			<section class="panel flex flex-col gap-4" aria-label="About this level">
@@ -93,17 +92,18 @@
 			levelOwnerId={level.ownerId}
 			newest={data.newestComments}
 			user={data.user}
-			isAdmin={data.isAdmin}
+			mayDeleteAll={data.mayDeleteComments}
 		/>
 	</div>
 
 	<aside class="lean-right scroll-box flex min-w-0 flex-col gap-4 [--eye-height:45%] [--lean:8deg]">
 		<LevelStats {level} {difficulty} />
+		<LevelLeaderboard levelId={level.id} {difficulty} signedIn={data.user !== undefined} />
 		<SongCredits {level} />
 		{#if data.isOwner && level.moderation !== 'removed'}
 			<LevelOwnerPanel {level} />
 		{/if}
-		{#if data.isAdmin}
+		{#if data.mayModerate}
 			<section class="panel" aria-labelledby="moderate-heading">
 				<h2 id="moderate-heading" class="mb-3 text-lg">Moderate</h2>
 				<ModerationButtons state={level.moderation} action="?/moderate" />

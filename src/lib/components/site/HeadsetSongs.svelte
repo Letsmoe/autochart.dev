@@ -26,7 +26,7 @@
 		uploading = undefined;
 		input.value = '';
 		await invalidateAll();
-		if (added > 0) showToast('Your headset gets it the next time you play.', 'success');
+		if (added > 0) showToast('On your headset the next time you play.', 'success');
 	}
 
 	async function remove(song: HeadsetSong): Promise<void> {
@@ -91,7 +91,4 @@
 			<li class="text-muted">Nothing here yet.</li>
 		{/each}
 	</ul>
-	<p class="mt-3 border-t border-line pt-3 text-sm text-muted">
-		Only you and your headsets get these songs back. Your headset fetches them by itself.
-	</p>
 </section>

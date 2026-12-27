@@ -5,9 +5,10 @@ import type { PageServerLoad } from './$types';
 const levelsShown = 5;
 
 export const load: PageServerLoad = async () => {
-	const { levels } = await searchLevels(
-		services().surreal,
-		parseSearchFilters(new URLSearchParams())
-	);
-	return { recommended: levels.slice(0, levelsShown) };
+	const { surreal, featuredPlayers } = services();
+	const { levels } = await searchLevels(surreal, parseSearchFilters(new URLSearchParams()));
+	return {
+		recommended: levels.slice(0, levelsShown),
+		featured: await featuredPlayers.list()
+	};
 };

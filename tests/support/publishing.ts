@@ -3,12 +3,17 @@ import { expect, type Page } from '@playwright/test';
 import { createLevelUpload } from './levelFixture';
 
 /** Publishes a made-up level for everyone and resolves to the path of its page. */
-export async function publishLevel(page: Page, title: string, tags = ''): Promise<string> {
+export async function publishLevel(
+	page: Page,
+	title: string,
+	tags = '',
+	upload = createLevelUpload({ songName: title })
+): Promise<string> {
 	await page.goto('/publish');
 	await page.getByLabel('Level file').setInputFiles({
 		name: 'level.zip',
 		mimeType: 'application/zip',
-		buffer: Buffer.from(createLevelUpload({ songName: title }))
+		buffer: Buffer.from(upload)
 	});
 	await expect(page.getByRole('region', { name: 'Level preview' })).toBeVisible();
 	await page.getByLabel('Title').fill(title);

@@ -1,6 +1,7 @@
 /** Hiding, removing and restoring sabers and shapes, with the mail their owner is owed. */
 import { surql } from 'surrealdb';
 import { services } from '#lib/server/app.ts';
+import { assertImpartial, assertMay } from '#lib/server/auth/guards.ts';
 import { queryFirst, type Queryable } from '#lib/server/db/client.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
 import { settleReports } from '#lib/server/moderation/settleReports.ts';
@@ -50,6 +51,9 @@ async function explain(decision: Decision, state: ModerationState): Promise<void
 export async function decideOnSaber(decision: Decision, state: string): Promise<void> {
 	if (!Object.hasOwn(actionVerbs, state)) throw new RequestError(400, 'Unknown state.');
 	const known = state as ModerationState;
+	assertMay(decision.admin, 'models');
+	const saber = await findSaber(services().surreal, decision.targetId);
+	assertImpartial(decision.admin, saber?.ownerId);
 	await setSaberModeration(services().surreal, decision, known);
 	if (known !== 'visible') await explain(decision, known);
 }

@@ -66,7 +66,6 @@
 			<span class="text-sm text-hand-right">{saber ? 'Change' : 'Choose a saber'}</span>
 		</span>
 	</button>
-	<p class="text-sm text-muted">Players see it as a suggestion and choose for themselves.</p>
 </section>
 
 <SaberPicker bind:open={choosing} chosen={saber} {colors} onchoose={recommend} />

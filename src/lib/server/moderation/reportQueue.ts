@@ -1,5 +1,6 @@
-/** The moderators' queue of reports about levels, sabers and shapes, and the history of the settled ones. */
+/** The moderators' queue of reports about levels, sabers, shapes and profiles, and the history of the settled ones. */
 import { BoundQuery, RecordId, surql, type DateTime } from 'surrealdb';
+import { assertImpartial } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { ReportEntry, ReportKind } from '#lib/shared/catalogue.ts';
@@ -15,24 +16,51 @@ type ReportRow = Omit<ReportEntry, 'kind' | 'createdAt' | 'resolvedAt'> & {
 /** Where reports are kept, and which field names what they are about. */
 interface ReportTable {
 	name: string;
-	subject: 'level' | 'saber';
+	subject: 'level' | 'saber' | 'account';
+	kind: ReportKind;
+	/** SurrealQL for the state of what was reported, none once it is gone. */
+	subjectState: string;
+	/** SurrealQL for the id of the account it belongs to, none once it is gone. */
+	subjectOwner: string;
 }
 
-const levelReports: ReportTable = { name: 'report', subject: 'level' };
-const saberReports: ReportTable = { name: 'saberReport', subject: 'saber' };
+const levelReports: ReportTable = {
+	name: 'report',
+	subject: 'level',
+	kind: 'level',
+	subjectState: 'level.moderation',
+	subjectOwner: 'IF level.owner != NONE { record::id(level.owner) }'
+};
+const saberReports: ReportTable = {
+	name: 'saberReport',
+	subject: 'saber',
+	kind: 'saber',
+	subjectState: 'saber.moderation',
+	subjectOwner: 'IF saber.owner != NONE { record::id(saber.owner) }'
+};
+/** A profile is not hidden as a whole, so it counts as visible while its account exists. */
+const profileReports: ReportTable = {
+	name: 'profileReport',
+	subject: 'account',
+	kind: 'profile',
+	subjectState: "IF account.name != NONE { 'visible' }",
+	subjectOwner: 'record::id(account)'
+};
+const allReports = [levelReports, saberReports, profileReports];
 const tables: Record<ReportKind, ReportTable> = {
 	level: levelReports,
 	saber: saberReports,
-	shape: saberReports
+	shape: saberReports,
+	profile: profileReports
 };
 const openReportsShown = 100;
 export const settledReportsPerPage = 30;
 const lastPage = 500;
 
-function toEntry(row: ReportRow, { subject }: ReportTable): ReportEntry {
+function toEntry(row: ReportRow, table: ReportTable): ReportEntry {
 	const entry: ReportEntry = {
 		id: row.id,
-		kind: row.kind || subject,
+		kind: row.kind || table.kind,
 		subjectId: row.subjectId,
 		subjectTitle: row.subjectTitle,
 		subjectState: row.subjectState,
@@ -45,6 +73,7 @@ function toEntry(row: ReportRow, { subject }: ReportTable): ReportEntry {
 		decidedBy: row.decidedBy
 	};
 	if (row.resolvedAt) entry.resolvedAt = String(row.resolvedAt);
+	if (row.subjectOwnerId) entry.subjectOwnerId = row.subjectOwnerId;
 	return entry;
 }
 
@@ -53,23 +82,33 @@ async function readReports(
 	table: ReportTable,
 	condition: BoundQuery
 ): Promise<ReportEntry[]> {
-	const { name, subject } = table;
+	const { name, subject, subjectState, subjectOwner } = table;
 	const query = new BoundQuery(
 		`SELECT *, record::id(id) AS id, record::id(${subject}) AS subjectId,
-			${subject}Title AS subjectTitle, ${subject}.moderation AS subjectState,
-			reporter.name AS reporterName FROM ${name} `
+			${subject}Title AS subjectTitle, ${subjectState} AS subjectState,
+			${subjectOwner} AS subjectOwnerId, reporter.name AS reporterName FROM ${name} `
 	);
 	const rows = await queryRows<ReportRow>(database, query.append(condition));
 	return rows.map((row) => toEntry(row, table));
+}
+
+async function readAllReports(
+	database: Queryable,
+	condition: () => BoundQuery
+): Promise<ReportEntry[]> {
+	const lists = [];
+	for (const table of allReports) {
+		lists.push(await readReports(database, table, condition()));
+	}
+	return lists.flat();
 }
 
 /** Oldest first. */
 export async function listOpenReports(database: Queryable): Promise<ReportEntry[]> {
 	const condition = () =>
 		surql`WHERE status = 'open' ORDER BY createdAt ASC LIMIT ${openReportsShown}`;
-	const levels = await readReports(database, levelReports, condition());
-	const sabers = await readReports(database, saberReports, condition());
-	return [...levels, ...sabers]
+	const reports = await readAllReports(database, condition);
+	return reports
 		.sort((first, second) => first.createdAt.localeCompare(second.createdAt))
 		.slice(0, openReportsShown);
 }
@@ -88,12 +127,21 @@ export async function listSettledReports(
 	const end = start + settledReportsPerPage;
 	const condition = () =>
 		surql`WHERE status = 'resolved' ORDER BY resolvedAt DESC LIMIT ${end + 1}`;
-	const levels = await readReports(database, levelReports, condition());
-	const sabers = await readReports(database, saberReports, condition());
-	const reports = [...levels, ...sabers].sort((first, second) =>
+	const reports = (await readAllReports(database, condition)).sort((first, second) =>
 		String(second.resolvedAt).localeCompare(String(first.resolvedAt))
 	);
 	return { reports: reports.slice(start, end), hasMore: reports.length > end };
+}
+
+async function assertNotAboutThem(
+	database: Queryable,
+	decision: Decision,
+	{ subjectOwner }: ReportTable,
+	report: RecordId
+): Promise<void> {
+	const query = new BoundQuery(`SELECT ${subjectOwner} AS owner FROM `).append(surql`${report}`);
+	const found = await queryFirst<{ owner?: string }>(database, query);
+	assertImpartial(decision.admin, found?.owner);
 }
 
 /** `change` has to return the report, or nothing if it is not in the state it can be changed from. */
@@ -105,6 +153,7 @@ async function changeReport(
 ): Promise<void> {
 	const { name, subject } = tables[kind];
 	const report = new RecordId(name, decision.targetId);
+	await assertNotAboutThem(database, decision, tables[kind], report);
 	const query = surql`UPDATE ${report} `.append(change).append(surql` RETURN AFTER`);
 	const changed = await queryFirst<Record<string, string>>(database, query);
 	if (!changed) throw new RequestError(409, refusal);

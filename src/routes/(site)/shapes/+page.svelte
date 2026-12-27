@@ -89,10 +89,6 @@
 		{/if}
 	</nav>
 	<section class="panel flex shrink-0 flex-wrap items-center gap-4" aria-label="Your own shape">
-		<p class="min-w-48 flex-1 text-sm text-muted">
-			Shapes are 3D models for the light shows of levels. Made one yourself? Share it, and mappers
-			can use it.
-		</p>
 		<Button href="/shapes/publish">Publish a shape</Button>
 	</section>
 </div>

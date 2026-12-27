@@ -120,12 +120,11 @@
 			onchange={(event: Event) => setGrid(editor.grid.beatsPerMinute, Number(textOf(event)))}
 		/>
 	</div>
-	<p class="text-sm text-muted">
-		The grid only: everything keeps its moment in the song.
-		{#if editor.difficulty.beatmap.bpmEvents.length > 2}
+	{#if editor.difficulty.beatmap.bpmEvents.length > 2}
+		<p class="text-sm text-muted">
 			This level changes its tempo; setting a grid here replaces those changes.
-		{/if}
-	</p>
+		</p>
+	{/if}
 	<div class="grid grid-cols-2 gap-2">
 		<Field
 			label="Preview starts (s)"

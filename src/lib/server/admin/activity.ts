@@ -15,8 +15,12 @@ export interface Activity {
 
 type ActivityRow = Omit<Activity, 'createdAt'> & { createdAt: DateTime };
 
-/** Newest first. */
-export async function readActivity(database: Queryable, limit: number): Promise<Activity[]> {
+/** Newest first. What was written about copyright notices can hold names and addresses. */
+export async function readActivity(
+	database: Queryable,
+	limit: number,
+	{ showsNoticeTexts } = { showsNoticeTexts: true }
+): Promise<Activity[]> {
 	const decisions = await queryRows<ActivityRow>(
 		database,
 		surql`SELECT createdAt, actorName AS actor, action, targetLabel AS target, note
@@ -24,7 +28,8 @@ export async function readActivity(database: Queryable, limit: number): Promise<
 	);
 	const steps = await queryRows<ActivityRow>(
 		database,
-		surql`SELECT createdAt, action, detail AS note,
+		surql`SELECT createdAt, action,
+				IF noticeId != '' AND ${!showsNoticeTexts} { '' } ELSE { detail } AS note,
 				type::record('user', actor).name ?? actor AS actor,
 				IF noticeId = '' { '' } ELSE {
 					type::record('takedownNotice', noticeId).levelTitle ?? noticeId

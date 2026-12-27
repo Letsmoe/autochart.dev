@@ -41,7 +41,9 @@ export async function publishModel(
 	const details = parseSaberDetails(form);
 	const licenceVersion = parseSaberConsent(form, kind);
 	const mesh = await readSaberUpload(form, kind);
-	const id = await services().sabers.publish(user, { kind, details, mesh, licenceVersion });
+	const { sabers, activity } = services();
+	const id = await sabers.publish(user, { kind, details, mesh, licenceVersion });
+	activity.record(user.id, 'sabersPublished', { kind, id });
 	return json({ id }, { status: 201 });
 }
 

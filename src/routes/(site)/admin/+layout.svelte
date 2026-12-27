@@ -3,20 +3,51 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Notice from '#lib/components/site/Notice.svelte';
+	import { holdsPermission, type Permission } from '#lib/shared/permissions.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
 	const overview = resolve('admin');
-	let sections = $derived([
-		{ path: overview, label: 'Overview', waiting: 0 },
-		{ path: resolve('admin/reports'), label: 'Reports', waiting: data.openWork.reports },
-		{ path: resolve('admin/takedowns'), label: 'Takedowns', waiting: data.openWork.takedowns },
-		{ path: resolve('admin/songs'), label: 'Blocked songs', waiting: 0 },
-		{ path: resolve('admin/accounts'), label: 'Accounts', waiting: 0 },
-		{ path: resolve('admin/levels'), label: 'Levels', waiting: 0 },
-		{ path: resolve('admin/log'), label: 'Log', waiting: 0 }
-	]);
+
+	function may(permission: Permission): boolean {
+		return holdsPermission(data.user, permission);
+	}
+
+	let sections = $derived(
+		[
+			{ path: overview, label: 'Overview', waiting: 0, shown: true },
+			{
+				path: resolve('admin/reports'),
+				label: 'Reports',
+				waiting: data.openWork.reports || 0,
+				shown: may('reports')
+			},
+			{
+				path: resolve('admin/takedowns'),
+				label: 'Takedowns',
+				waiting: data.openWork.takedowns || 0,
+				shown: may('takedowns')
+			},
+			{
+				path: resolve('admin/verification'),
+				label: 'Rankings',
+				waiting: data.openWork.verification || 0,
+				shown: may('scores')
+			},
+			{ path: resolve('admin/songs'), label: 'Blocked songs', waiting: 0, shown: may('songs') },
+			{ path: resolve('admin/accounts'), label: 'Accounts', waiting: 0, shown: may('accounts') },
+			{
+				path: resolve('admin/statistics'),
+				label: 'Statistics',
+				waiting: 0,
+				shown: may('statistics')
+			},
+			{ path: resolve('admin/levels'), label: 'Levels', waiting: 0, shown: may('levels') },
+			{ path: resolve('admin/log'), label: 'Log', waiting: 0, shown: may('log') },
+			{ path: resolve('admin/team'), label: 'Team', waiting: 0, shown: data.user?.role === 'admin' }
+		].filter((section) => section.shown)
+	);
 	let refusal = $derived((page.form as { message?: string } | null)?.message);
 
 	function marker(path: string) {

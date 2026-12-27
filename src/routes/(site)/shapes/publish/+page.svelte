@@ -12,11 +12,11 @@
 	const steps = [
 		{
 			title: 'Build it around the origin',
-			text: 'In metres and facing the player along +z. It turns and grows around the origin, and mappers choose its size.'
+			text: 'In metres, facing the player along +z, centred on the origin.'
 		},
 		{
 			title: 'Name the materials',
-			text: '“ShapeGlow” shines in the first colour of the light show, “OtherColor” in the second, and “ShapeColor” is painted in the first. All others keep their own.'
+			text: '“ShapeColor” takes the first colour of the show, “ShapeGlow” glows in it, “OtherColor” glows in the second.'
 		}
 	];
 </script>

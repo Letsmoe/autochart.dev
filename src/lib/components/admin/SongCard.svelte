@@ -16,9 +16,11 @@
 			hasNotice: boolean;
 			levels: { id: string; title: string; ownerId: string; ownerName: string; down: boolean }[];
 		};
+		/** Whether the owners lead to their accounts. */
+		linksAccounts: boolean;
 	}
 
-	let { song }: Props = $props();
+	let { song, linksAccounts }: Props = $props();
 </script>
 
 <li class="panel flex flex-col gap-3">
@@ -53,7 +55,12 @@
 				<li>
 					<a href={resolve(`levels/${level.id}`)} class="text-link">{level.title}</a>
 					<span class="text-muted">
-						by <a href={resolve(`admin/accounts/${level.ownerId}`)}>{level.ownerName}</a>
+						by
+						{#if linksAccounts}
+							<a href={resolve(`admin/accounts/${level.ownerId}`)}>{level.ownerName}</a>
+						{:else}
+							{level.ownerName}
+						{/if}
 						{#if level.down}· offline{/if}
 					</span>
 				</li>

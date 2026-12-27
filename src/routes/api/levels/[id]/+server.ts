@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
 export const PUT: RequestHandler = ({ locals, request, params }) =>
 	answer(async () => {
 		const { user, form } = await readUpload(locals, request);
-		const { levels } = services();
+		const { levels, activity } = services();
 		const current = await levels.ownedLevel(user, params.id);
 		const details = parseLevelDetails(form, {
 			title: current.title,
@@ -20,6 +20,7 @@ export const PUT: RequestHandler = ({ locals, request, params }) =>
 			songSource: current.songSource
 		});
 		await levels.replace(user, params.id, details, await readLevelUpload(form));
+		activity.record(user.id, 'levelPublished', { kind: 'level', id: params.id });
 		return json({ id: params.id });
 	});
 

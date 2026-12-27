@@ -55,15 +55,13 @@
 >
 	<p class="mb-4 text-sm text-muted">
 		Click a key to change it.
-		{#if hotkeys.signedIn}
-			Your hotkeys are saved in your account.
-		{:else}
-			They are kept in this browser;
+		{#if !hotkeys.signedIn}
+			Kept in this browser;
 			<a href={resolve('sign-in?next=/editor')} class="text-link" data-sveltekit-reload>sign in</a>
-			to have them everywhere.
+			to sync them.
 		{/if}
 		{#if page.data.takesFeedback}
-			Is something wrong or missing in the editor?
+			Something missing?
 			<a href={resolve('feedback')} class="text-link" target="_blank">Tell us</a>.
 		{/if}
 	</p>
