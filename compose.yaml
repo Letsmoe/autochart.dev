@@ -95,7 +95,14 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     healthcheck:
-      disable: true
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://surrealdb:8000/health').then((r) => process.exit(Number(!r.ok)), () => process.exit(1))"
+      interval: 1m
+      start_period: 20s
+      start_interval: 2s
 
   # Brings visitors from Cloudflare to the app without an open port; on with COMPOSE_PROFILES=tunnel
   tunnel:
