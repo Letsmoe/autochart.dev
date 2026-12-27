@@ -41,7 +41,14 @@ const serverEnvironment = {
 };
 Object.assign(process.env, { E2E_SERVER_ENVIRONMENT: JSON.stringify(serverEnvironment) });
 
+let expectTimeout = 5_000;
+if (process.env.CI) {
+	// Publishing and loading a 3D view take longer on the small machines without a graphics card
+	expectTimeout = 20_000;
+}
+
 export default defineConfig({
+	expect: { timeout: expectTimeout },
 	// The browsers draw the 3D views without a graphics card, so more of them only slow each other down
 	workers: 4,
 	use: {
