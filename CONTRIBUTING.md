@@ -23,6 +23,9 @@ CI runs the same. New behaviour and fixed bugs come with a test; pure clean-ups 
 | Services with the real database                | `tests/integration/`                      |
 | Whole visits in a browser                      | `tests/e2e/`, few, for the important ways |
 
+Browser tests take `test` from `tests/support/browserTest.ts`. It leaves out the drawing of the 3D
+views; a test that looks at them has `@draws3d` in its title.
+
 ## Code
 
 ESLint checks what a tool can check. The rest:

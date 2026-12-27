@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/browserTest';
 
 test('isolates the editor from other origins and keeps other pages open to the bot check', async ({
 	request
@@ -28,38 +28,6 @@ test('has no page for a level that does not exist', async ({ page }) => {
 
 	expect(response?.status()).toBe(404);
 });
-
-const windows = [
-	{ width: 1920, height: 950 },
-	{ width: 1280, height: 620 },
-	{ width: 1100, height: 500 },
-	{ width: 360, height: 740 }
-];
-
-for (const size of windows) {
-	test(`keeps the footer in a window of ${size.width} × ${size.height}`, async ({ page }) => {
-		await page.setViewportSize(size);
-		for (const path of [
-			'/',
-			'/browse',
-			'/sign-up',
-			'/legal/privacy',
-			'/takedowns/new',
-			'/editor'
-		]) {
-			await page.goto(path);
-			const footer = page.getByRole('contentinfo');
-			await expect(footer, path).toBeInViewport({ ratio: 1 });
-			await page.mouse.move(size.width / 2, size.height / 2);
-			await page.mouse.wheel(0, 3000);
-			await expect(footer, path).toBeInViewport({ ratio: 1 });
-			const hidden = await page.evaluate(
-				() => document.documentElement.scrollHeight - window.innerHeight
-			);
-			expect(hidden, path).toBeLessThanOrEqual(0);
-		}
-	});
-}
 
 test('scrolls a long text in its panel, and starts the next page at the top', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 720 });

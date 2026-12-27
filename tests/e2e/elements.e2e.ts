@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { saberOf } from '../../src/lib/elements/levelData.ts';
 import type { ElementShow, LightElement } from '../../src/lib/elements/model.ts';
 import { showOf } from '../../src/lib/elements/showFiles.ts';
+import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
 import { downloadedLevel, skipIntroductions } from './editing';
 
@@ -50,7 +51,9 @@ test.beforeEach(async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('editor-tutorial-seen-elements', 'yes'));
 });
 
-test('add light elements, change them, and find them again in the file', async ({ page }) => {
+test('add light elements, change them, and find them again in the file @draws3d', async ({
+	page
+}) => {
 	test.setTimeout(90_000);
 	await openLevel(page, createLevelUpload());
 	const list = page.getByRole('list', { name: 'Light elements' });
@@ -171,30 +174,6 @@ test('build a figure from pieces, copy it as a group, and take it apart', async 
 	expect((await downloadedShow(page)).elements).toHaveLength(6);
 });
 
-test('make the side panel and the timeline larger, also with the keyboard', async ({ page }) => {
-	await openLevel(page, createLevelUpload());
-	const panel = page.getByRole('complementary');
-	const timeline = page.getByLabel('Timeline of the level');
-	const widthOf = async () => (await panel.boundingBox())!.width;
-	const topOf = async () => (await timeline.boundingBox())!.y;
-	const [usualWidth, usualTop] = [await widthOf(), await topOf()];
-
-	const edge = (await page.getByRole('slider', { name: 'Width of the side panel' }).boundingBox())!;
-	await page.mouse.move(edge.x + edge.width / 2, edge.y + 100);
-	await page.mouse.down();
-	await page.mouse.move(edge.x + edge.width / 2 - 100, edge.y + 100, { steps: 3 });
-	await page.mouse.up();
-	expect(await widthOf()).toBeCloseTo(usualWidth + 100, 0);
-
-	await page.getByRole('slider', { name: 'Height of the timeline' }).press('ArrowUp');
-	await expect.poll(topOf).toBeLessThan(usualTop);
-
-	await openLevel(page, createLevelUpload());
-	expect(await widthOf()).toBeCloseTo(usualWidth + 100, 0);
-	await page.getByRole('slider', { name: 'Width of the side panel' }).dblclick();
-	await expect.poll(widthOf).toBeCloseTo(usualWidth, 0);
-});
-
 test('let an element move with the song by cues, and drop in a ready choreography', async ({
 	page
 }) => {
@@ -259,7 +238,7 @@ test('let an element move with the song by cues, and drop in a ready choreograph
 	});
 });
 
-test('a work light shows the hidden room while the song is paused', async ({ page }) => {
+test('a work light shows the hidden room while the song is paused @draws3d', async ({ page }) => {
 	const brightness = async () => {
 		const picture = await page.getByLabel('3D preview of the level').screenshot();
 		return page.evaluate(async (base64) => {

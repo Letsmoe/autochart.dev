@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { grantAdmin, joinAndConfirm } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 import { createGlb } from '../support/saberFixture';
 
 /** To tell whether what is drawn has changed. */
@@ -8,15 +9,15 @@ async function pictureOf(page: Page): Promise<string> {
 	return picture.toString('base64');
 }
 
-test('publish a shape for light shows, find it, try colours, report and remove it', async ({
-	browser
+test('publish a shape for light shows, find it, try colours, report and remove it @draws3d', async ({
+	newContext
 }) => {
 	test.setTimeout(120_000);
 	const run = Date.now().toString(36);
 	const title = `Column ${run}`;
-	const maker = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
-	const visitor = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
-	const moderator = await (await browser.newContext()).newPage();
+	const maker = await (await newContext({ reducedMotion: 'reduce' })).newPage();
+	const visitor = await (await newContext({ reducedMotion: 'reduce' })).newPage();
+	const moderator = await (await newContext()).newPage();
 	const problems: string[] = [];
 	for (const page of [maker, visitor]) {
 		page.on('pageerror', (error) => problems.push(error.message));

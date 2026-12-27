@@ -1,18 +1,18 @@
-import { expect, test } from '@playwright/test';
 import { grantAdmin, joinAndConfirm, newestMailText, password } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 import { publishLevel } from '../support/publishing';
 import { alteredCopy, makeSong } from '../support/songs';
 
 const adminPages = ['', '/reports', '/takedowns', '/songs', '/accounts', '/levels', '/log'];
 
-test('block a song, find it by its sound, give strikes and ban', async ({ browser }) => {
+test('block a song, find it by its sound, give strikes and ban', async ({ newContext }) => {
 	test.setTimeout(90_000);
 	const run = Date.now().toString(36);
 	const title = `Paper Moon ${run}`;
 	const playerName = `Player ${run}`;
 	const playerAddress = `player-${run}@example.org`;
-	const player = await (await browser.newContext()).newPage();
-	const admin = await (await browser.newContext()).newPage();
+	const player = await (await newContext()).newPage();
+	const admin = await (await newContext()).newPage();
 
 	await joinAndConfirm(player, playerName, playerAddress);
 	const levelPath = await publishLevel(player, title);
