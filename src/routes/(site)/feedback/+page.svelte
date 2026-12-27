@@ -85,8 +85,7 @@
 					</label>
 				{/if}
 				<p class="text-sm text-muted">
-					Everybody can read this on GitHub, so leave out names, mail addresses and passwords. We do
-					not add who sent it.
+					This is public on GitHub, without your name. Leave out personal data.
 				</p>
 				{#if data.turnstileSiteKey}
 					<!-- A token counts once, so every attempt needs a new check -->

@@ -93,9 +93,7 @@
 </details>
 
 <Dialog bind:open={confirmingDeletion} title="Delete this level?">
-	<p class="text-muted">
-		The level, its versions, its ratings and its comments are removed for good.
-	</p>
+	<p class="text-muted">The level, its ratings and its comments are removed for good.</p>
 	{#snippet actions()}
 		<Button variant="secondary" onclick={() => (confirmingDeletion = false)}>Keep it</Button>
 		<Button variant="danger" disabled={deleting} onclick={remove}>Delete</Button>

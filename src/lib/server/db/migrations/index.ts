@@ -10,6 +10,12 @@ import headsets from './0009_headsets.surql?raw';
 import reportOutcomes from './0010_report_outcomes.surql?raw';
 import progressSizes from './0011_progress_sizes.surql?raw';
 import uploadedShapes from './0012_uploaded_shapes.surql?raw';
+import profiles from './0013_profiles.surql?raw';
+import moderators from './0014_moderators.surql?raw';
+import rankings from './0015_rankings.surql?raw';
+import friends from './0016_friends.surql?raw';
+import activity from './0017_activity.surql?raw';
+import rankingNumbers from './0018_ranking_numbers.surql?raw';
 
 export interface Migration {
 	name: string;
@@ -29,5 +35,11 @@ export const migrations: Migration[] = [
 	{ name: '0009_headsets', statements: headsets },
 	{ name: '0010_report_outcomes', statements: reportOutcomes },
 	{ name: '0011_progress_sizes', statements: progressSizes },
-	{ name: '0012_uploaded_shapes', statements: uploadedShapes }
+	{ name: '0012_uploaded_shapes', statements: uploadedShapes },
+	{ name: '0013_profiles', statements: profiles },
+	{ name: '0014_moderators', statements: moderators },
+	{ name: '0015_rankings', statements: rankings },
+	{ name: '0016_friends', statements: friends },
+	{ name: '0017_activity', statements: activity },
+	{ name: '0018_ranking_numbers', statements: rankingNumbers }
 ];

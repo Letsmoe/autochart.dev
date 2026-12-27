@@ -61,7 +61,7 @@ test('add light elements, change them, and find them again in the file @draws3d'
 	await test.step('one looks good at once', async () => {
 		await add(page, 'Portal');
 		await expect(list.getByRole('button', { name: 'Portal', pressed: true })).toBeVisible();
-		await expect(page.getByText('This element is where notes fly.')).toBeHidden();
+		await expect(page.getByText('This element hides the notes.')).toBeHidden();
 	});
 
 	await test.step('number fields move it, and a place among the notes brings a warning', async () => {
@@ -71,9 +71,9 @@ test('add light elements, change them, and find them again in the file @draws3d'
 		await page.getByLabel('Position Z').fill('-10');
 		await page.getByLabel('Size X').fill('0.2');
 		await page.getByLabel('Size Y').fill('0.2');
-		await expect(page.getByText('This element is where notes fly.')).toBeVisible();
+		await expect(page.getByText('This element hides the notes.')).toBeVisible();
 		await page.getByLabel('Position X').fill('9');
-		await expect(page.getByText('This element is where notes fly.')).toBeHidden();
+		await expect(page.getByText('This element hides the notes.')).toBeHidden();
 	});
 
 	await test.step('its colours follow what the mapper chooses', async () => {

@@ -152,9 +152,6 @@
 			</section>
 		{/if}
 		<section class="panel flex shrink-0 flex-wrap items-center gap-4" aria-label="Your own saber">
-			<p class="min-w-48 flex-1 text-sm text-muted">
-				Made a saber yourself? Share it, and players choose it right in the game.
-			</p>
 			<Button variant="ghost" href="/shapes">Shapes for light shows</Button>
 			<Button href="/sabers/publish">Publish a saber</Button>
 		</section>

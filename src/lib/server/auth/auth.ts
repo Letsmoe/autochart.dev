@@ -26,6 +26,8 @@ export interface AuthDependencies {
 	mailer: Mailer;
 	/** Removes what belongs to a user before the account goes. */
 	removeUserContent: (userId: string) => Promise<void>;
+	/** After every new session. */
+	onSignIn?: (userId: string) => void;
 	/** Added last, after the plugins that set cookies. */
 	framework?: BetterAuthPlugin[];
 }
@@ -103,7 +105,7 @@ function googleBannerPlugins(settings: Settings): BetterAuthPlugin[] {
 }
 
 export function createAuth(dependencies: AuthDependencies) {
-	const { settings, surreal, mailer, removeUserContent, framework = [] } = dependencies;
+	const { settings, surreal, mailer, removeUserContent, onSignIn, framework = [] } = dependencies;
 
 	async function rejectSuspended(session: { userId: string }) {
 		const user = new RecordId('user', session.userId);
@@ -177,7 +179,15 @@ export function createAuth(dependencies: AuthDependencies) {
 						Promise.resolve({ data: { ...user, name: storedName(user.name), image: null } })
 				}
 			},
-			session: { create: { before: rejectSuspended } }
+			session: {
+				create: {
+					before: rejectSuspended,
+					after: (session) => {
+						onSignIn?.(session.userId);
+						return Promise.resolve();
+					}
+				}
+			}
 		},
 		rateLimit: {
 			enabled: true,

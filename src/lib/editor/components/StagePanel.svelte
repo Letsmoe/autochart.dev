@@ -1,8 +1,6 @@
 <!-- @component The stage, the colours and the saber of the level. -->
 <script lang="ts">
 	import { Button, ColorField, showToast } from '#lib/components/ui/index.ts';
-	import CutSoundControls from '#lib/preview/stagePack/CutSoundControls.svelte';
-	import StagePackControls from '#lib/preview/stagePack/StagePackControls.svelte';
 	import { stageInfo, stages } from '#lib/preview/stages/catalog.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import {
@@ -13,6 +11,7 @@
 		type ColorName
 	} from '../stageChoice';
 	import type { StageLights } from '../stageLights.svelte';
+	import CutSoundControls from './CutSoundControls.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
 	import RecommendedSaber from './RecommendedSaber.svelte';
 	import StagePicker from './StagePicker.svelte';
@@ -105,5 +104,4 @@
 	</div>
 	<RecommendedSaber {editor} />
 	<CutSoundControls />
-	<StagePackControls />
 </div>

@@ -1,13 +1,14 @@
 /** The takedown queue as the admins' page receives it. */
-import type { ReportKind } from '#lib/shared/catalogue.ts';
+import type { PublishedKind } from '#lib/shared/catalogue.ts';
 import type { NoticeStatusKey } from './takedownNames.ts';
 
 export interface QueuedNotice {
 	id: string;
 	status: NoticeStatusKey;
 	/** What it is about, and what `levelId` and `levelTitle` name. */
-	kind: ReportKind;
+	kind: PublishedKind;
 	levelId: string;
+	uploaderId: string;
 	levelTitle: string;
 	claimantName: string;
 	claimantEmail: string;
@@ -19,5 +20,11 @@ export interface QueuedNotice {
 
 export interface TakedownQueueData {
 	notices: QueuedNotice[];
-	complaints: { id: string; noticeId: string; party: string; text: string }[];
+	complaints: {
+		id: string;
+		noticeId: string;
+		uploaderId?: string;
+		party: string;
+		text: string;
+	}[];
 }

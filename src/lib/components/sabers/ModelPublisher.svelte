@@ -119,8 +119,7 @@
 			<Statement name="licence" text={licence.licence} />
 			<input type="hidden" name="licenceVersion" value={licence.version} />
 			<p class="text-sm text-muted">
-				We keep which words you agreed to and when. What a copyright notice is about is taken down,
-				and repeated infringement ends an account. See the
+				We keep what you agreed to and when. Repeated infringement ends an account. See the
 				<a href={resolve('legal/copyright')} class="text-link">copyright rules</a>.
 			</p>
 		</ScriptForm>

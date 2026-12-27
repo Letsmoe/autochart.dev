@@ -1,8 +1,9 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { requireAdmin } from '#lib/server/auth/guards.ts';
+import { requireAdmin, requirePermission, type SessionUser } from '#lib/server/auth/guards.ts';
 import { handled } from '#lib/server/formAction.ts';
 import type { Decision } from '#lib/server/moderation/moderation.ts';
 import { formText } from '#lib/shared/formText.ts';
+import type { Permission } from '#lib/shared/permissions.ts';
 
 export interface AdminForm {
 	/** From the fields `targetId` and `note`. */
@@ -10,10 +11,11 @@ export interface AdminForm {
 	form: FormData;
 }
 
-/** A form action for admins only. Its page gets `message` for a refusal, else what `act` returns. */
-export function adminAction<Result>(act: (request: AdminForm) => Promise<Result>) {
+type Act<Result> = (request: AdminForm) => Promise<Result>;
+
+function guardedAction<Result>(guard: (locals: App.Locals) => SessionUser, act: Act<Result>) {
 	return async ({ locals, request }: RequestEvent) => {
-		const admin = requireAdmin(locals);
+		const admin = guard(locals);
 		const form = await request.formData();
 		const decision = {
 			admin,
@@ -22,4 +24,14 @@ export function adminAction<Result>(act: (request: AdminForm) => Promise<Result>
 		};
 		return handled(async () => ({ result: await act({ decision, form }) }));
 	};
+}
+
+/** A form action for those with a right. Its page gets `message` for a refusal, else what `act` returns. */
+export function adminAction<Result>(permission: Permission, act: Act<Result>) {
+	return guardedAction((locals) => requirePermission(locals, permission), act);
+}
+
+/** Like `adminAction`, for full admins only. */
+export function fullAdminAction<Result>(act: Act<Result>) {
+	return guardedAction(requireAdmin, act);
 }

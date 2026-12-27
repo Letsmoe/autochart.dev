@@ -7,7 +7,6 @@
 	import type { CellBox } from './gridProjection';
 	import type { LightName } from './lights/highlightedLights';
 	import type { CameraMode, PreviewScene, Quality } from './scene';
-	import { onStageModelsChanged } from './stages/stageModel';
 
 	interface Props {
 		content: PreviewContent;
@@ -78,7 +77,6 @@
 			created?.resize(entry.contentRect.width, entry.contentRect.height);
 			reportCells(created);
 		});
-		const stopListening = onStageModelsChanged(() => created?.reloadStage());
 
 		createScene().then(
 			(next) => {
@@ -100,7 +98,6 @@
 		return () => {
 			removed = true;
 			observer.disconnect();
-			stopListening();
 			created?.dispose();
 		};
 	});

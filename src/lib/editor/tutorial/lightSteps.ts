@@ -16,9 +16,7 @@ export const lightSteps: TourStep[] = [
 		id: 'light-rows',
 		title: 'The lights of the stage',
 		targets: ['timeline', 'view'],
-		text: [
-			'Every stage has its own lamps, and each row here is one set of them. Point at a few names on the left: those lamps shine alone in the 3D view, so you see which ones they are.'
-		],
+		text: ['Each row is one set of lamps. Point at a few names on the left to see which.'],
 		prepare: { ...lights, clearSelection: true },
 		watch: pointedAtTwoLights,
 		lingerMilliseconds: 2500
@@ -27,9 +25,7 @@ export const lightSteps: TourStep[] = [
 		id: 'light-brush',
 		title: 'Choose a light',
 		targets: ['light-brush'],
-		text: [
-			'What you place next has this colour, kind and brightness. “On” stays lit, “Flash” starts bright and settles, “Fade out” goes dark by itself, “Blend from before” changes over from the light before it, and “Off” puts the lamps out. Choose another one.'
-		],
+		text: ['What you place next looks like this. Choose another one.'],
 		prepare: lights,
 		watch: choseAnotherBrush
 	},
@@ -38,7 +34,7 @@ export const lightSteps: TourStep[] = [
 		title: 'Place it in the song',
 		targets: ['timeline', 'view'],
 		text: [
-			'Click an empty spot in a row. From that moment on the lamps look like that, until the next light in the same row. A right-click deletes a light.'
+			'Click an empty spot in a row. It lasts until the next light in that row. Right-click deletes.'
 		],
 		prepare: { ...lights, clearSelection: true },
 		watch: placedLight
@@ -48,7 +44,7 @@ export const lightSteps: TourStep[] = [
 		title: 'Movement and second colours',
 		targets: ['timeline', 'panels'],
 		text: [
-			'Some stages also have rows with numbers. “Ring spin” and “Ring zoom” give the rings a push, and “laser speed” says how fast the lasers sway. “Second colours” switches the whole stage to its other two colours, and back again.'
+			'Some stages also have rows that move rings and lasers. “Second colours” switches the stage to its other two colours and back.'
 		],
 		prepare: lights
 	},
@@ -57,9 +53,9 @@ export const lightSteps: TourStep[] = [
 		title: 'Change many at once',
 		targets: ['timeline', 'selection-menu'],
 		text: [
-			'Drag a box over several lights. The bar that appears changes their colour and kind, mirrors, copies or deletes them. “Regenerate” ',
+			'Drag a box over several lights to change them together. “Regenerate” ',
 			{ action: 'regenerate' },
-			' has this part made anew for you.'
+			' rewrites this part.'
 		],
 		prepare: { ...lights, clearSelection: true },
 		watch: selectedSeveral,
@@ -69,9 +65,7 @@ export const lightSteps: TourStep[] = [
 		id: 'light-effect',
 		title: 'Effects over a part of the song',
 		targets: ['light-effect', 'timeline'],
-		text: [
-			'Hold Shift and drag over the ruler at the top of the timeline to mark a part. Then choose an effect and press “Apply effect”: it fills the part with lights in the rows you ticked. “Every” is how often it repeats.'
-		],
+		text: ['Shift-drag the ruler to mark a part, then choose an effect and press “Apply effect”.'],
 		prepare: { ...lights, clearSelection: true },
 		watch: markedSpan,
 		lingerMilliseconds: 6000
@@ -80,11 +74,7 @@ export const lightSteps: TourStep[] = [
 		id: 'light-play',
 		title: 'Watch it',
 		targets: ['view', 'playback'],
-		text: [
-			'Play ',
-			{ action: 'play' },
-			' to see your lights with the song, and pause when you have seen enough. For shapes of light of your own, open Elements.'
-		],
+		text: ['Play ', { action: 'play' }, ' to see your lights, then pause.'],
 		prepare: { ...lights, clearSelection: true },
 		watch: playedAndPaused
 	}

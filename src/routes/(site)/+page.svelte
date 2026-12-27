@@ -1,4 +1,4 @@
-<!-- @component The start page: recommended levels, the main menu and how the site works. -->
+<!-- @component The start page: recommended levels, the main menu, featured players and how the site works. -->
 <script lang="ts">
 	import DownloadSimpleIcon from 'phosphor-svelte/lib/DownloadSimpleIcon';
 	import ListIcon from 'phosphor-svelte/lib/ListIcon';
@@ -6,6 +6,7 @@
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import UserIcon from 'phosphor-svelte/lib/UserIcon';
 	import { resolve } from '$app/paths';
+	import FeaturedPlayers from '#lib/components/site/FeaturedPlayers.svelte';
 	import LevelRow from '#lib/components/site/LevelRow.svelte';
 	import StepList from '#lib/components/site/StepList.svelte';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
@@ -16,12 +17,12 @@
 	const steps = [
 		{
 			title: 'Drop a song',
-			text: 'Your browser charts it. Nobody else hears the song until you publish.'
+			text: 'Your browser charts it. It stays private.'
 		},
-		{ title: 'Make it yours', text: 'Change notes and lights while you watch it in 3D.' },
+		{ title: 'Make it yours', text: 'Change notes and lights in 3D.' },
 		{
 			title: 'Play it',
-			text: 'Download it for your headset, or publish it if you may share the song.'
+			text: 'On your headset, or publish it.'
 		}
 	];
 	const modAddress = 'https://github.com/Letsmoe/AutoChart/releases/latest';
@@ -49,29 +50,40 @@
 		{/each}
 	</section>
 
-	<nav aria-label="Menu" class="grid grid-cols-2 gap-3">
-		<MenuTile icon={MusicNotesIcon} href={resolve('browse')} label="Browse" color="blue" />
-		<MenuTile
-			icon={PlusIcon}
-			href={resolve('editor')}
-			label="Create"
-			color="red"
-			data-sveltekit-reload
-		/>
-		{#if data.user}
-			<MenuTile icon={ListIcon} href={resolve('my-levels')} label="My levels" color="blue" small />
-		{:else}
-			<MenuTile icon={UserIcon} href={resolve('sign-up')} label="Join" color="blue" small />
+	<div class="scroll-box flex flex-col gap-3">
+		<nav aria-label="Menu" class="grid grid-cols-2 gap-3">
+			<MenuTile icon={MusicNotesIcon} href={resolve('browse')} label="Browse" color="blue" />
+			<MenuTile
+				icon={PlusIcon}
+				href={resolve('editor')}
+				label="Create"
+				color="red"
+				data-sveltekit-reload
+			/>
+			{#if data.user}
+				<MenuTile
+					icon={ListIcon}
+					href={resolve('my-levels')}
+					label="My levels"
+					color="blue"
+					small
+				/>
+			{:else}
+				<MenuTile icon={UserIcon} href={resolve('sign-up')} label="Join" color="blue" small />
+			{/if}
+			<MenuTile
+				icon={DownloadSimpleIcon}
+				href={modAddress}
+				label="Get the mod"
+				color="red"
+				small
+				rel="external"
+			/>
+		</nav>
+		{#if data.featured.length > 0}
+			<FeaturedPlayers players={data.featured} />
 		{/if}
-		<MenuTile
-			icon={DownloadSimpleIcon}
-			href={modAddress}
-			label="Get the mod"
-			color="red"
-			small
-			rel="external"
-		/>
-	</nav>
+	</div>
 
 	<section class="lean-right panel scroll-box max-lg:order-3" aria-labelledby="steps-heading">
 		<h2 id="steps-heading" class="mb-3 text-2xl">How it works</h2>

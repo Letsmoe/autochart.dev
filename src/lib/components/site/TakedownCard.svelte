@@ -3,11 +3,17 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { Button } from '#lib/components/ui/index.ts';
+	import { concernsThemselves } from '#lib/shared/permissions.ts';
 	import { formatDate } from './formatting.ts';
 	import { noticeStatusName } from './takedownNames.ts';
 	import type { QueuedNotice } from './takedownTypes.ts';
 
-	let { notice }: { notice: QueuedNotice } = $props();
+	interface Props {
+		notice: QueuedNotice;
+		viewer: { id: string; role: string } | undefined;
+	}
+
+	let { notice, viewer }: Props = $props();
 
 	const standing = ['active', 'countered', 'upheld'];
 </script>
@@ -36,15 +42,19 @@
 			{/each}
 		</p>
 	{/if}
-	<form method="post" class="flex flex-wrap gap-2" {@attach enhance()}>
-		<input type="hidden" name="noticeId" value={notice.id} />
-		{#if !standing.includes(notice.status)}
-			<Button type="submit" size="small" formaction="?/takeDown">Take down</Button>
-		{/if}
-		{#if notice.status !== 'rejected'}
-			<Button type="submit" size="small" variant="secondary" formaction="?/reject">
-				Reject notice and restore
-			</Button>
-		{/if}
-	</form>
+	{#if concernsThemselves(viewer, notice.uploaderId)}
+		<p class="text-muted">This is about your upload, so somebody else has to decide.</p>
+	{:else}
+		<form method="post" class="flex flex-wrap gap-2" {@attach enhance()}>
+			<input type="hidden" name="noticeId" value={notice.id} />
+			{#if !standing.includes(notice.status)}
+				<Button type="submit" size="small" formaction="?/takeDown">Take down</Button>
+			{/if}
+			{#if notice.status !== 'rejected'}
+				<Button type="submit" size="small" variant="secondary" formaction="?/reject">
+					Reject notice and restore
+				</Button>
+			{/if}
+		</form>
+	{/if}
 </li>

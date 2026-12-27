@@ -1,4 +1,4 @@
-<!-- @component The open reports about levels and sabers, and the history of the settled ones. -->
+<!-- @component The open reports about levels, sabers and profiles, and the history of the settled ones. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
@@ -33,7 +33,7 @@
 </nav>
 <div class="fills grid grid-cols-1">
 	<div class="scroll-box flex flex-col gap-4">
-		<ReportQueue reports={data.reports} settled={data.showsSettled} />
+		<ReportQueue reports={data.reports} settled={data.showsSettled} viewer={data.user} />
 		{#if data.page > 0 || data.hasMore}
 			<nav aria-label="Pages" class="flex justify-center gap-3">
 				{#if data.page > 0}

@@ -12,6 +12,8 @@
 		chosen: SaberChoice | undefined;
 		colors: SaberColors;
 		onchoose: (saber: SaberChoice | undefined, title: string) => void;
+		/** What the button for choosing none says. */
+		noneLabel?: string;
 	}
 
 	interface Entry extends SaberChoice {
@@ -19,7 +21,13 @@
 		note: string;
 	}
 
-	let { open = $bindable(false), chosen, colors, onchoose }: Props = $props();
+	let {
+		open = $bindable(false),
+		chosen,
+		colors,
+		onchoose,
+		noneLabel = 'No recommendation'
+	}: Props = $props();
 
 	const catalogue = new SaberCatalogue();
 	const visibilityNotes = { draft: 'Draft, only for you', unlisted: 'Unlisted', public: 'Public' };
@@ -87,7 +95,7 @@
 				class="shrink-0 whitespace-nowrap"
 				onclick={() => choose(undefined, '')}
 			>
-				No recommendation
+				{noneLabel}
 			</Button>
 		</div>
 		<div class="mt-3 flex h-[min(34rem,65vh)] flex-col gap-5 overflow-y-auto pr-1">

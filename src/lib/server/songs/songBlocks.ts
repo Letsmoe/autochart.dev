@@ -1,5 +1,6 @@
 /** Songs nobody may upload, and what an admin sees about them. */
 import { surql, type DateTime, type Surreal } from 'surrealdb';
+import { assertImpartial } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { findLevel } from '#lib/server/levels/levelRecords.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
@@ -67,10 +68,22 @@ export async function listStruckSongs(surreal: Surreal): Promise<KnownSong[]> {
 	return songs.sort((first, second) => first.name.localeCompare(second.name));
 }
 
+async function levelsSharing(surreal: Surreal, songHash: string): Promise<SongLevel[]> {
+	return levelsWithSongs(surreal, await withSameRecordings(surreal, [songHash]));
+}
+
+/** A block, or lifting one, decides on every level with the recording. */
+async function assertNoneOwn(surreal: Surreal, decision: Decision, songHash: string) {
+	for (const { ownerId } of await levelsSharing(surreal, songHash)) {
+		assertImpartial(decision.admin, ownerId);
+	}
+}
+
 /** Blocks the song of the level `decision.targetId` in every version of it. Returns all levels with it. */
 export async function blockSongOfLevel(surreal: Surreal, decision: Decision): Promise<SongLevel[]> {
 	const level = await findLevel(surreal, decision.targetId);
 	if (!level) throw new RequestError(404, 'There is no such level.');
+	await assertNoneOwn(surreal, decision, level.songHash);
 	const updated = await queryFirst(
 		surreal,
 		surql`UPDATE ${songRecord(level.songHash)} SET blockedAt = time::now(),
@@ -79,11 +92,12 @@ export async function blockSongOfLevel(surreal: Surreal, decision: Decision): Pr
 	if (!updated) throw new RequestError(409, 'The files of this level are already deleted.');
 	const label = [level.songAuthorName, level.songName].filter(Boolean).join(' – ');
 	await surreal.query(logDecision(decision, 'block song', label));
-	return levelsWithSongs(surreal, await withSameRecordings(surreal, [level.songHash]));
+	return levelsSharing(surreal, level.songHash);
 }
 
 /** `decision.targetId` is the hash of the song. A notice against it keeps standing. */
 export async function unblockSong(surreal: Surreal, decision: Decision): Promise<void> {
+	await assertNoneOwn(surreal, decision, decision.targetId);
 	const updated = await queryFirst<{ name: string }>(
 		surreal,
 		surql`UPDATE ${songRecord(decision.targetId)}

@@ -1,5 +1,5 @@
 /** How pages name each state of a takedown notice. */
-import type { ReportKind } from '#lib/shared/catalogue.ts';
+import type { PublishedKind } from '#lib/shared/catalogue.ts';
 
 const noticeStatusNames = {
 	unconfirmed: 'Waiting for confirmation',
@@ -18,7 +18,7 @@ export type NoticeStatusKey = keyof typeof noticeStatusNames;
 const modelNames = { saber: 'Saber', shape: 'Shape' };
 
 /** `kind` is what the notice is about. */
-export function noticeStatusName(status: NoticeStatusKey, kind: ReportKind): string {
+export function noticeStatusName(status: NoticeStatusKey, kind: PublishedKind): string {
 	if (kind === 'level') return noticeStatusNames[status];
 	const names: Record<NoticeStatusKey, string> = {
 		...noticeStatusNames,

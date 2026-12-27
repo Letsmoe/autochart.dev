@@ -68,6 +68,4 @@
 	options={stepOptions}
 	bind:value={() => String(elements.step), (step) => (elements.step = Number(step))}
 />
-<p class="text-xs text-muted">
-	While you pull a handle: Shift goes slowly and exactly, Ctrl goes in these steps.
-</p>
+<p class="text-xs text-muted">Hold Shift to go slowly, Ctrl to go in these steps.</p>

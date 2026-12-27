@@ -21,6 +21,11 @@ async function downloadHeaders(level: LevelRow, address: string): Promise<Record
 	return { 'Content-Disposition': `attachment; filename="${downloadName(level)}.zip"` };
 }
 
+function recordDownload({ user }: App.Locals, { id }: LevelRow): void {
+	if (!user) return;
+	services().activity.record(user.id, 'levelDownloaded', { kind: 'level', id });
+}
+
 const uncached = { 'Cache-Control': 'private, no-store' };
 
 export const GET: RequestHandler = ({ locals, params, url }) =>
@@ -32,6 +37,7 @@ export const GET: RequestHandler = ({ locals, params, url }) =>
 		let headers: Record<string, string> = {};
 		if (url.searchParams.has('download')) {
 			headers = await downloadHeaders(level, locals.clientAddress);
+			recordDownload(locals, level);
 		}
 		const content = await storage.get(level.archiveHash);
 		return fileResponse(content, 'application/zip', { ...headers, ...uncached });

@@ -3,6 +3,7 @@
  * suspended account cannot sign in and its levels are offline.
  */
 import { surql, type BoundQuery } from 'surrealdb';
+import { assertAbove } from '#lib/server/auth/guards.ts';
 import { queryRows } from '#lib/server/db/client.ts';
 import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
@@ -105,6 +106,7 @@ export async function suspendAccount(
 ): Promise<void> {
 	const account = await requireAccount(context.surreal, decision.targetId);
 	if (account.role === 'admin') throw new RequestError(403, 'Admins cannot be suspended.');
+	assertAbove(decision.admin, account);
 	const reason = decision.note.trim();
 	if (!reason || reason.length > longestReason) {
 		throw new RequestError(400, `A ban needs a reason, up to ${longestReason} characters.`);
@@ -125,6 +127,7 @@ export async function suspendAccount(
 /** Forgives the strikes too if they would suspend the account again. */
 export async function liftSuspension(context: TakedownContext, decision: Decision): Promise<void> {
 	const account = await requireAccount(context.surreal, decision.targetId);
+	assertAbove(decision.admin, account);
 	if (!account.suspended) throw new RequestError(409, 'This account is not suspended.');
 	const statements = [
 		liftStatement(account.id),

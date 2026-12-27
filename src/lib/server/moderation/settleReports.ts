@@ -17,6 +17,10 @@ export function settleReports(
 		return surql`UPDATE report SET status = 'resolved', resolvedAt = time::now(),
 			outcome = ${outcome}, decidedBy = ${decidedBy} WHERE level = ${subject} AND status = 'open'`;
 	}
+	if (kind === 'profile') {
+		return surql`UPDATE profileReport SET status = 'resolved', resolvedAt = time::now(),
+			outcome = ${outcome}, decidedBy = ${decidedBy} WHERE account = ${subject} AND status = 'open'`;
+	}
 	return surql`UPDATE saberReport SET status = 'resolved', resolvedAt = time::now(),
 		outcome = ${outcome}, decidedBy = ${decidedBy} WHERE saber = ${subject} AND status = 'open'`;
 }

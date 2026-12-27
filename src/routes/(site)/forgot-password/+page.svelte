@@ -17,7 +17,7 @@
 	}
 </script>
 
-<AccountCard title="Forgot your password?" intro="We send you a link to set a new one.">
+<AccountCard title="Forgot your password?">
 	<ScriptForm submitLabel="Send link" submit={requestLink}>
 		<Field label="Mail address" name="email" type="email" autocomplete="email" required />
 	</ScriptForm>

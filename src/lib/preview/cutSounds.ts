@@ -1,6 +1,5 @@
 /** Plays a sound for every cut. Sounds are started ahead of time on the audio clock to land on their notes. */
 import { drawOwnCutSound, swishSeconds, type CutShape } from './ownCutSound';
-import type { PackedCutSounds } from './stagePack/format';
 import { hands, within, type Hand, type TimedNote } from './timeline';
 
 export interface AudibleCut {
@@ -87,26 +86,18 @@ function ownSoundSet(context: BaseAudioContext): SoundSet {
 	};
 }
 
-async function decodedSound(
-	context: BaseAudioContext,
-	file: Uint8Array,
-	beatSeconds: number | undefined
-): Promise<Sound> {
+/** The cut is taken to be where the sound first gets loud. */
+async function decodedSound(context: BaseAudioContext, file: Uint8Array): Promise<Sound> {
 	const buffer = await context.decodeAudioData(new Uint8Array(file).buffer);
-	if (beatSeconds !== undefined) {
-		return { buffer, beatSeconds };
-	}
 	return { buffer, beatSeconds: loudMoment(buffer.getChannelData(0), buffer.sampleRate) };
 }
 
 export async function decodedCutSounds(
 	context: BaseAudioContext,
-	{ short, long, beatSeconds }: PackedCutSounds
+	files: Uint8Array[]
 ): Promise<SoundSet> {
-	const decodeAll = (files: Uint8Array[]) =>
-		Promise.all(files.map((file) => decodedSound(context, file, beatSeconds)));
-	const [shortSounds, longSounds] = await Promise.all([decodeAll(short), decodeAll(long)]);
-	return { short: shortSounds, long: longSounds };
+	const sounds = await Promise.all(files.map((file) => decodedSound(context, file)));
+	return { short: sounds, long: sounds };
 }
 
 export class CutSoundPlayer {
@@ -131,13 +122,13 @@ export class CutSoundPlayer {
 	}
 
 	/** Plays the visitor's sounds, or the site's own without any. */
-	async use(packed: PackedCutSounds | undefined): Promise<void> {
+	async use(files: Uint8Array[] | undefined): Promise<void> {
 		const context = this.open();
-		if (packed === undefined) {
+		if (files === undefined) {
 			this.sounds = ownSoundSet(context);
 			return;
 		}
-		this.sounds = await decodedCutSounds(context, packed);
+		this.sounds = await decodedCutSounds(context, files);
 	}
 
 	/** Called for every shown moment while the song plays. */

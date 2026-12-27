@@ -59,13 +59,12 @@
 					<dd class="text-3xl tabular-nums">{shape.triangles.toLocaleString('en')}</dd>
 				</div>
 			</dl>
-			<p class="text-sm text-muted">Mappers can use it in the light shows of their levels.</p>
 			<div><Button href="/shapes/{shape.id}/report" variant="ghost">Report</Button></div>
 		</section>
 		{#if data.isOwner && shape.moderation !== 'removed'}
 			<SaberOwnerPanel saber={shape} />
 		{/if}
-		{#if data.isAdmin}
+		{#if data.mayModerate}
 			<section class="panel" aria-labelledby="moderate-heading">
 				<h2 id="moderate-heading" class="mb-3 text-lg">Moderate</h2>
 				<ModerationButtons state={shape.moderation} action="?/moderate" kind="shape" />

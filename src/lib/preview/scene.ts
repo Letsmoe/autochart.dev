@@ -42,7 +42,7 @@ import { SaberPair } from './saberPair';
 import { ShapedStage } from './shapedStage';
 import { stageInfo } from './stages/catalog';
 import { createDarkStage, createStage } from './stages/createStage';
-import { registeredStageModel, type StageModel, type StageModelFactory } from './stages/stageModel';
+import type { StageModel } from './stages/stageModel';
 import {
 	hands,
 	tempoOf,
@@ -115,7 +115,6 @@ export class PreviewScene {
 	/** What is left while the level hides its stage. */
 	private darkStage = createDarkStage();
 	private stageName = '';
-	private stageFactory: StageModelFactory | undefined;
 	private stageRequest = 0;
 	private content: PreviewContent | null = null;
 	private handNotes: PerHand<TimedNote[]> = { left: [], right: [] };
@@ -137,6 +136,8 @@ export class PreviewScene {
 	/** Told where the chosen elements are on the canvas whenever that changes; undefined for out of view. */
 	onchosenbox: ((box: ScreenBox | undefined) => void) | undefined;
 	private chosenBox: ScreenBox | undefined;
+	/** Told once the stage is in the picture, which takes a moment after `setContent`. */
+	onstage: (() => void) | undefined;
 
 	constructor(
 		private canvas: HTMLCanvasElement,
@@ -255,16 +256,6 @@ export class PreviewScene {
 		}
 		const { center, radius } = room.getBoundingSphere(new THREE.Sphere());
 		this.controls.showWhole(center, radius);
-	}
-
-	/** Makes the stage anew if another model has been registered for it. */
-	reloadStage(): void {
-		const name = this.stageName;
-		if (!name || registeredStageModel(name) === this.stageFactory) {
-			return;
-		}
-		this.stageName = '';
-		this.showStage(name);
 	}
 
 	render(seconds: number): void {
@@ -425,7 +416,6 @@ export class PreviewScene {
 			return;
 		}
 		this.stageName = name;
-		this.stageFactory = registeredStageModel(name);
 		const request = ++this.stageRequest;
 		void createStage(name).then((stage) => this.replaceStage(stage, request));
 	}
@@ -443,6 +433,7 @@ export class PreviewScene {
 		layerLights(stage.object);
 		this.scene.add(stage.object);
 		this.render(this.seconds);
+		this.onstage?.();
 	}
 
 	private poseRoom(): void {

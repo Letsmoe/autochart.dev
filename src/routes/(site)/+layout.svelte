@@ -29,8 +29,11 @@
 	};
 </script>
 
-<MenuBackdrop {turn} sign={section === ''} />
-<PageFrame user={data.user} donationUrl={data.donationUrl}>
+<!-- A profile's own stage takes the room's place -->
+{#if !page.data.stageEnvironment}
+	<MenuBackdrop {turn} sign={section === ''} />
+{/if}
+<PageFrame user={data.user} userBadge={data.userBadge} donationUrl={data.donationUrl}>
 	{@render children()}
 </PageFrame>
 <Katana />

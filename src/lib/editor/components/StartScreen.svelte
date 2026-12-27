@@ -35,11 +35,11 @@
 		{ title: 'Drop a song', text: 'MP3, Ogg, M4A, FLAC, WAV or Opus.' },
 		{
 			title: 'Let it be charted',
-			text: `This happens on your own computer. With an account, the song and your work are kept there, and nobody else gets them before you publish.${downloadNote}`
+			text: `It runs on your computer. Your work stays private until you publish.${downloadNote}`
 		},
 		{
 			title: 'Make it yours',
-			text: 'What you get is a first draft. Improve the notes, walls and lights with your own ideas while you watch it in 3D.'
+			text: 'Improve the notes, walls and lights in 3D.'
 		}
 	]);
 
@@ -125,10 +125,7 @@
 			<div class="lean-left flex min-w-0 flex-col max-lg:order-2">
 				<LevelsInProgress title="Continue where you left off" class="scroll-box">
 					{#snippet empty()}
-						<p class="text-muted">
-							Nothing unfinished. Drop a song anywhere in this window to begin; what you make waits
-							here.
-						</p>
+						<p class="text-muted">Drop a song here to begin.</p>
 					{/snippet}
 				</LevelsInProgress>
 			</div>

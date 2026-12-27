@@ -12,11 +12,11 @@
 	const steps = [
 		{
 			title: 'Build it upright',
-			text: 'In metres, with the hand at the origin and the blade pointing up to about 1 m.'
+			text: 'In metres, hand at the origin, blade up to about 1 m.'
 		},
 		{
 			title: 'Name the materials',
-			text: '“SaberColor” takes the player’s colour, “SaberGlow” shines in it, and “OtherColor” shines in the colour of the other hand. All others keep their own.'
+			text: '“SaberColor” takes the player’s colour, “SaberGlow” glows in it, “OtherColor” glows in the other hand’s.'
 		}
 	];
 </script>

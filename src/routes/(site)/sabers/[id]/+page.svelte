@@ -72,10 +72,6 @@
 					</div>
 				</dl>
 			{/if}
-			<p class="text-sm text-muted">
-				Choose it in the game under Sabers. Mappers can recommend it for their level in the editor,
-				under Elements.
-			</p>
 			{#if saber}
 				<div><Button href="/sabers/{saber.id}/report" variant="ghost">Report</Button></div>
 			{/if}
@@ -83,7 +79,7 @@
 		{#if saber && data.isOwner && saber.moderation !== 'removed'}
 			<SaberOwnerPanel {saber} />
 		{/if}
-		{#if saber && data.isAdmin}
+		{#if saber && data.mayModerate}
 			<section class="panel" aria-labelledby="moderate-heading">
 				<h2 id="moderate-heading" class="mb-3 text-lg">Moderate</h2>
 				<ModerationButtons state={saber.moderation} action="?/moderate" kind="saber" />

@@ -14,6 +14,7 @@
 		{ id: 'operator', title: 'Who runs this site', body: operator },
 		{ id: 'accounts', title: 'Accounts', body: accounts },
 		{ id: 'publishing', title: 'What you publish', body: publishing },
+		{ id: 'rankings', title: 'Leaderboards and fair play', body: rankings },
 		{ id: 'moderation', title: 'Moderation and takedowns', body: moderation },
 		{ id: 'liability', title: 'Liability and law', body: liability },
 		{ id: 'changes', title: 'Changes', body: changes }
@@ -69,12 +70,44 @@
 		refuse the same model again. You can report each of them on its page.
 	</p>
 	<p>
+		For the picture and the bio of your profile, use only pictures and texts that you made or may
+		share. They must not be unlawful, insulting, sexually explicit or misleading, pose as somebody
+		else, advertise, or show other people who did not agree to it. We may remove them. Profiles can
+		be reported with “Report” on their page.
+	</p>
+	<p>
+		Players whose levels are rated well may be shown on the start page as featured players. You can
+		switch this off in the settings, and we may leave an account out. Do not push ratings, for
+		example with further accounts.
+	</p>
+	<p>
 		Songs you upload for your headset stay private. Only upload songs that you may copy for
 		yourself.
 	</p>
 	<p>
 		Do not publish anything unlawful, insulting or misleading, and do not try to disturb the site or
 		get around its limits.
+	</p>
+{/snippet}
+
+{#snippet rankings()}
+	<p>
+		Taking part in the leaderboards is voluntary. Your scores have to be your own: played by you, on
+		the level as it was published, at normal speed and without help from other programs. Do not send
+		made-up, changed or copied plays, play for somebody else, use more than one account, or publish
+		levels only to collect points.
+	</p>
+	<p>
+		The site checks plays automatically, and moderators look at the best and at unusual ones. They
+		can remove a score, take a level out of the ranking and exclude a player, with a reason that
+		they write down. We cannot promise that every unfair score is found.
+		<a href={resolve('rankings/how-it-works')} class="text-link">How points and checks work</a>
+		is public; we may change the rating of levels and the formula, which changes points and places. Nobody
+		has a claim to a place.
+	</p>
+	<p>
+		Report scores only if you have a reason to doubt them. Do not pester others with friend
+		requests.
 	</p>
 {/snippet}
 
@@ -95,7 +128,7 @@
 	</ul>
 	<p>
 		The <a href={resolve('legal/copyright')} class="text-link">copyright page</a> says how, and how to
-		object. Other illegal content can be reported with “Report” on a level's page.
+		object. Other illegal content can be reported with “Report” on the page of a level or a profile.
 	</p>
 	<p>You can object to a moderator's decision by writing to {data.operator.email}.</p>
 {/snippet}

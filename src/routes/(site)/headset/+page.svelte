@@ -6,6 +6,7 @@
 	import HeadsetSongs from '#lib/components/site/HeadsetSongs.svelte';
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
+	import RankingConsent from '#lib/components/rankings/RankingConsent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
@@ -20,12 +21,11 @@
 		<section class="panel" aria-labelledby="link-heading">
 			<h2 id="link-heading" class="mb-2 text-center text-2xl">Link a headset</h2>
 			<p class="mb-5 text-center text-sm text-balance text-muted">
-				In Beat Saber, open AutoChart and press Sign in on the panel to the left. Enter the code you
-				see there. Never enter one that somebody sent you: they would get your songs.
+				Press Sign in in the mod and enter the code. Never enter a code somebody sent you.
 			</p>
 			<form method="post" action="?/link" class="flex flex-col gap-5" {@attach enhance()}>
 				<HeadsetCodeField />
-				{#if form && 'message' in form}
+				{#if form && 'message' in form && !('participation' in form)}
 					<Notice kind="error">{form.message}</Notice>
 				{:else if form && 'linked' in form && form.linked}
 					<Notice kind="success">Linked. Your headset goes on by itself.</Notice>
@@ -33,6 +33,8 @@
 				<Button type="submit" class="self-center">Link</Button>
 			</form>
 		</section>
+
+		<RankingConsent participation={data.participation} />
 
 		{#if data.headsets.length > 0}
 			<section class="panel" aria-labelledby="headsets-heading">

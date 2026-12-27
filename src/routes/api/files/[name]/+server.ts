@@ -3,6 +3,7 @@ import { services } from '#lib/server/app.ts';
 import { cacheHeaders } from '#lib/server/levels/fileCaching.ts';
 import { fileResponse } from '#lib/server/levels/fileResponse.ts';
 import { isPublishedCover, levelsPublishing } from '#lib/server/levels/publishedFiles.ts';
+import { isPublishedPicture } from '#lib/server/profiles/profileRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { sabersPublishing } from '#lib/server/sabers/saberRecords.ts';
 import { isContentHash } from '#lib/server/storage/blobStorage.ts';
@@ -51,6 +52,11 @@ async function coverResponse(hash: string): Promise<Response> {
 	return publishedFile(hash, 'image/jpeg');
 }
 
+async function pictureResponse(hash: string): Promise<Response> {
+	if (!(await isPublishedPicture(services().surreal, hash))) missing();
+	return publishedFile(hash, 'image/webp');
+}
+
 export const GET: RequestHandler = ({ params, locals }) =>
 	answer(async () => {
 		const [hash, extension] = params.name.split('.');
@@ -59,5 +65,6 @@ export const GET: RequestHandler = ({ params, locals }) =>
 		if (extension === 'saber' || extension === 'shape')
 			return modelResponse(hash, locals.clientAddress);
 		if (extension === 'jpg') return coverResponse(hash);
+		if (extension === 'webp') return pictureResponse(hash);
 		return missing();
 	});

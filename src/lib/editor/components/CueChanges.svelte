@@ -27,9 +27,7 @@
 </script>
 
 {#if changedNames.length === 0}
-	<p class="text-sm text-muted">
-		Nothing yet. Move, turn or recolour the element while the cursor is here.
-	</p>
+	<p class="text-sm text-muted">Nothing yet. Move, turn or recolour the element.</p>
 {:else}
 	<ul aria-label="What the cues change" class="flex flex-wrap gap-1">
 		{#each changedNames as name (name)}

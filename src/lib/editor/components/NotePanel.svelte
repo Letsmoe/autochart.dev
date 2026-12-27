@@ -32,7 +32,6 @@
 		{ value: 7, turn: 135, name: 'down right', action: 'directionDownRight' }
 	];
 
-	let nothingSelected = $derived(editor.selection.size === 0);
 	let directionColor = $derived.by(() => {
 		if (editor.tool === 'left') return editor.content.colors.saberLeft;
 		return editor.content.colors.saberRight;
@@ -130,13 +129,6 @@
 		>
 			Finish in my style <Kbd action="continue" plain />
 		</Button>
-		<p class="text-sm text-muted">
-			{#if nothingSelected}
-				Writes the song to its end after your last note, the way you placed yours.
-			{:else}
-				Writes everything after your selection anew, the way the notes before it are placed.
-			{/if}
-		</p>
 	</section>
 </div>
 

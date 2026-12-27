@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLock } from '#lib/server/storage/lock.ts';
 import { levelLimits } from '#lib/shared/catalogue.ts';
+import { picturePixels } from '#lib/shared/profiles.ts';
 import { runTool } from './runTool';
 
 export interface SongSound {
@@ -47,20 +48,54 @@ function isPng(picture: Uint8Array): boolean {
 	return picture[0] === 0x89 && picture[1] === 0x50;
 }
 
-/** A square JPEG of a PNG or JPEG cover. Throws `ToolFailure` for a broken picture. */
-export function thumbnailOf(cover: Uint8Array): Promise<Uint8Array> {
-	let format = 'jpeg_pipe';
-	if (isPng(cover)) format = 'png_pipe';
-	const size = `${thumbnailPixels}:${thumbnailPixels}`;
-	return withInputFile(cover, async (path) => {
-		const target = `${path}.jpg`;
+interface SquarePicture {
+	/** The demuxer for the input, so that ffmpeg does not guess. */
+	inputFormat: string;
+	pixels: number;
+	extension: string;
+	encoding: string[];
+}
+
+/** Writes the picture anew, cropped to a square and without metadata. */
+function squareOf(picture: Uint8Array, square: SquarePicture): Promise<Uint8Array> {
+	const { inputFormat, pixels, extension, encoding } = square;
+	const size = `${pixels}:${pixels}`;
+	return withInputFile(picture, async (path) => {
+		const target = `${path}.${extension}`;
 		await runTool('ffmpeg', [
 			...['-hide_banner', '-nostdin', '-loglevel', 'error', '-threads', '1'],
 			...['-protocol_whitelist', 'file', '-max_pixels', String(largestPicturePixels)],
-			...['-f', format, '-i', path, '-frames:v', '1', '-map_metadata', '-1'],
+			...['-f', inputFormat, '-i', path, '-frames:v', '1', '-map_metadata', '-1'],
 			...['-vf', `scale=${size}:force_original_aspect_ratio=increase,crop=${size}`],
-			...['-pix_fmt', 'yuvj420p', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', target]
+			...encoding,
+			target
 		]);
 		return readFile(target);
 	});
+}
+
+/** A square JPEG of a PNG or JPEG cover. Throws `ToolFailure` for a broken picture. */
+export function thumbnailOf(cover: Uint8Array): Promise<Uint8Array> {
+	let inputFormat = 'jpeg_pipe';
+	if (isPng(cover)) inputFormat = 'png_pipe';
+	const encoding = ['-pix_fmt', 'yuvj420p', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2'];
+	return squareOf(cover, { inputFormat, pixels: thumbnailPixels, extension: 'jpg', encoding });
+}
+
+function startsWith(content: Uint8Array, mark: string, offset = 0): boolean {
+	return [...mark].every((letter, index) => content[offset + index] === letter.charCodeAt(0));
+}
+
+/** By the first bytes; nothing for what is not a PNG, JPEG or WebP picture. */
+export function pictureFormatOf(picture: Uint8Array): string | undefined {
+	if (startsWith(picture, '\x89PNG')) return 'png_pipe';
+	if (startsWith(picture, '\xff\xd8\xff')) return 'jpeg_pipe';
+	if (startsWith(picture, 'RIFF') && startsWith(picture, 'WEBP', 8)) return 'webp_pipe';
+	return undefined;
+}
+
+/** A small square WebP, which no other stored file can equal. Throws `ToolFailure` for a broken picture. */
+export function profilePictureOf(picture: Uint8Array, inputFormat: string): Promise<Uint8Array> {
+	const encoding = ['-c:v', 'libwebp', '-quality', '85', '-f', 'webp'];
+	return squareOf(picture, { inputFormat, pixels: picturePixels, extension: 'webp', encoding });
 }

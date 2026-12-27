@@ -178,7 +178,7 @@ A light the stage does not have is replaced: event `n` by the coloured group num
 
 **The mod** has the game's stages and changes all of this. **The website** has models of its own instead, built from the measures of the game's stages, and changes the parts that they have too (`src/lib/preview/stages/stageParts.ts`). These have the names and places of the game: what stands directly under `Environment`, everything that the lights move, and the rings, as in `BigTrackLaneRing(Clone)`. Parts deeper inside one of these are not told apart. Prism and Rock Mixtape 2 have no measures; there only `Environment`, `PlayersPlace`, `TrackMirror`, `TrackConstruction` and the edges of the track (`GlowLineL`, `NeonTubeDirectionalL`, `…R`) are known.
 
-They can be hidden, moved, turned and scaled, also by groups, and `relit` with brightness 0 puts out their lamps. Not shown are colours, brightness between 0 and 1, and duplicates. Whatever the website's stage does not have, and all parts of a stage from the visitor's own copy of the game, appears as a frame of 1 m, only in the editor while elements are being edited.
+They can be hidden, moved, turned and scaled, also by groups, and `relit` with brightness 0 puts out their lamps. Not shown are colours, brightness between 0 and 1, and duplicates. Whatever the website's stage does not have appears as a frame of 1 m, only in the editor while elements are being edited.
 
 ## Groups
 

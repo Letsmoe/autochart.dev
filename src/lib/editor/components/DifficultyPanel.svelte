@@ -193,9 +193,7 @@
 	<fieldset class="flex flex-col gap-2 border-t border-line pt-3">
 		<legend class="font-semibold">Generated notes</legend>
 		<ExtraSliders bind:amounts={rewriting.amounts} />
-		<p class="text-sm text-muted">
-			For whatever you generate from now on. Easy and Normal have no multi-slices.
-		</p>
+		<p class="text-sm text-muted">Easy and Normal have no multi-slices.</p>
 	</fieldset>
 
 	{#if missing.length > 0 || adding.running || adding.error}
@@ -236,6 +234,5 @@
 		{:else}
 			<Button size="small" disabled={adding.running} onclick={generateAgain}>Generate again</Button>
 		{/if}
-		<p class="text-sm text-muted">What it replaces can be brought back with Undo.</p>
 	</fieldset>
 </div>

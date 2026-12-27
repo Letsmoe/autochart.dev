@@ -13,7 +13,7 @@ const apart = 0.31;
 /** The middle of a saber from its tip to its pommel. */
 const middleHeight = 0.4;
 /** Radians around its blade, for a side of the handle that shows its shape. */
-const bladeTurn = 0.5;
+const bladeTurn = -1.07;
 
 export class SaberStudio implements ModelStudio {
 	private readonly view: StudioRoom;

@@ -1,5 +1,6 @@
 /** One generation at a time, with its progress, cancelling and error. */
 import { track } from '#lib/analytics/analytics.ts';
+import { reportActivity } from '#lib/components/site/reportActivity.ts';
 import type { GenerationHooks, GenerationProgress } from '#lib/generation/index.ts';
 
 /** What is generated. */
@@ -42,6 +43,7 @@ export class GenerationTask {
 			this.progress = undefined;
 			const seconds = Math.round((performance.now() - startedAt) / 1000);
 			track('generation finished', { kind: this.kind, outcome, seconds });
+			if (this.kind === 'level' && outcome === 'done') reportActivity('levelGenerated');
 		}
 	}
 

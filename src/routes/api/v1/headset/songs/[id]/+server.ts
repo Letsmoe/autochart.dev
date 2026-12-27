@@ -8,7 +8,9 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = ({ locals, params, request }) =>
 	answer(async () => {
 		const owner = await requireHeadset(locals, request);
-		const { content } = await services().headsetSongs.file(owner.id, params.id);
+		const { headsetSongs, activity } = services();
+		const { content } = await headsetSongs.file(owner.id, params.id);
+		activity.recordHourly(owner.id, 'songsSynced');
 		return fileResponse(content, 'application/octet-stream', {
 			'Cache-Control': 'private, no-store'
 		});

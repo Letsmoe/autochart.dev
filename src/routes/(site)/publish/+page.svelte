@@ -125,7 +125,6 @@
 
 <PageTitle
 	title="Publish a level"
-	intro="Your level goes online with its song and its cover, ready to download and play."
 	back={fromEditor ? `/editor?draft=${progressId}` : '/my-levels'}
 />
 
@@ -147,7 +146,7 @@
 			/>
 			<MenuTile
 				label={level === undefined ? 'Choose a level' : 'Choose another level'}
-				hint="A Beat Saber level as a zip, up to 40 MB"
+				hint="Zip, up to 40 MB"
 				color="red"
 				small={level !== undefined}
 				icon={UploadSimpleIcon}
@@ -200,13 +199,17 @@
 				text="I made the charts and may share this song, or have the permission of those who did and may."
 			/>
 			<p class="text-sm text-muted">
-				Songs under a copyright notice are refused, and repeated infringement ends an account. See
-				the <a href={resolve('legal/copyright')} class="text-link">copyright rules</a>.
+				Repeated infringement ends an account. See the <a
+					href={resolve('legal/copyright')}
+					class="text-link"
+				>
+					copyright rules
+				</a>.
 			</p>
 			{#if songBlocked}
 				<Notice kind="warning">
 					<strong>This level cannot be published.</strong>
-					{blockedSongMessage} You can still edit, download and play the level yourself.
+					{blockedSongMessage} You can still download and play it.
 				</Notice>
 			{/if}
 		</ScriptForm>

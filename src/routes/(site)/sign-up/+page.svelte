@@ -38,20 +38,9 @@
 	}
 </script>
 
-<AccountCard
-	way="sign-up"
-	title="Create your account"
-	intro="Publish your levels and rate those of others."
->
+<AccountCard way="sign-up" title="Create your account">
 	<ScriptForm submitLabel="Create account" submit={signUp}>
-		<Field
-			label="Display name"
-			name="name"
-			hint="Shown next to your levels."
-			autocomplete="nickname"
-			maxlength={40}
-			required
-		/>
+		<Field label="Display name" name="name" autocomplete="nickname" maxlength={40} required />
 		<Field label="Mail address" name="email" type="email" autocomplete="email" required />
 		<div class="grid gap-4 sm:grid-cols-2">
 			<Field

@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { track } from '#lib/analytics/analytics.ts';
+	import { reportActivity } from '#lib/components/site/reportActivity.ts';
 	import { listProgress, openProgress, releaseCovers } from '#lib/editor/draftSync.ts';
 	import { EditorState, type LevelOrigin } from '#lib/editor/editorState.svelte.ts';
 	import SongRequest from '#lib/editor/components/SongRequest.svelte';
@@ -34,6 +35,7 @@
 		withoutSong = undefined;
 		editor?.dispose();
 		editor = new EditorState(recordIfGenerated(level), origin);
+		reportActivity('levelOpened');
 		track('level opened in editor', { isPublished: origin.publishedId !== '' });
 	}
 

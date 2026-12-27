@@ -9,10 +9,11 @@ import { findLevel } from './levelRecords';
 const ratingValues: unknown[] = [1, -1, 0];
 
 export async function applyRating(user: SessionUser, levelId: string, rating: unknown) {
-	const { surreal, ratings, limits } = services();
+	const { surreal, ratings, limits, activity } = services();
 	if (!ratingValues.includes(rating)) throw new RequestError(400, 'Rate with 1, -1 or 0.');
 	const level = await findLevel(surreal, levelId);
 	if (!level || !canView(level, user)) throw new RequestError(404, 'There is no such level.');
 	if (!limits.ratings.allow(user.id)) throw new RequestError(429, 'Slow down a little.');
 	await ratings.rate(user, level, rating as Rating);
+	activity.record(user.id, 'levelRated', { kind: 'level', id: levelId });
 }

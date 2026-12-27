@@ -1,5 +1,6 @@
 <!-- @component What the site stores about its visitors. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import StatisticsChoice from '#lib/analytics/StatisticsChoice.svelte';
 	import LegalPage from '#lib/components/site/LegalPage.svelte';
 	import type { LegalSection } from '#lib/components/site/legalSection.ts';
@@ -32,6 +33,9 @@
 	sections={[
 		{ id: 'responsible', title: 'Who is responsible', body: responsible },
 		{ id: 'stored', title: 'What is stored, and why', body: stored },
+		{ id: 'rankings', title: 'Leaderboards and recordings', body: rankings },
+		{ id: 'friends', title: 'Friends and suggestions', body: friends },
+		{ id: 'activity', title: 'Activity log', body: activity },
 		...optionalSections,
 		{ id: 'notices', title: 'Copyright notices', body: notices },
 		{ id: 'browser', title: 'In your browser', body: browser },
@@ -49,7 +53,7 @@
 {#snippet stored()}
 	<p>
 		You can browse, play previews and use the editor without an account. Songs you open in the
-		editor then stay on your device. The server keeps no log of your visits.
+		editor then stay on your device. The server keeps no log of visits without an account.
 	</p>
 	<p>
 		To give you an account and publish your levels, as agreed in the terms (article 6(1)(b) GDPR):
@@ -65,8 +69,15 @@
 		<li>
 			<strong>What you publish:</strong> your levels with their songs, covers and the names in them, your
 			sabers and shapes, and your comments. Everybody can see them with your display name. Your ratings
-			only show as part of the total. Of the file you upload for a saber or shape only its form, the colours
-			and the pictures on it are kept, not what your 3D program wrote about you.
+			only show as part of the total and in who is featured. Of the file you upload for a saber or shape
+			only its form, the colours and the pictures on it are kept, not what your 3D program wrote about
+			you.
+		</li>
+		<li>
+			<strong>Your profile, as far as you fill it in:</strong> picture, bio, colour, stage, favourite
+			level and saber. Everybody can see them, the picture also next to your name elsewhere on the site.
+			The picture is written anew as a small square, so nothing else the file held, such as where a photo
+			was taken, is kept.
 		</li>
 		<li>
 			<strong>Your statement about a saber or shape:</strong> which words about the rights to it you agreed
@@ -107,10 +118,87 @@
 			<strong>Improving the generator:</strong> the charts of public levels, without your name, to train
 			it with.
 		</li>
+		<li>
+			<strong>Featured players:</strong> the start page shows players whose public levels were rated well
+			in the past 7 days, with name and picture. You can switch this off for yourself in the settings.
+		</li>
 	</ul>
 	<p>
 		There can be no account without a name and a mail address, and a password unless you join
 		through another service. The rest is voluntary.
+	</p>
+{/snippet}
+
+{#snippet rankings()}
+	<p>
+		Only if you agree to it, on the page for linking a headset or in the settings (article 6(1)(a)
+		GDPR). Without that the mod sends no scores.
+	</p>
+	<ul>
+		<li>
+			<strong>What is sent after each finished level of this site:</strong> the score, and a recording
+			of the play: where your head and both sabers were up to 60 times a second, when and how each note
+			was cut, whether you play left-handed, and the versions of the game and the mod.
+		</li>
+		<li>
+			<strong>What everybody can see:</strong> your display name, scores, accuracy, misses, points, the
+			date, how many plays you have sent, your place and how it changed within a week, and your country
+			if you enter one.
+		</li>
+		<li>
+			<strong>What the recordings are for:</strong> only to check that a play is genuine. The site works
+			out the score from them, compares them with other recordings to find copies, and looks for movement
+			that people cannot make. Moderators can open them. They are not published, not used to recognise
+			you, and not used to learn anything about your body or health.
+		</li>
+		<li>
+			<strong>What else is stored:</strong> when you agreed and to which text, the numbers the checks
+			worked out, what others wrote when they reported a play, and decisions of moderators.
+		</li>
+	</ul>
+	<p>
+		You can take your agreement back at any time in the
+		<a href={resolve('settings/rankings')} class="text-link">settings</a>. Your scores then leave
+		all leaderboards at once and your recordings are deleted. What happened before stays lawful.
+	</p>
+{/snippet}
+
+{#snippet friends()}
+	<p>
+		To let you be friends with other players, as agreed in the terms (article 6(1)(b) GDPR), the
+		site stores who asked whom, who are friends, and whom you have blocked. Only the two of you see
+		a request or a friendship. Nobody is told that you blocked them.
+	</p>
+	<p>
+		To suggest players to each other, the site compares which levels you rated and played, your
+		points, and friends you have in common. That is our and other players' legitimate interest in
+		finding people to play with (article 6(1)(f) GDPR). A suggestion comes with a reason such as
+		“You both like 3 of the same levels” or “Similar level of play”, but never says which levels.
+		You can stop being suggested in the
+		<a href={resolve('settings/rankings')} class="text-link">settings</a>.
+	</p>
+{/snippet}
+
+{#snippet activity()}
+	<p>
+		For accounts, the site records what was done and when: signing in, generating a level in the
+		browser, opening one in the editor, exporting, publishing, downloading, rating, commenting,
+		linking a headset, syncing songs and levels, and playing. With it goes which level, saber or
+		shape it was about.
+	</p>
+	<p>
+		It records no network address, nothing you search for and nothing you write. Only the site's
+		administrators can read it, and moderators whom they gave the right to. After 90 days, or with
+		your account, it is deleted.
+	</p>
+	<p>
+		We use it to see which functions help people and where they get stuck, to answer questions about
+		an account, and to notice misuse. That is our legitimate interest (article 6(1)(f) GDPR).
+		<strong>
+			You can object at any time, without giving a reason, in the
+			<a href={resolve('settings/rankings')} class="text-link">settings</a>.
+		</strong>
+		Nothing more is recorded then, and what was recorded is deleted at once.
 	</p>
 {/snippet}
 
@@ -198,6 +286,29 @@
 				linked headsets and their songs, comments and ratings:
 			</strong> until you delete them. Deleting the account deletes all of them.
 		</li>
+		<li>
+			<strong>Profile:</strong> until you change or remove it, or delete your account. A moderator can
+			remove the picture or the bio.
+		</li>
+		<li>
+			<strong>Scores:</strong> until you take back your agreement or delete your account.
+		</li>
+		<li>
+			<strong>Recordings of plays:</strong> while the play is one of your 30 best, among the first ten
+			of its leaderboard, or waits for a moderator; other best plays for a week. Plays you have beaten
+			lose theirs within an hour or so, plays a moderator removed after 30 days. Taking back your agreement
+			deletes all of them at once.
+		</li>
+		<li>
+			<strong>Friends and blocks:</strong> until you end them. A refused or withdrawn request is remembered,
+			so that nobody is asked again and again, until one of the two accounts is deleted.
+		</li>
+		<li><strong>Activity log:</strong> 90 days, or until you object.</li>
+		<li>
+			<strong>Being excluded from the leaderboards:</strong> until a moderator takes it back or you delete
+			your account, even without your agreement to the leaderboards, so that it cannot be undone by agreeing
+			again.
+		</li>
 		<li><strong>Sessions:</strong> until you sign out, or 7 days after your last visit.</li>
 		<li><strong>Counters against abuse:</strong> about a day.</li>
 		<li>
@@ -238,9 +349,9 @@
 		</li>
 		<li>
 			<strong>Cloudflare, Inc.,</strong> USA, delivers the site for us and so sees your network address
-			and what you load. It also stores the published levels, with their songs and covers, sabers and
-			shapes in the European Union. Where enabled, it also checks for bots (Turnstile). It is certified
-			under the EU–US Data Privacy Framework.
+			and what you load. It also stores the published levels, with their songs and covers, sabers, shapes
+			and profile pictures in the European Union. Where enabled, it also checks for bots (Turnstile).
+			It is certified under the EU–US Data Privacy Framework.
 		</li>
 		<li>{data.operator.mailProvider}, sends the site's mails for us.</li>
 		{#if data.posthogKey}
@@ -281,6 +392,10 @@
 		A confirmed copyright notice takes a level, saber or shape down, and an account with too many
 		strikes is suspended, without a person deciding first. You are told by mail and can object; a
 		person then decides.
+	</p>
+	<p>
+		A play whose recording contradicts itself is not accepted. Unusual ones wait for a moderator; no
+		player is excluded without a person deciding it.
 	</p>
 {/snippet}
 

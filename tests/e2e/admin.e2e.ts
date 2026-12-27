@@ -3,7 +3,16 @@ import { expect, test } from '../support/browserTest';
 import { publishLevel } from '../support/publishing';
 import { alteredCopy, makeSong } from '../support/songs';
 
-const adminPages = ['', '/reports', '/takedowns', '/songs', '/accounts', '/levels', '/log'];
+const adminPages = [
+	'',
+	'/reports',
+	'/takedowns',
+	'/verification',
+	'/songs',
+	'/accounts',
+	'/levels',
+	'/log'
+];
 
 test('block a song, find it by its sound, give strikes and ban', async ({ newContext }) => {
 	test.setTimeout(90_000);

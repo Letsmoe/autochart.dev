@@ -173,6 +173,11 @@ function helix(): SaberMesh {
 		.build();
 }
 
+/** Drawn with the edge along +x, which then points down for a hand that holds the blade forward. */
+function edgeDown(shape: THREE.BufferGeometry) {
+	return shape.rotateY(Math.PI / 2);
+}
+
 function katana(): SaberMesh {
 	const flat = (points: [number, number][], depth: number) => {
 		const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -229,7 +234,7 @@ function katana(): SaberMesh {
 	return new MeshBuilder()
 		.add(
 			glass,
-			back,
+			edgeDown(back),
 			turnedShape([
 				[0, -0.21],
 				[0.019, -0.21],
@@ -238,10 +243,10 @@ function katana(): SaberMesh {
 				[0, 0]
 			])
 		)
-		.add(light, edge, ring(0.047, 0.0022, 0.005, 8))
+		.add(light, edgeDown(edge), ring(0.047, 0.0022, 0.005, 8))
 		.add(steel, faceted(guard))
-		.add(paint, ...wraps)
-		.add(otherLight, groove)
+		.add(paint, ...wraps.map(edgeDown))
+		.add(otherLight, edgeDown(groove))
 		.build();
 }
 

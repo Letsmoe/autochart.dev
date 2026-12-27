@@ -1,6 +1,6 @@
 import { adminAction, type AdminForm } from '#lib/server/admin/adminAction.ts';
 import { services } from '#lib/server/app.ts';
-import { requireAdmin } from '#lib/server/auth/guards.ts';
+import { assertMay, requirePermission } from '#lib/server/auth/guards.ts';
 import { decideOnLevel } from '#lib/server/moderation/levelDecision.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { listenTo } from '#lib/server/songs/mediaTools.ts';
@@ -17,15 +17,17 @@ import { levelLimits } from '#lib/shared/catalogue.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireAdmin(locals);
+	requirePermission(locals, 'songs');
 	return { songs: await listStruckSongs(services().surreal) };
 };
 
 /** `targetId` is the address of a level with the song. */
 async function block({ decision, form }: AdminForm) {
 	const targetId = levelIdFromAddress(decision.targetId);
+	const removesLevels = form.get('removeLevels') === 'yes';
+	if (removesLevels) assertMay(decision.admin, 'levels');
 	const levels = await blockSongOfLevel(services().surreal, { ...decision, targetId });
-	if (form.get('removeLevels') !== 'yes') return;
+	if (!removesLevels) return;
 	for (const level of levels.filter(({ down }) => !down)) {
 		await decideOnLevel({ ...decision, targetId: level.id }, 'removed');
 	}
@@ -60,7 +62,7 @@ async function lookUp({ form }: AdminForm) {
 }
 
 export const actions: Actions = {
-	block: adminAction(block),
-	unblock: adminAction(unblock),
-	lookUp: adminAction(lookUp)
+	block: adminAction('songs', block),
+	unblock: adminAction('songs', unblock),
+	lookUp: adminAction('songs', lookUp)
 };

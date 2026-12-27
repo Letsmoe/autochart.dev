@@ -4,17 +4,20 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
+	import type { ProfileBadge } from '#lib/shared/profiles.ts';
 	import AiLabel from './AiLabel.svelte';
+	import Avatar from './Avatar.svelte';
 	import CoverArt from './CoverArt.svelte';
 	import { formatAge } from './formatting';
 
 	interface Props {
 		level: LevelCard & { publishedAt: string };
+		ownerBadge: ProfileBadge;
 		/** The buttons. */
 		children: Snippet;
 	}
 
-	let { level, children }: Props = $props();
+	let { level, ownerBadge, children }: Props = $props();
 
 	/** Levels are often named like their song, which would then show twice. */
 	let songLine = $derived.by(() => {
@@ -46,6 +49,7 @@
 		<p class="mt-2 text-sm text-white/70">
 			Mapped by
 			<a href={resolve(`users/${level.ownerId}`)} class="font-semibold text-ink">
+				<Avatar name={level.ownerName} badge={ownerBadge} class="size-7 align-middle text-base" />
 				{level.ownerName}
 			</a>
 			· {formatAge(level.publishedAt)}

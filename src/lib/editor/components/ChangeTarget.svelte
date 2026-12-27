@@ -12,7 +12,7 @@
 		if (!main?.cues?.length) {
 			return 'Changes now hold for the whole song.';
 		}
-		return 'Changes now go to how it is before its first cue.';
+		return 'Changes apply before its first cue.';
 	});
 </script>
 

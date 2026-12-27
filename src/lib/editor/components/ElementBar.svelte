@@ -113,7 +113,7 @@
 	{#if isHiding}
 		<!-- Without a width of its own, so that the buttons decide how wide the bar is -->
 		<p role="status" class="w-0 min-w-full px-2 pt-1 text-sm text-warning">
-			This element is where notes fly. Move it aside, or players cannot see them.
+			This element hides the notes. Move it aside.
 		</p>
 	{/if}
 	{#each handles as { id, label, hint, action, icon } (id)}
@@ -132,7 +132,7 @@
 		label="Set a cue"
 		action="elementCue"
 		tone="cyan"
-		title="It arrives here as it stands now. What you change at this beat belongs to the cue."
+		title="Changes at this beat belong to the cue."
 		onclick={() => tellProblem(elements.setCue())}
 	/>
 	<BarButton

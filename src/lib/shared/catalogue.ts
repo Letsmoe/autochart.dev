@@ -16,11 +16,18 @@ export const reportReasons = {
 };
 export type ReportReason = keyof typeof reportReasons;
 
-/** What can be reported. */
-export type ReportKind = 'level' | ModelKind;
+/** What is published as files: copyright notices are about one of these. */
+export type PublishedKind = 'level' | ModelKind;
 
-/** `deleted` if the owner deleted what was reported; the states are those a moderator chose for it. */
-export type ReportOutcome = 'dismissed' | 'deleted' | ModerationState;
+/** What can be reported. */
+export type ReportKind = PublishedKind | 'profile';
+
+/**
+ * `deleted` if the owner deleted what was reported; the others are what a moderator did: the states of
+ * levels, sabers and shapes, and what was taken off a profile.
+ */
+export type ReportOutcome =
+	'dismissed' | 'deleted' | 'pictureRemoved' | 'bioRemoved' | ModerationState;
 
 /** A report as moderators see it. */
 export interface ReportEntry {
@@ -30,6 +37,8 @@ export interface ReportEntry {
 	subjectTitle: string;
 	/** Of what was reported now; none if it does not exist any more. */
 	subjectState?: ModerationState;
+	/** Of what was reported; none once it is gone. */
+	subjectOwnerId?: string;
 	reason: ReportReason;
 	details: string;
 	contactAddress?: string;
