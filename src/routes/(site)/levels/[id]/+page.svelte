@@ -14,6 +14,7 @@
 	import RatingButtons from '#lib/components/site/RatingButtons.svelte';
 	import SongCredits from '#lib/components/site/SongCredits.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
+	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -22,6 +23,11 @@
 	// The hardest one first; begins again when the visitor goes on to another level
 	let difficultyIndex = $derived(level.difficulties.length - 1);
 	let difficulty = $derived(level.difficulties[difficultyIndex]);
+	// A play belongs to its difficulty, so choosing another one ends it
+	let watched = $derived.by<ChartPlace | undefined>(() => {
+		void difficulty;
+		return undefined;
+	});
 </script>
 
 {#if level.moderation !== 'visible'}
@@ -62,7 +68,12 @@
 	<div class="scroll-box flex min-w-0 flex-col gap-6">
 		<div class="panel flex flex-col gap-3 p-3!">
 			{#key level.id}
-				<LevelPreviewSlot {level} difficulty="{difficulty.characteristic}/{difficulty.name}" />
+				<LevelPreviewSlot
+					{level}
+					difficulty="{difficulty.characteristic}/{difficulty.name}"
+					{watched}
+					onunwatch={() => (watched = undefined)}
+				/>
 			{/key}
 			<DifficultyPicker difficulties={level.difficulties} bind:index={difficultyIndex} />
 		</div>
@@ -98,7 +109,12 @@
 
 	<aside class="lean-right scroll-box flex min-w-0 flex-col gap-4 [--eye-height:45%] [--lean:8deg]">
 		<LevelStats {level} {difficulty} />
-		<LevelLeaderboard levelId={level.id} {difficulty} signedIn={data.user !== undefined} />
+		<LevelLeaderboard
+			levelId={level.id}
+			{difficulty}
+			signedIn={data.user !== undefined}
+			onwatch={(place: ChartPlace) => (watched = place)}
+		/>
 		<SongCredits {level} />
 		{#if data.isOwner && level.moderation !== 'removed'}
 			<LevelOwnerPanel {level} />

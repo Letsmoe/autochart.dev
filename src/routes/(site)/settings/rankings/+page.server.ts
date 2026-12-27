@@ -3,6 +3,7 @@ import { requireConfirmedUser, requirePageUser } from '#lib/server/auth/guards.t
 import { handled } from '#lib/server/formAction.ts';
 import {
 	agreeToRankings,
+	setMovementTraining,
 	setRankingCountry,
 	withdrawFromRankings
 } from '#lib/server/rankings/participationActions.ts';
@@ -23,6 +24,7 @@ export const actions: Actions = {
 	agree: agreeToRankings,
 	withdraw: withdrawFromRankings,
 	country: setRankingCountry,
+	training: setMovementTraining,
 	suggestions: ({ locals, request }) =>
 		handled(async () => {
 			const user = requireConfirmedUser(locals);

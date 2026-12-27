@@ -15,6 +15,8 @@ export interface ChartPlace {
 	accuracy: number;
 	missCount: number;
 	groove: number;
+	/** Whether everybody can watch it. */
+	hasReplay: boolean;
 	/** Waits for a person and gives no points until then. */
 	isBeingChecked: boolean;
 	/** ISO 8601 */

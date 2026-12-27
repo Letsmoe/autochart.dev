@@ -13,7 +13,7 @@
 	let { data, form }: PageProps = $props();
 </script>
 
-<PageTitle title="Your headset" back="/my-levels" />
+<PageTitle title="Your headset" back="/editor" />
 <div
 	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:40%] [--lean:6deg] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] fit:pb-6"
 >

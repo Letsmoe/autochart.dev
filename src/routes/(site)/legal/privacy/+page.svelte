@@ -143,13 +143,22 @@
 		<li>
 			<strong>What everybody can see:</strong> your display name, scores, accuracy, misses, points, the
 			date, how many plays you have sent, your place and how it changed within a week, and your country
-			if you enter one.
+			if you enter one. For plays on a leaderboard also a replay: anybody can watch how your head and
+			sabers moved, and can download the recording it is made from.
 		</li>
 		<li>
-			<strong>What the recordings are for:</strong> only to check that a play is genuine. The site works
-			out the score from them, compares them with other recordings to find copies, and looks for movement
-			that people cannot make. Moderators can open them. They are not published, not used to recognise
-			you, and not used to learn anything about your body or health.
+			<strong>What the recordings are for:</strong> to check that a play is genuine and to show it as
+			a replay, and for nothing else unless you allow the training below. The site works out the score
+			from them, compares them with other recordings to find copies, and looks for movement that people
+			cannot make. Moderators can open all of them. The site does not use them to recognise you or to
+			learn anything about your body or health.
+		</li>
+		<li>
+			<strong>Training, only if you allow it separately:</strong> your recordings, without your name,
+			then also help improve AutoChart’s automatic previews and other features. Today they teach a small
+			model how players move their sabers, which moves the sabers in previews. You can take part in the
+			leaderboards without this, and stop it in the settings at any time. Later trainings then go without
+			your recordings; a model that already learned from them stays as it is, and holds no recordings.
 		</li>
 		<li>
 			<strong>What else is stored:</strong> when you agreed and to which text, the numbers the checks

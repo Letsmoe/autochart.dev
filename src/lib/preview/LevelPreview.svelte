@@ -4,14 +4,18 @@
 	It fills its parent. The controls lie over the picture and fade away while it plays and nobody moves the pointer.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Select } from '#lib/components/ui/index.ts';
 	import { LevelError, readLevel, type Level } from '#lib/level/index.ts';
 	import { restRoom } from '#lib/menu/roomRest.svelte.ts';
+	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
+	import type { Recording } from '#lib/shared/rankings/recording.ts';
 	import { chosenDifficulty, previewContent, songOf, timeText } from './levelChoice';
+	import { loadRecording } from './loadRecording';
 	import { Playback } from './playback.svelte';
 	import PlayerButton from './PlayerButton.svelte';
 	import PreviewCanvas from './PreviewCanvas.svelte';
+	import ReplayBar from './ReplayBar.svelte';
 	import type { CameraMode, Quality } from './scene';
 	import SeekBar from './SeekBar.svelte';
 	import { stageInfo } from './stages/catalog';
@@ -19,6 +23,7 @@
 	import {
 		cameraOptions,
 		qualityOptions,
+		replayCameraOptions,
 		speedOptions,
 		storedQuality,
 		storeQuality
@@ -29,9 +34,12 @@
 		source: Level | string;
 		/** A name, or characteristic and name as of `keyOf`. The hardest one if it is left out. */
 		difficulty?: string;
+		/** A play of this difficulty to watch. */
+		watched?: ChartPlace;
+		onunwatch?: () => void;
 	}
 
-	let { source, difficulty }: Props = $props();
+	let { source, difficulty, watched, onunwatch }: Props = $props();
 
 	const idleMilliseconds = 2200;
 	const playback = new Playback();
@@ -46,6 +54,12 @@
 	let isFullscreen = $state(false);
 	let isIdle = $state(false);
 	let idleTimer = 0;
+	let recording = $state.raw<Recording>();
+	let replayMessage = $state('');
+	let shownCameras = $derived.by(() => {
+		if (recording === undefined) return cameraOptions;
+		return replayCameraOptions;
+	});
 
 	let content = $derived.by(() => {
 		if (level === undefined) return undefined;
@@ -80,6 +94,21 @@
 		level = next;
 		playback.load(song);
 		await playback.autoplay();
+	}
+
+	async function watch({ playId }: ChartPlace, signal: AbortSignal): Promise<void> {
+		const loaded = await loadRecording(playId, signal);
+		if (signal.aborted) return;
+		recording = loaded;
+		playback.seek(0);
+		// Without the level there is no song yet, and it starts by itself
+		if (level !== undefined) await playback.autoplay();
+	}
+
+	function endReplay(): void {
+		recording = undefined;
+		replayMessage = '';
+		if (cameraMode === 'eyes') cameraMode = 'player';
 	}
 
 	function wake(): void {
@@ -118,6 +147,18 @@
 	});
 
 	$effect(() => {
+		if (watched === undefined) return;
+		const abort = new AbortController();
+		watch(watched, abort.signal).catch(() => {
+			if (!abort.signal.aborted) replayMessage = 'This replay could not be loaded.';
+		});
+		return () => {
+			abort.abort();
+			untrack(endReplay);
+		};
+	});
+
+	$effect(() => {
 		if (playback.playing) return restRoom();
 	});
 </script>
@@ -141,8 +182,9 @@
 			playing={playback.playing}
 			cameraMode={cameraMode as CameraMode}
 			quality={quality as Quality}
+			{recording}
 		/>
-		{#if cameraMode === 'player'}
+		{#if cameraMode !== 'free'}
 			<!-- The picture as one large play button for the pointer; the keyboard has the small one -->
 			<button
 				type="button"
@@ -154,6 +196,15 @@
 					playback.toggle();
 				}}
 			></button>
+		{/if}
+		{#if watched !== undefined}
+			<ReplayBar
+				playerName={watched.playerName}
+				{recording}
+				seconds={playback.seconds}
+				message={replayMessage}
+				onclose={() => onunwatch?.()}
+			/>
 		{/if}
 		<div class={['controls', controlsHidden && 'hidden-controls']}>
 			<SeekBar
@@ -195,7 +246,7 @@
 					bind:value={speed}
 					onchange={() => playback.setSpeed(Number(speed))}
 				/>
-				<Select label="Camera" compact options={cameraOptions} bind:value={cameraMode} />
+				<Select label="Camera" compact options={shownCameras} bind:value={cameraMode} />
 				<Select
 					label="Quality"
 					compact

@@ -46,6 +46,7 @@ export interface PlayerRow {
 	id: RecordId;
 	user: RecordId;
 	consentVersion: number;
+	trainingAllowedAt?: { toDate(): Date };
 	country?: string;
 	excluded: boolean;
 	groove: number;

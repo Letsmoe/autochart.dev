@@ -32,6 +32,10 @@ export interface SaberPose {
 	top: Point;
 }
 
+export interface SaberMovement {
+	at(seconds: number): SaberPose;
+}
+
 /** Added to a pose's grip and blade. */
 type Correction = Pick<SaberPose, 'grip' | 'blade'>;
 
@@ -237,7 +241,7 @@ function corrected(pose: SaberPose, correction: Correction, share: number): Sabe
 }
 
 /** The movement of one saber through a level. */
-export class SaberPath {
+export class SaberPath implements SaberMovement {
 	private readonly swings: Swing[];
 	private readonly others: Swing[];
 	private readonly paths = new Map<number, Float32Array>();

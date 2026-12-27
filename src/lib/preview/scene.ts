@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { TempoMap } from '#lib/level/index.ts';
+import type { Recording } from '#lib/shared/rankings/recording.ts';
 import { chosenBox, isSameBox, type ScreenBox } from './chosenBox';
 import type { PreviewContent } from './content';
 import type { ElementGizmo, ElementTool } from './elementGizmo';
@@ -37,6 +38,7 @@ import {
 	risenHeight,
 	type Jump
 } from './noteMotion';
+import { passingSeconds, Replay } from './replay';
 import { cutsOf, swingsOf, type Swing } from './saberMotion';
 import { SaberPair } from './saberPair';
 import { ShapedStage } from './shapedStage';
@@ -57,7 +59,8 @@ import { ViewControls, type CanvasPoint } from './viewControls';
 import { pointUnder, roomOf } from './viewPivot';
 import { WorkLight } from './workLight';
 
-export type CameraMode = 'player' | 'free';
+/** `eyes` are those of whoever played the shown recording. */
+export type CameraMode = 'player' | 'free' | 'eyes';
 export type Quality = 'low' | 'medium' | 'high';
 
 const cameraPosition = new THREE.Vector3(0, 1.85, 1.55);
@@ -121,6 +124,8 @@ export class PreviewScene {
 	private cuts: PerHand<Swing[]> = { left: [], right: [] };
 	private notesSource: TimedNote[] | null = null;
 	private arcsSource: TimedArc[] | null = null;
+	private recording: Recording | undefined;
+	private replay: Replay | undefined;
 	private quality: Quality | null = null;
 	private cameraMode: CameraMode = 'player';
 	private size = { width: 1, height: 1 };
@@ -178,6 +183,18 @@ export class PreviewScene {
 		this.showStage(content.environmentName);
 	}
 
+	/** Shows how somebody played the content; without a recording, how it could be played. */
+	setRecording(recording: Recording | undefined): void {
+		if (recording === this.recording) {
+			return;
+		}
+		this.recording = recording;
+		this.notesSource = null;
+		if (this.content !== null) {
+			this.prepareNotes(this.content);
+		}
+	}
+
 	/** Lets the visitor move elements in the view, or not without a tool. */
 	setElementTool(tool: ElementTool | undefined): void {
 		if (tool === this.elementTool) {
@@ -212,8 +229,13 @@ export class PreviewScene {
 		if (mode === this.cameraMode) {
 			return;
 		}
+		const before = this.cameraMode;
 		this.cameraMode = mode;
 		this.controls.enabled = mode === 'free';
+		if (before === 'eyes') {
+			this.camera.up.set(0, 1, 0);
+			this.resetView();
+		}
 		if (mode === 'player') {
 			this.lookAsPlayer();
 		}
@@ -266,6 +288,9 @@ export class PreviewScene {
 		if (this.editing) {
 			// What stands exactly at the cursor would count as gone
 			seconds -= editingLeadSeconds;
+		}
+		if (this.cameraMode === 'eyes' && this.replay !== undefined) {
+			this.lookWithEyes(this.replay, seconds);
 		}
 		const content = this.content;
 		const tempo = tempoOf(content.beatsPerMinute, content.beatmap.bpmEvents);
@@ -350,6 +375,14 @@ export class PreviewScene {
 	private lookAsPlayer(): void {
 		this.camera.position.copy(cameraPosition);
 		this.camera.lookAt(cameraTarget);
+		this.camera.updateMatrixWorld();
+	}
+
+	private lookWithEyes(replay: Replay, seconds: number): void {
+		const { position, ahead, top } = replay.headAt(seconds);
+		this.camera.position.set(position.x, position.y, position.z);
+		this.camera.up.set(top.x, top.y, top.z);
+		this.camera.lookAt(position.x + ahead.x, position.y + ahead.y, position.z + ahead.z);
 		this.camera.updateMatrixWorld();
 	}
 
@@ -524,6 +557,7 @@ export class PreviewScene {
 		this.notesSource = notes;
 		this.arcsSource = arcs;
 		const swings: PerHand<Swing[]> = { left: [], right: [] };
+		this.cuts = { left: [], right: [] };
 		for (const hand of hands) {
 			const ofHand = (timed: { hand: Hand }) => timed.hand === hand;
 			this.handNotes[hand] = notes.filter(ofHand);
@@ -531,6 +565,12 @@ export class PreviewScene {
 			this.cuts[hand] = cutsOf(this.handNotes[hand], swings[hand]);
 		}
 		this.sabers.setSwings(swings);
+		this.replay = undefined;
+		if (this.recording !== undefined) {
+			this.replay = new Replay(this.recording, notes);
+			this.cuts = this.replay.cuts;
+			this.sabers.setMovements(this.replay.movements);
+		}
 		const current = new Set(notes);
 		for (const timed of this.shownNotes.keys()) {
 			if (!current.has(timed)) {
@@ -541,13 +581,24 @@ export class PreviewScene {
 
 	private poseNotes(seconds: number, jump: Jump): void {
 		const until = seconds + jump.halfSeconds + moveInSeconds;
-		const visible = new Set(within(this.notesSource || [], seconds, until));
+		const visible = new Set(this.notesBetween(seconds, until));
 		for (const timed of this.shownNotes.keys()) {
 			if (!visible.has(timed)) {
 				this.hideNote(timed);
 			}
 		}
 		visible.forEach((timed) => this.poseNote(timed, timed.seconds - seconds, jump));
+	}
+
+	/** Notes that are neither cut nor past at `seconds`. */
+	private notesBetween(seconds: number, until: number): TimedNote[] {
+		const notes = this.notesSource || [];
+		const { replay } = this;
+		if (replay === undefined) {
+			return within(notes, seconds, until);
+		}
+		const candidates = within(notes, seconds - passingSeconds, until);
+		return candidates.filter((timed) => replay.goneAt(timed) > seconds);
 	}
 
 	private hideNote(timed: TimedNote): void {

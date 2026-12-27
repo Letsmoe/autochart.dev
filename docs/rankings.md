@@ -106,6 +106,7 @@ An entry keeps every reason that applied. Places are worked out as if waiting pl
 | `GET /api/v1/levels/[id]/leaderboard` | A page of the board of a chart                               |
 | `GET /api/levels/[id]/leaderboard`    | The same for the site's pages, for whoever is signed in      |
 | `POST /api/plays/[id]/report`         | Reporting a play                                             |
+| `GET /api/plays/[id]/replay`          | The recording of a play on a board, for everybody            |
 
 A refused play answers `425` when too little time has passed and `410` when the ticket is not valid; the headset tries both again. After `404` (no such version), `409` (known movement), `413` and `422` it drops the play.
 
@@ -184,6 +185,8 @@ The queue exists because of these: whoever reaches the top is looked at by a per
 | `activity`          | user, action, at, subjectKind, subject                                                                                                         |
 | `activityObjection` | user; exists for accounts that objected to the log                                                                                             |
 
+`rankingPlayer` also holds `trainingAllowedAt`, set while the player allows training the saber movement on their recordings. That is a choice of its own: recordings of anybody else must not be used for it.
+
 `groove` on a play and on a player is worked out when something changes, so boards only read an index. The places of all players are taken once a day, in UTC, and the last seven are kept, for the arrows that show who moved up or down.
 
 ## Recordings and storage
@@ -193,6 +196,8 @@ An hourly job decides which recordings stay (`recordingRules`):
 - a player's best or counting play keeps its recording while it is among the player's 30 best, among the first ten of its chart, or waiting in the queue; other best plays keep it for 7 days;
 - a play the same player has beaten loses it with the next run;
 - removed plays keep it for 30 days after the decision, plays of excluded players for 30 days after they came in, so that the decision can be explained.
+
+Everybody can watch a play while it is on a board, has its recording, and its player agreed to the current text (`consentVersion`). The 3D preview plays the recording itself, so watching means downloading it. That makes copying a play easier: equal movement is refused, similar movement is flagged.
 
 The scores stay. Withdrawing consent, deleting the level and deleting the account delete the recordings at once.
 

@@ -4,7 +4,7 @@ import { loadOwnSaber, loadSaber } from '#lib/sabers/library.ts';
 import type { SaberMesh } from '#lib/sabers/model.ts';
 import { usualSaber } from '#lib/sabers/ownSabers.ts';
 import { SaberModel } from './models/saberModel';
-import { SaberPath, type Swing } from './saberMotion';
+import { type SaberMovement, SaberPath, type Swing } from './saberMotion';
 import { hands, type Hand } from './timeline';
 
 const usualChoice: SaberChoice = { source: 'own', id: usualSaber };
@@ -58,6 +58,10 @@ export class SaberPair {
 	setSwings({ left, right }: Record<Hand, Swing[]>): void {
 		this.models.left.path = new SaberPath(left, right, 'left');
 		this.models.right.path = new SaberPath(right, left, 'right');
+	}
+
+	setMovements(movements: Record<Hand, SaberMovement>): void {
+		hands.forEach((hand) => (this.models[hand].path = movements[hand]));
 	}
 
 	pose(seconds: number): void {

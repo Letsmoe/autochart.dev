@@ -7,7 +7,7 @@
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import { Button, Dialog, Select } from '#lib/components/ui/index.ts';
-	import { consentText } from '#lib/shared/rankings/consent.ts';
+	import { consentText, trainingText } from '#lib/shared/rankings/consent.ts';
 	import { countries } from '#lib/shared/rankings/countries.ts';
 	import type { PageProps } from './$types';
 
@@ -44,6 +44,20 @@
 				<Button variant="danger" size="small" onclick={() => (isLeaving = true)}>
 					Leave the leaderboards
 				</Button>
+			</section>
+			<section class="panel" aria-labelledby="training-heading">
+				<h2 id="training-heading" class="mb-2 text-2xl">Recordings</h2>
+				<p class="mb-3 text-sm text-muted">{trainingText}</p>
+				<form method="post" action="?/training" {@attach enhance()}>
+					<input
+						type="hidden"
+						name="allowsTraining"
+						value={data.participation.allowsTraining ? 'no' : 'yes'}
+					/>
+					<Button type="submit" variant="secondary" size="small">
+						{data.participation.allowsTraining ? 'Stop' : 'Allow'}
+					</Button>
+				</form>
 			</section>
 			<section class="panel" aria-labelledby="country-heading">
 				<h2 id="country-heading" class="mb-2 text-2xl">Country</h2>

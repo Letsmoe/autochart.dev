@@ -77,6 +77,10 @@ export class Rankings {
 		return this.withLock(() => this.players.agree(userId, version));
 	}
 
+	setTraining(userId: string, isAllowed: boolean): Promise<void> {
+		return this.withLock(() => this.players.setTraining(userId, isAllowed));
+	}
+
 	withdraw(userId: string): Promise<void> {
 		return this.withLock(() => this.players.withdraw(userId));
 	}
@@ -179,6 +183,13 @@ export class Rankings {
 		);
 		if (play?.recording === undefined) return undefined;
 		return this.storage.get(play.recording);
+	}
+
+	/** The file of a play that everybody may watch. */
+	async replayOf(playId: string): Promise<Uint8Array | undefined> {
+		const recording = await this.boards.watchableRecording(playId);
+		if (recording === undefined) return undefined;
+		return this.storage.get(recording);
 	}
 
 	private async rateLevel(levelId: string): Promise<void> {
