@@ -1,0 +1,80 @@
+<!-- @component The start page: recommended levels, the main menu and how the site works. -->
+<script lang="ts">
+	import DownloadSimpleIcon from 'phosphor-svelte/lib/DownloadSimpleIcon';
+	import ListIcon from 'phosphor-svelte/lib/ListIcon';
+	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
+	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
+	import UserIcon from 'phosphor-svelte/lib/UserIcon';
+	import { resolve } from '$app/paths';
+	import LevelRow from '#lib/components/site/LevelRow.svelte';
+	import StepList from '#lib/components/site/StepList.svelte';
+	import MenuTile from '#lib/menu/MenuTile.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const steps = [
+		{
+			title: 'Drop a song',
+			text: 'Your browser charts it. Nobody else hears the song until you publish.'
+		},
+		{ title: 'Make it yours', text: 'Change notes and lights while you watch it in 3D.' },
+		{
+			title: 'Play it',
+			text: 'Download it for your headset, or publish it if you may share the song.'
+		}
+	];
+	const modAddress = 'https://github.com/Letsmoe/AutoChart/releases/latest';
+</script>
+
+<svelte:head>
+	<title>AutoChart · Community levels for Beat Saber</title>
+	<meta
+		name="description"
+		content="Browse, preview and download Beat Saber levels made by players, or make one from your own song."
+	/>
+</svelte:head>
+
+<h1 class="sr-only">AutoChart: community levels for Beat Saber</h1>
+
+<div
+	class="room fills mt-[17vh] grid grid-cols-1 items-start gap-5 [--eye-height:42%] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] fit:mt-[clamp(4rem,100vh-37rem,28vh)]"
+>
+	<section class="lean-left panel scroll-box max-lg:order-2" aria-labelledby="recommended-heading">
+		<h2 id="recommended-heading" class="mb-2 text-2xl">Recommended</h2>
+		{#each data.recommended as level (level.id)}
+			<LevelRow {level} />
+		{:else}
+			<p class="text-muted">None yet. Yours could be the first.</p>
+		{/each}
+	</section>
+
+	<nav aria-label="Menu" class="grid grid-cols-2 gap-3">
+		<MenuTile icon={MusicNotesIcon} href={resolve('browse')} label="Browse" color="blue" />
+		<MenuTile
+			icon={PlusIcon}
+			href={resolve('editor')}
+			label="Create"
+			color="red"
+			data-sveltekit-reload
+		/>
+		{#if data.user}
+			<MenuTile icon={ListIcon} href={resolve('my-levels')} label="My levels" color="blue" small />
+		{:else}
+			<MenuTile icon={UserIcon} href={resolve('sign-up')} label="Join" color="blue" small />
+		{/if}
+		<MenuTile
+			icon={DownloadSimpleIcon}
+			href={modAddress}
+			label="Get the mod"
+			color="red"
+			small
+			rel="external"
+		/>
+	</nav>
+
+	<section class="lean-right panel scroll-box max-lg:order-3" aria-labelledby="steps-heading">
+		<h2 id="steps-heading" class="mb-3 text-2xl">How it works</h2>
+		<StepList {steps} />
+	</section>
+</div>

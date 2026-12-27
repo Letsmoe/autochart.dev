@@ -1,0 +1,10 @@
+import { handled } from '#lib/server/formAction.ts';
+import { editLevel, loadLevelPage, moderateLevel } from '#lib/server/levels/levelPage.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = (event) => loadLevelPage(event);
+
+export const actions: Actions = {
+	edit: (event) => handled(() => editLevel(event)),
+	moderate: (event) => handled(() => moderateLevel(event))
+};

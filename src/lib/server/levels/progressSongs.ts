@@ -1,0 +1,94 @@
+/** The songs of unfinished levels. Only their owner gets them back. */
+import { surql, type RecordId, type Surreal } from 'surrealdb';
+import { withoutSongTags } from '#lib/level/oggTags.ts';
+import type { SessionUser } from '#lib/server/auth/guards.ts';
+import { queryFirst, queryRows } from '#lib/server/db/client.ts';
+import { RequestError } from '#lib/server/requestError.ts';
+import type { AccountSongFiles } from '#lib/server/songs/accountSongFiles.ts';
+import { hashContent } from '#lib/server/storage/blobStorage.ts';
+import { blockedSongStatus } from '#lib/shared/blockedSongs.ts';
+import { progressLimits } from '#lib/shared/levelsInProgress.ts';
+import { userRecord } from './levelRecords';
+
+function megabytes(bytes: number): number {
+	return bytes / 1_000_000;
+}
+
+export class ProgressSongs {
+	constructor(
+		private readonly surreal: Surreal,
+		private readonly files: AccountSongFiles,
+		/** Whether a notice or a moderator stands against the song with this hash. */
+		private readonly isRefused: (hash: string) => Promise<boolean>
+	) {}
+
+	/** Keeps the song of a level that is in the account already. */
+	async keep(user: SessionUser, record: RecordId, upload: Uint8Array): Promise<void> {
+		const song = withoutSongTags(upload);
+		if (!song) throw new RequestError(422, 'The song has to be an Ogg Vorbis file.');
+		if (song.length > progressLimits.songBytes) {
+			const limit = megabytes(progressLimits.songBytes);
+			throw new RequestError(413, `Songs of up to ${limit} MB are kept in your account.`);
+		}
+		await this.assertAllowed(hashContent(song));
+		await this.files.withLock(async () => {
+			const songHash = await this.previousHash(user, record);
+			await this.assertRoom(user, record, song.length);
+			const newHash = await this.files.put(song);
+			await this.surreal.query(
+				surql`UPDATE ${record} MERGE ${{ songHash: newHash, songBytes: song.length }}`
+			);
+			if (songHash && songHash !== newHash) await this.files.removeUnlessShared(songHash, []);
+		});
+	}
+
+	async load(user: SessionUser, record: RecordId): Promise<Uint8Array | undefined> {
+		const hash = await this.previousHash(user, record);
+		if (!hash) return undefined;
+		await this.assertAllowed(hash);
+		return this.files.get(hash);
+	}
+
+	/** The files go first: after a failure, the levels still name what is left to delete. */
+	async deleteLevels(records: RecordId[]): Promise<void> {
+		await this.files.withLock(async () => {
+			const hashes = await queryRows<string>(
+				this.surreal,
+				surql`SELECT VALUE songHash FROM ${records} WHERE songHash != NONE`
+			);
+			for (const hash of new Set(hashes)) {
+				await this.files.removeUnlessShared(hash, records);
+			}
+			await this.surreal.query(surql`DELETE ${records}`);
+		});
+	}
+
+	private async assertAllowed(hash: string): Promise<void> {
+		if (!(await this.isRefused(hash))) return;
+		throw new RequestError(
+			blockedSongStatus,
+			'This song is blocked after a copyright notice, so your account does not keep it.'
+		);
+	}
+
+	private async previousHash(user: SessionUser, record: RecordId): Promise<string | undefined> {
+		const level = await queryFirst<{ songHash?: string }>(
+			this.surreal,
+			surql`SELECT songHash FROM ${record} WHERE owner = ${userRecord(user.id)}`
+		);
+		if (!level) throw new RequestError(404, 'There is no such level.');
+		return level.songHash;
+	}
+
+	private async assertRoom(user: SessionUser, record: RecordId, bytes: number): Promise<void> {
+		const sizes = await queryRows<number>(
+			this.surreal,
+			surql`SELECT VALUE songBytes FROM levelInProgress
+				WHERE owner = ${userRecord(user.id)} AND id != ${record}`
+		);
+		const total = sizes.reduce((sum, size) => sum + size, bytes);
+		if (total <= progressLimits.songBytesPerUser) return;
+		const limit = megabytes(progressLimits.songBytesPerUser);
+		throw new RequestError(507, `An account keeps up to ${limit} MB of songs.`);
+	}
+}

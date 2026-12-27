@@ -1,0 +1,19 @@
+# Database and mail catcher for development: docker compose -f compose.dev.yaml up -d
+name: autochart-web-dev
+
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v4.0.2
+    command: start --log warn --user root --pass root memory
+    ports:
+      - '127.0.0.1:${DEV_SURREALDB_PORT:-18000}:8000'
+    healthcheck:
+      test: ['CMD', '/surreal', 'is-ready', '--endpoint', 'http://127.0.0.1:8000']
+      interval: 2s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - '127.0.0.1:${DEV_SMTP_PORT:-11025}:1025'
+      - '127.0.0.1:${DEV_MAIL_UI_PORT:-18025}:8025'
