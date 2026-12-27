@@ -59,13 +59,13 @@ async function send(handler: Handler, body: FormData, locals: object, headers = 
 }
 
 function publishOnSite(songName: string) {
-	return send(levelsRoute.POST as Handler, levelForm(songName), { user: maker });
+	return send(levelsRoute.POST, levelForm(songName), { user: maker });
 }
 
 function publishWith(token: string, songName: string) {
 	const headers = { authorization: `Bearer ${token}` };
 	const locals = { clientAddress: '198.51.100.1' };
-	return send(published.POST as Handler, levelForm(songName), locals, headers);
+	return send(published.POST, levelForm(songName), locals, headers);
 }
 
 function decide(action: unknown, user: SessionUser) {
