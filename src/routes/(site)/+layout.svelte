@@ -1,6 +1,7 @@
 <!-- @component Header, footer, room backdrop and katana around every page except the editor. -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import GoogleBanner from '#lib/components/site/GoogleBanner.svelte';
 	import PageFrame from '#lib/components/site/PageFrame.svelte';
 	import {
 		applyScrollPositions,
@@ -33,3 +34,6 @@
 	{@render children()}
 </PageFrame>
 <Katana />
+{#if data.googleClientId && !data.user}
+	<GoogleBanner clientId={data.googleClientId} />
+{/if}

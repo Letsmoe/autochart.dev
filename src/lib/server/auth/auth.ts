@@ -1,7 +1,7 @@
 /** Better Auth's configuration: sign-in methods, account mails, rate limits, suspension and deletion. */
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { captcha } from 'better-auth/plugins';
+import { captcha, oneTap } from 'better-auth/plugins';
 import { surql, RecordId, type DateTime, type Surreal } from 'surrealdb';
 import { queryFirst } from '#lib/server/db/client.ts';
 import type { Mailer } from '#lib/server/mail/mailer.ts';
@@ -36,6 +36,7 @@ const mailLimit = { window: hourInSeconds, max: 5 };
 const rateLimitRules = {
 	'/sign-in/email': { window: 60, max: 5 },
 	'/sign-in/social': { window: 60, max: 10 },
+	'/one-tap/callback': { window: 60, max: 10 },
 	'/sign-up/email': { window: hourInSeconds, max: 5 },
 	'/send-verification-email': mailLimit,
 	'/request-password-reset': mailLimit,
@@ -93,6 +94,12 @@ function turnstilePlugins(settings: Settings): BetterAuthPlugin[] {
 			endpoints: ['/sign-up/email']
 		})
 	];
+}
+
+/** Google's banner only signs in: joining needs the page that shows the terms. */
+function googleBannerPlugins(settings: Settings): BetterAuthPlugin[] {
+	if (!settings.social.google) return [];
+	return [oneTap({ disableSignup: true })];
 }
 
 export function createAuth(dependencies: AuthDependencies) {
@@ -180,7 +187,7 @@ export function createAuth(dependencies: AuthDependencies) {
 			customRules: rateLimitRules
 		},
 		advanced: { ipAddress: { ipAddressHeaders: [clientAddressHeader] } },
-		plugins: [...turnstilePlugins(settings), ...framework]
+		plugins: [...turnstilePlugins(settings), ...googleBannerPlugins(settings), ...framework]
 	});
 }
 

@@ -23,7 +23,9 @@ const settings: Settings = {
 		SMTP_HOST: 'unused',
 		MAIL_FROM: 'unused',
 		GITHUB_CLIENT_ID: 'test-client',
-		GITHUB_CLIENT_SECRET: 'test-client-secret'
+		GITHUB_CLIENT_SECRET: 'test-client-secret',
+		GOOGLE_CLIENT_ID: 'test-google-client',
+		GOOGLE_CLIENT_SECRET: 'test-client-secret'
 	}),
 	database: testDatabaseSettings
 };

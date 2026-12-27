@@ -25,7 +25,6 @@
 </script>
 
 <AccountCard way="sign-in" title="Welcome back">
-	<SocialSignIn providers={data.signInProviders} />
 	<ScriptForm submitLabel="Sign in" submit={signIn}>
 		<Field label="Mail address" name="email" type="email" autocomplete="email" required />
 		<Field
@@ -39,4 +38,5 @@
 	<p class="mt-4 text-center text-sm">
 		<a href={resolve('forgot-password')} class="text-link">Forgot your password?</a>
 	</p>
+	<SocialSignIn providers={data.signInProviders} />
 </AccountCard>

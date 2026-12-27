@@ -43,7 +43,6 @@
 	title="Create your account"
 	intro="Publish your levels and rate those of others."
 >
-	<SocialSignIn providers={data.signInProviders} />
 	<ScriptForm submitLabel="Create account" submit={signUp}>
 		<Field
 			label="Display name"
@@ -80,7 +79,8 @@
 			{/key}
 		{/if}
 	</ScriptForm>
-	<p class="mt-4 text-sm text-muted">
+	<SocialSignIn providers={data.signInProviders} />
+	<p class="mt-6 text-sm text-muted">
 		By joining, in whichever way, you accept the
 		<a href={resolve('legal/terms')} class="text-link">terms</a> and confirm that you are at least
 		16. The <a href={resolve('legal/privacy')} class="text-link">privacy notice</a> says what is stored.
