@@ -16,6 +16,7 @@ import rankings from './0015_rankings.surql?raw';
 import friends from './0016_friends.surql?raw';
 import activity from './0017_activity.surql?raw';
 import rankingNumbers from './0018_ranking_numbers.surql?raw';
+import movementTraining from './0019_movement_training.surql?raw';
 
 export interface Migration {
 	name: string;
@@ -41,5 +42,6 @@ export const migrations: Migration[] = [
 	{ name: '0015_rankings', statements: rankings },
 	{ name: '0016_friends', statements: friends },
 	{ name: '0017_activity', statements: activity },
-	{ name: '0018_ranking_numbers', statements: rankingNumbers }
+	{ name: '0018_ranking_numbers', statements: rankingNumbers },
+	{ name: '0019_movement_training', statements: movementTraining }
 ];

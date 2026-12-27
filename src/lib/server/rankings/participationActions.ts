@@ -1,4 +1,4 @@
-/** The form actions with which players agree to the rankings, take that back and set their country. */
+/** The form actions with which players agree to the rankings and to training, take that back and set their country. */
 import type { RequestEvent } from '@sveltejs/kit';
 import { services } from '#lib/server/app.ts';
 import { requireConfirmedUser } from '#lib/server/auth/guards.ts';
@@ -13,8 +13,19 @@ export function agreeToRankings({ locals, request }: RequestEvent) {
 		if (formText(form, 'agrees') !== 'yes') {
 			throw new RequestError(400, 'Tick the box to take part.');
 		}
-		await services().rankings.agree(user.id, Number(formText(form, 'version')));
+		const { rankings } = services();
+		await rankings.agree(user.id, Number(formText(form, 'version')));
+		await rankings.setTraining(user.id, formText(form, 'allowsTraining') === 'yes');
 		return { participation: 'agreed' };
+	});
+}
+
+export function setMovementTraining({ locals, request }: RequestEvent) {
+	return handled(async () => {
+		const user = requireConfirmedUser(locals);
+		const isAllowed = formText(await request.formData(), 'allowsTraining') === 'yes';
+		await services().rankings.setTraining(user.id, isAllowed);
+		return { participation: 'saved' };
 	});
 }
 

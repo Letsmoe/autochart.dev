@@ -12,9 +12,10 @@
 		levelId: string;
 		difficulty: { characteristic: string; name: string };
 		signedIn: boolean;
+		onwatch: (place: ChartPlace) => void;
 	}
 
-	let { levelId, difficulty, signedIn }: Props = $props();
+	let { levelId, difficulty, signedIn, onwatch }: Props = $props();
 
 	let scope = $state<BoardScope>('everyone');
 	// Begins at the top again for another difficulty or other players
@@ -85,6 +86,16 @@
 					{place.groove.toFixed(0)} groove
 				{:else}
 					{place.score.toLocaleString('en')}
+				{/if}
+				{#if place.hasReplay}
+					· <button
+						type="button"
+						class="text-link cursor-pointer"
+						aria-label="Watch the play of {place.playerName}"
+						onclick={() => onwatch(place)}
+					>
+						watch
+					</button>
 				{/if}
 				{#if signedIn && !isOwn}
 					· <button

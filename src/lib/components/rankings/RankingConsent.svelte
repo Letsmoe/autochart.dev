@@ -3,7 +3,12 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { consentDetails, consentText, consentVersion } from '#lib/shared/rankings/consent.ts';
+	import {
+		consentDetails,
+		consentText,
+		consentVersion,
+		trainingText
+	} from '#lib/shared/rankings/consent.ts';
 
 	interface Props {
 		participation: { hasAgreed: boolean; isExcluded: boolean };
@@ -27,6 +32,10 @@
 			<label class="flex items-start gap-3">
 				<input type="checkbox" name="agrees" value="yes" class="mt-1" required />
 				<span>{consentText}</span>
+			</label>
+			<label class="flex items-start gap-3">
+				<input type="checkbox" name="allowsTraining" value="yes" class="mt-1" />
+				<span>{trainingText}</span>
 			</label>
 			<p class="text-sm text-muted">
 				{consentDetails}

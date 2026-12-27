@@ -11,6 +11,7 @@ import { runMigrations } from '#lib/server/db/migrate.ts';
 import { levelRecord, userRecord } from '#lib/server/levels/levelRecords.ts';
 import { LevelService } from '#lib/server/levels/levelService.ts';
 import { chartObjects, type ChartObject } from '#lib/server/rankings/chartObjects.ts';
+import { playerRecord } from '#lib/server/rankings/rankingRecords.ts';
 import { Rankings } from '#lib/server/rankings/rankings.ts';
 import { createFileStorage, type BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { Staydown } from '#lib/server/takedowns/staydown.ts';
@@ -485,6 +486,49 @@ describe('players', () => {
 		expect(await placesOf(chart)).toEqual(['staying']);
 		expect(await countFiles()).toBeLessThan(before);
 		expect(await rankings.participation(leaving.id)).toMatchObject({ hasAgreed: false });
+	});
+
+	it('can be watched while their play is on a board and they agreed to the current text', async () => {
+		const chart = await publish('Watched');
+		const [player] = await createPlayers('watched');
+		await submit(player, chart, { missed: [7] });
+		const placeOf = async () => (await board(chart, player))?.own;
+		const beaten = String((await placeOf())?.playId);
+		expect(await placeOf()).toMatchObject({ hasReplay: true });
+		expect(await rankings.replayOf(beaten)).toBeDefined();
+
+		await submit(player, chart);
+		const best = String((await placeOf())?.playId);
+		expect(best).not.toBe(beaten);
+		expect(await rankings.replayOf(beaten)).toBeUndefined();
+		expect(await rankings.replayOf(best)).toBeDefined();
+
+		const record = playerRecord(player.id);
+		await surreal.query(surql`UPDATE ${record} SET consentVersion = ${consentVersion - 1}`);
+		expect(await placeOf()).toMatchObject({ hasReplay: false });
+		expect(await rankings.replayOf(best)).toBeUndefined();
+		await rankings.agree(player.id, consentVersion);
+		expect(await rankings.replayOf(best)).toBeDefined();
+
+		const level = levelRecord(chart.id);
+		await surreal.query(surql`UPDATE ${level} SET moderation = 'hidden'`);
+		expect(await rankings.replayOf(best)).toBeUndefined();
+	});
+
+	it('allow training on their recordings only on their own, until they stop it or withdraw', async () => {
+		const [player] = await createPlayers('teacher');
+		const allowsTraining = async () => (await rankings.participation(player.id)).allowsTraining;
+		expect(await allowsTraining()).toBe(false);
+		await rankings.setTraining(player.id, true);
+		expect(await allowsTraining()).toBe(true);
+		await rankings.setTraining(player.id, false);
+		expect(await allowsTraining()).toBe(false);
+
+		await rankings.setTraining(player.id, true);
+		await rankings.withdraw(player.id);
+		await rankings.setTraining(player.id, true);
+		await rankings.agree(player.id, consentVersion);
+		expect(await allowsTraining()).toBe(false);
 	});
 
 	it('keep only the recordings of their best plays, and of removed ones for a while', async () => {

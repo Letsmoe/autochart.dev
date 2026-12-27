@@ -1,8 +1,10 @@
 <!-- @component The place of a level's 3D preview: its cover with a play button until the preview is asked for. -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import { track } from '#lib/analytics/analytics.ts';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
+	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
 	import { sliceable } from '#lib/slicing/sliceable.ts';
 	import CoverArt from './CoverArt.svelte';
 
@@ -11,9 +13,20 @@
 		difficulty: string | undefined;
 		/** Its shape; the preview fills it. */
 		class?: string;
+		/** A play to watch, which opens the preview. */
+		watched?: ChartPlace;
+		onunwatch?: () => void;
 	}
 
-	let { level, difficulty, class: shapeClass = 'aspect-video' }: Props = $props();
+	let {
+		level,
+		difficulty,
+		class: shapeClass = 'aspect-video',
+		watched,
+		onunwatch
+	}: Props = $props();
+
+	let slot: HTMLElement;
 
 	// Loaded on demand: three.js and the level are large, and most visits do not need them
 	let preview = $state<Promise<typeof import('#lib/preview/LevelPreview.svelte')>>();
@@ -22,15 +35,26 @@
 		preview = import('#lib/preview/LevelPreview.svelte');
 		track('level preview opened');
 	}
+
+	$effect(() => {
+		if (watched === undefined) return;
+		if (untrack(() => preview) === undefined) show();
+		slot.scrollIntoView({ block: 'nearest' });
+	});
 </script>
 
-<div class={['relative overflow-hidden rounded-xl bg-night', shapeClass]}>
+<div bind:this={slot} class={['relative overflow-hidden rounded-xl bg-night', shapeClass]}>
 	{#if preview}
 		{#await preview}
 			<p class="grid size-full place-items-center text-muted" role="status">Loading the preview…</p>
 		{:then module}
 			{#key level.id}
-				<module.default source="/api/levels/{level.id}/archive" {difficulty} />
+				<module.default
+					source="/api/levels/{level.id}/archive"
+					{difficulty}
+					{watched}
+					{onunwatch}
+				/>
 			{/key}
 		{:catch}
 			<p class="grid size-full place-items-center text-muted">The preview could not be loaded.</p>

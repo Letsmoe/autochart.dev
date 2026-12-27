@@ -1,7 +1,7 @@
 /** The preview's saber: a design and the trail behind it. */
 import * as THREE from 'three';
 import type { SaberMesh } from '#lib/sabers/model.ts';
-import { type Point, SaberPath, type SaberPose } from '../saberMotion';
+import { type Point, type SaberMovement, SaberPath, type SaberPose } from '../saberMotion';
 import type { Hand } from '../timeline';
 import { SaberMeshModel } from './saberMesh';
 
@@ -58,7 +58,7 @@ export class SaberModel {
 		})
 	);
 
-	path: SaberPath;
+	path: SaberMovement;
 
 	constructor(hand: Hand) {
 		this.path = new SaberPath([], [], hand);

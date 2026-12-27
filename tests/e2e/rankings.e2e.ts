@@ -167,6 +167,17 @@ test('shows a play on its board, where a moderator removes and restores it', asy
 		await expect(board(author)).toContainText('being checked');
 	});
 
+	await test.step('everybody can watch it, and close it again', async () => {
+		await board(author)
+			.getByRole('button', { name: `Watch the play of ${playerName}` })
+			.click();
+		const replay = author.getByRole('region', { name: 'Replay' });
+		await expect(replay).toContainText(playerName);
+		await expect(replay).toContainText('combo');
+		await replay.getByRole('button', { name: 'Close the replay' }).click();
+		await expect(replay).toHaveCount(0);
+	});
+
 	await test.step('another player reports it', async () => {
 		await board(author)
 			.getByRole('button', { name: `Report the play of ${playerName}` })

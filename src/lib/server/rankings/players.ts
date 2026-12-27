@@ -15,6 +15,8 @@ export interface Participation {
 	/** ISO 8601 */
 	agreedAt?: string;
 	country?: string;
+	/** Whether the sabers' movement may be learned from the player's recordings. */
+	allowsTraining: boolean;
 	isExcluded: boolean;
 }
 
@@ -46,9 +48,22 @@ export class Players {
 		);
 		const isExcluded = await this.isExcluded(userId);
 		if (!player || player.consentVersion !== consentVersion)
-			return { hasAgreed: false, isExcluded };
-		const agreedAt = player.consentedAt.toISOString();
-		return { hasAgreed: true, agreedAt, country: player.country, isExcluded };
+			return { hasAgreed: false, allowsTraining: false, isExcluded };
+		return {
+			hasAgreed: true,
+			agreedAt: player.consentedAt.toISOString(),
+			country: player.country,
+			allowsTraining: player.trainingAllowedAt !== undefined,
+			isExcluded
+		};
+	}
+
+	async setTraining(userId: string, isAllowed: boolean): Promise<void> {
+		let allowedAt: Date | undefined;
+		if (isAllowed) allowedAt = new Date();
+		await this.surreal.query(
+			surql`UPDATE ${playerRecord(userId)} SET trainingAllowedAt = ${allowedAt}`
+		);
 	}
 
 	/** `version` is the text the player saw. */

@@ -12,9 +12,11 @@ import {
 	type PlayerBoard,
 	type PlayerPlace
 } from '#lib/shared/rankings/boards.ts';
+import { consentVersion } from '#lib/shared/rankings/consent.ts';
 import {
 	isOnSite,
 	playerRecord,
+	playRecord,
 	shownPlayer,
 	type ChartRow,
 	type PlayerRow,
@@ -40,10 +42,13 @@ export interface ChartStars {
 	isRanked: boolean;
 }
 
-type NamedPlay = PlayRow & { playerName: string; country?: string };
+type NamedPlay = PlayRow & { playerName: string; hasReplay: boolean; country?: string };
 type NamedPlayer = PlayerRow & { playerName: string };
 
-const playFields = `*, user.name AS playerName,
+/** Only players who agreed to the current text know that others can watch them. */
+const isWatchable = `(recording != NONE
+	AND type::record('rankingPlayer', record::id(user)).consentVersion = ${consentVersion})`;
+const playFields = `*, user.name AS playerName, ${isWatchable} AS hasReplay,
 	type::record('rankingPlayer', record::id(user)).country AS country`;
 const shownPlay = 'isBest = true AND user.suspended != true';
 
@@ -58,6 +63,7 @@ function toChartPlace(play: NamedPlay, place: number): ChartPlace {
 		accuracy: play.accuracy,
 		missCount: play.missCount,
 		groove: play.groove,
+		hasReplay: play.hasReplay,
 		isBeingChecked: play.verification === 'waiting' || play.verification === 'postponed',
 		receivedAt: play.receivedAt.toDate().toISOString()
 	};
@@ -149,6 +155,23 @@ export class Boards {
 	/** The place of one player among everybody, for the profile. */
 	async standingOf(userId: string): Promise<PlayerPlace | undefined> {
 		return this.ownTotal({ scope: 'everyone', page: 0, viewerId: userId });
+	}
+
+	/** Where the recording of a play is stored, if it is on a board and may be watched. */
+	async watchableRecording(playId: string): Promise<string | undefined> {
+		const play = await queryFirst<Pick<PlayRow, 'chart' | 'recording'>>(
+			this.surreal,
+			surql`SELECT chart, recording FROM ${playRecord(playId)} WHERE `.append(
+				new BoundQuery(`${shownPlay} AND ${isWatchable}`)
+			)
+		);
+		if (!play) return undefined;
+		const chart = await queryFirst(
+			this.surreal,
+			surql`SELECT id FROM ${play.chart} WHERE `.append(new BoundQuery(isOnSite))
+		);
+		if (!chart) return undefined;
+		return play.recording;
 	}
 
 	private async playsOf(chart: ChartRow, request: BoardRequest): Promise<NamedPlay[]> {

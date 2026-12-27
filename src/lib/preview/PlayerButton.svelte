@@ -5,13 +5,15 @@
 	import PauseIcon from 'phosphor-svelte/lib/PauseIcon';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import SlidersHorizontalIcon from 'phosphor-svelte/lib/SlidersHorizontalIcon';
+	import XIcon from 'phosphor-svelte/lib/XIcon';
 
 	const icons = {
 		play: PlayIcon,
 		pause: PauseIcon,
 		settings: SlidersHorizontalIcon,
 		enlarge: CornersOutIcon,
-		shrink: CornersInIcon
+		shrink: CornersInIcon,
+		close: XIcon
 	};
 	const filledIcons = ['play', 'pause'];
 </script>

@@ -6,6 +6,9 @@ export const cameraOptions = [
 	{ value: 'free', label: 'Free camera' }
 ];
 
+/** While somebody's recorded play is shown. */
+export const replayCameraOptions = [...cameraOptions, { value: 'eyes', label: 'Their eyes' }];
+
 export const qualityOptions = [
 	{ value: 'low', label: 'Low' },
 	{ value: 'medium', label: 'Medium' },
