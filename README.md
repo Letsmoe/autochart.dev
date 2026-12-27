@@ -83,6 +83,7 @@ Secrets, under Settings → Secrets and variables → Actions:
 | Secrets                                                                                                                     | For                                                             |
 | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KEY`, `DEPLOY_KNOWN_HOSTS`                                                            | The server: address, user, private key, output of `ssh-keyscan` |
+| `TUNNEL_TOKEN`                                                                                                              | The Cloudflare Tunnel, see below                                |
 | `BETTER_AUTH_SECRET`, `SURREALDB_PASSWORD`, `SURREALDB_ROOT_PASSWORD`                                                       | Random values                                                   |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`                                                      | Uploaded files                                                  |
 | `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`                                                                               | Mail                                                            |
@@ -90,7 +91,11 @@ Secrets, under Settings → Secrets and variables → Actions:
 | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET`, `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET`              | Optional: sign-in. GitHub allows no names that begin `GITHUB_`  |
 | `POSTHOG_KEY`, `FEEDBACK_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional, see below                                             |
 
-`TRUST_CLOUDFLARE` and `DONATION_URL` are variables there, not secrets.
+`DONATION_URL` is a variable there, not a secret.
+
+Visitors come through a Cloudflare Tunnel, so the server's firewall only has to let SSH in. Create the
+tunnel in the Cloudflare dashboard, publish `http://app:3000` under the site's address, and set
+`TUNNEL_TOKEN`, the long value in the install command it shows.
 
 ### Uploaded files
 
