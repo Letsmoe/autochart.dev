@@ -40,8 +40,6 @@ const levelsPage = await import('../../src/routes/(site)/admin/levels/+page.serv
 const logPage = await import('../../src/routes/(site)/admin/log/+page.server.ts');
 const verificationPage = await import('../../src/routes/(site)/admin/verification/+page.server.ts');
 const statisticsPage = await import('../../src/routes/(site)/admin/statistics/+page.server.ts');
-const accountActivityPage =
-	await import('../../src/routes/(site)/admin/accounts/[id]/activity/+page.server.ts');
 const teamPage = await import('../../src/routes/(site)/admin/team/+page.server.ts');
 const { loadLevelPage, moderateLevel } = await import('#lib/server/levels/levelPage.ts');
 const { loadSaberPage, moderateSaber } = await import('#lib/server/sabers/saberPage.ts');
@@ -115,8 +113,7 @@ const pages: { name: string; handler: Handler; right: Permission }[] = [
 	{ name: 'levels', handler: levelsPage.load as Handler, right: 'levels' },
 	{ name: 'log', handler: logPage.load as Handler, right: 'log' },
 	{ name: 'verification', handler: verificationPage.load as Handler, right: 'scores' },
-	{ name: 'statistics', handler: statisticsPage.load as Handler, right: 'statistics' },
-	{ name: 'account activity', handler: accountActivityPage.load as Handler, right: 'statistics' }
+	{ name: 'statistics', handler: statisticsPage.load as Handler, right: 'statistics' }
 ];
 
 const actions: { name: string; handler: unknown; right: Permission }[] = [
@@ -220,14 +217,17 @@ describe('what a moderator is sent', () => {
 		expect(shown).toContain('reporter@example.org');
 	});
 
-	it('leaves strikes, suspensions and the role out of an account without the rights', async () => {
+	it('leaves strikes, suspensions, the role and the activity out of an account without the rights', async () => {
 		await world.takedowns.suspend({ admin, targetId: player.id, note: 'Spam reason' });
 		const user = await moderator('accounts');
+		const reader = await moderator('statistics');
 
 		const page = await load(accountPage.load as Handler, user, '/admin', { id: player.id });
+		const readPage = await load(accountPage.load as Handler, reader, '/admin', { id: player.id });
 
-		expect(page).toMatchObject({ strikes: undefined, team: undefined });
+		expect(page).toMatchObject({ strikes: undefined, team: undefined, activity: undefined });
 		expect(JSON.stringify(page)).not.toContain('Spam reason');
+		expect(readPage).toMatchObject({ activity: { page: 0, hasObjected: false } });
 	});
 
 	it('holds what was written about copyright notices only with that right', async () => {
