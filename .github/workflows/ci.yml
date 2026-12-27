@@ -85,7 +85,7 @@ jobs:
         env:
           # Tests for each part, in the order of the files, so that the parts take about the same time.
           # One number for each part of the matrix.
-          PWTEST_SHARD_WEIGHTS: '3:9:8:4'
+          PWTEST_SHARD_WEIGHTS: '4:11:9:6'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

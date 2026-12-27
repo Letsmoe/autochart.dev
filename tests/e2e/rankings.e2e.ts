@@ -176,6 +176,8 @@ test('shows a play on its board, where a moderator removes and restores it', asy
 		await expect(replay).toContainText('combo');
 		await replay.getByRole('button', { name: 'Close the replay' }).click();
 		await expect(replay).toHaveCount(0);
+		// The preview plays on, which slows down the other pages on machines without a graphics card
+		await author.goto(levelPath);
 	});
 
 	await test.step('another player reports it', async () => {
