@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zipSync } from 'fflate';
-import { surql, type Surreal } from 'surrealdb';
+import { RecordId, surql, type Surreal } from 'surrealdb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readLevel } from '#lib/level/index.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
@@ -102,6 +102,32 @@ describe('levels of headsets', () => {
 
 		expect(await headsetLevels.save(owner, id, 0, upload())).toBe(1);
 		expect(await headsetLevels.list(owner.id)).toHaveLength(1);
+	});
+
+	it('are removed as a part of another one only if nothing is lost', async () => {
+		const owner = await createOwner('merger');
+		const [part, whole, other, published] = Array.from({ length: 4 }, newProgressId);
+		await headsetLevels.save(owner, part, 0, upload());
+		await headsetLevels.save(owner, whole, 0, upload());
+		await headsetLevels.save(owner, other, 0, upload({ difficulty: 'Hard' }));
+		await headsetLevels.save(owner, published, 0, upload());
+		await surreal.query(
+			surql`UPDATE ${new RecordId('levelInProgress', published)} SET publishedId = 'abc'`
+		);
+		const removal = (id: string, revision: number, into: string) =>
+			headsetLevels.removeMerged(owner, id, revision, into);
+
+		await expect(removal(part, 1, other)).rejects.toMatchObject({ status: 409 });
+		await expect(removal(part, 1, part)).rejects.toMatchObject({ status: 409 });
+		await expect(removal(part, 2, whole)).rejects.toMatchObject({ status: 409 });
+		await expect(removal(published, 1, whole)).rejects.toMatchObject({ status: 409 });
+		expect(await headsetLevels.list(owner.id)).toHaveLength(4);
+
+		await removal(part, 1, whole);
+		await removal(part, 1, whole);
+
+		const left = (await headsetLevels.list(owner.id)).map(({ id }) => id);
+		expect(left.toSorted()).toEqual([whole, other, published].toSorted());
 	});
 
 	it('are refused without a song, when blocked or when they are no level', async () => {

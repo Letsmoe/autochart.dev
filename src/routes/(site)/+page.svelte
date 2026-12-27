@@ -1,10 +1,10 @@
 <!-- @component The start page: recommended levels, the main menu, featured players and how the site works. -->
 <script lang="ts">
 	import DownloadSimpleIcon from 'phosphor-svelte/lib/DownloadSimpleIcon';
-	import ListIcon from 'phosphor-svelte/lib/ListIcon';
 	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import UserIcon from 'phosphor-svelte/lib/UserIcon';
+	import VirtualRealityIcon from 'phosphor-svelte/lib/VirtualRealityIcon';
 	import { resolve } from '$app/paths';
 	import FeaturedPlayers from '#lib/components/site/FeaturedPlayers.svelte';
 	import LevelRow from '#lib/components/site/LevelRow.svelte';
@@ -62,9 +62,9 @@
 			/>
 			{#if data.user}
 				<MenuTile
-					icon={ListIcon}
-					href={resolve('my-levels')}
-					label="My levels"
+					icon={VirtualRealityIcon}
+					href={resolve('headset')}
+					label="Headset"
 					color="blue"
 					small
 				/>

@@ -39,7 +39,7 @@
 		if (!response) return;
 		confirmingDeletion = false;
 		showToast(`“${level.title}” is deleted.`, 'success');
-		await goto(resolve('my-levels'));
+		await goto(resolve('/(site)'));
 	}
 
 	const visibilityOptions = [

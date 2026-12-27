@@ -115,5 +115,10 @@
 		oncancel={() => (withoutSong = undefined)}
 	/>
 {:else}
-	<StartScreen {message} onopen={openNew} />
+	<StartScreen
+		{message}
+		isSignedIn={data.user !== undefined}
+		published={data.published}
+		onopen={openNew}
+	/>
 {/if}

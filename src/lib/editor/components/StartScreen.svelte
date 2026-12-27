@@ -1,23 +1,31 @@
-<!-- @component Where a session begins: a song to generate from, a level to open, or one to go on with. -->
+<!-- @component Where a session begins: the visitor's levels, unfinished and published, and the ways to add one. -->
 <script lang="ts">
 	import FolderOpenIcon from 'phosphor-svelte/lib/FolderOpenIcon';
 	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
+	import UploadSimpleIcon from 'phosphor-svelte/lib/UploadSimpleIcon';
+	import VirtualRealityIcon from 'phosphor-svelte/lib/VirtualRealityIcon';
 	import { onDestroy, onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import StepList from '#lib/components/site/StepList.svelte';
 	import { downloadSizeBytes } from '#lib/generation/index.ts';
 	import { readLevel, type Level } from '#lib/level/index.ts';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
+	import type { LevelCard } from '#lib/shared/catalogue.ts';
 	import { GenerationTask } from '../task.svelte';
 	import EditorFrame from './EditorFrame.svelte';
 	import LevelsInProgress from './LevelsInProgress.svelte';
+	import PublishedLevels from './PublishedLevels.svelte';
 	import SongSetup from './SongSetup.svelte';
 
 	interface Props {
 		message: string;
+		isSignedIn: boolean;
+		/** What the account has on the site. */
+		published: LevelCard[];
 		onopen: (level: Level) => void;
 	}
 
-	let { message, onopen }: Props = $props();
+	let { message, isSignedIn, published, onopen }: Props = $props();
 
 	const task = new GenerationTask('level');
 
@@ -122,33 +130,57 @@
 		<div
 			class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:3deg] lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] fit:pb-6"
 		>
-			<div class="lean-left flex min-w-0 flex-col max-lg:order-2">
-				<LevelsInProgress title="Continue where you left off" class="scroll-box">
+			<div class="lean-left scroll-box flex min-w-0 flex-col gap-5 max-lg:order-2">
+				<LevelsInProgress title="Continue where you left off">
 					{#snippet empty()}
-						<p class="text-muted">Drop a song here to begin.</p>
+						<p class="text-muted">Nothing unfinished. Drop a song to begin.</p>
 					{/snippet}
 				</LevelsInProgress>
+				{#if published.length > 0}
+					<PublishedLevels levels={published} />
+				{/if}
 			</div>
 
 			<div class="lean-right flex min-w-0 flex-col gap-3">
-				<MenuTile
-					icon={MusicNotesIcon}
-					label="Drop a song"
-					color="red"
-					small
-					onclick={() => picker?.click()}
-				/>
-				<MenuTile
-					icon={FolderOpenIcon}
-					label="Open a level zip"
-					color="blue"
-					small
-					onclick={() => picker?.click()}
-				/>
-				<section class="panel scroll-box" aria-labelledby="steps-heading">
-					<h2 id="steps-heading" class="mb-3 text-2xl">How it works</h2>
-					<StepList {steps} />
-				</section>
+				<!-- Full loads, since the other pages must not get the editor's isolation headers -->
+				<nav aria-label="Add a level" class="flex flex-col gap-3" data-sveltekit-reload>
+					<MenuTile
+						icon={MusicNotesIcon}
+						label="Drop a song"
+						color="red"
+						small
+						onclick={() => picker?.click()}
+					/>
+					<MenuTile
+						icon={FolderOpenIcon}
+						label="Open a level zip"
+						color="blue"
+						small
+						onclick={() => picker?.click()}
+					/>
+					{#if isSignedIn}
+						<MenuTile
+							icon={UploadSimpleIcon}
+							href={resolve('publish')}
+							label="Publish a zip"
+							color="red"
+							small
+						/>
+						<MenuTile
+							icon={VirtualRealityIcon}
+							href={resolve('headset')}
+							label="Headset"
+							color="blue"
+							small
+						/>
+					{/if}
+				</nav>
+				{#if !isSignedIn}
+					<section class="panel scroll-box" aria-labelledby="steps-heading">
+						<h2 id="steps-heading" class="mb-3 text-2xl">How it works</h2>
+						<StepList {steps} />
+					</section>
+				{/if}
 			</div>
 		</div>
 	{/if}

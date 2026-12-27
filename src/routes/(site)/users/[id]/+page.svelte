@@ -4,7 +4,6 @@
 -->
 <script lang="ts">
 	import FlagIcon from 'phosphor-svelte/lib/FlagIcon';
-	import ListIcon from 'phosphor-svelte/lib/ListIcon';
 	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
 	import SlidersHorizontalIcon from 'phosphor-svelte/lib/SlidersHorizontalIcon';
@@ -133,23 +132,13 @@
 				/>
 			{/if}
 			<nav aria-label="Menu" class="grid grid-cols-2 gap-3">
-				{#if isOwn}
-					<MenuTile
-						icon={ListIcon}
-						href={resolve('my-levels')}
-						label="My levels"
-						color="blue"
-						small={hasShowcase}
-					/>
-				{:else}
-					<MenuTile
-						icon={MusicNotesIcon}
-						href={resolve('browse')}
-						label="Browse"
-						color="blue"
-						small={hasShowcase}
-					/>
-				{/if}
+				<MenuTile
+					icon={MusicNotesIcon}
+					href={resolve('browse')}
+					label="Browse"
+					color="blue"
+					small={hasShowcase}
+				/>
 				<MenuTile
 					icon={PlusIcon}
 					href={resolve('editor')}

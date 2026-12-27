@@ -71,6 +71,16 @@ async function isSameLevel(first: Uint8Array, second: Uint8Array): Promise<boole
 	});
 }
 
+/** Going by the names and note counts of the difficulties. */
+function holdsAllOf(whole: LevelInProgress, part: LevelInProgress): boolean {
+	return part.difficulties.every(({ characteristic, name, notes }) =>
+		whole.difficulties.some(
+			(other) =>
+				other.characteristic === characteristic && other.name === name && other.notes === notes
+		)
+	);
+}
+
 export class HeadsetLevels {
 	constructor(
 		private readonly levels: LevelsInProgress,
@@ -126,6 +136,27 @@ export class HeadsetLevels {
 		});
 		await this.keepSong(owner, id, upload.song, basedOn === 0);
 		return revision;
+	}
+
+	/**
+	 * Removes a level that the headset made a part of another one. Refused with 409 if anything would be lost:
+	 * if it was changed since the revision, is linked to a published level, or is not a part of the other.
+	 */
+	async removeMerged(
+		owner: HeadsetOwner,
+		id: string,
+		revision: number,
+		into: string
+	): Promise<void> {
+		const levels = await this.levels.list(owner.id);
+		const merged = levels.find((level) => level.id === id);
+		if (!merged) return;
+		const whole = levels.find((level) => level.id === into && level.id !== id);
+		const isUntouched = merged.revision === revision && !merged.publishedId;
+		if (!whole || !isUntouched || !holdsAllOf(whole, merged)) {
+			throw new RequestError(409, 'This level is not a part of the other one.');
+		}
+		await this.levels.remove(owner, id);
 	}
 
 	/** A new level that did not get its song is removed again. */

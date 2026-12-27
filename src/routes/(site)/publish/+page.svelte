@@ -123,10 +123,7 @@
 	}
 </script>
 
-<PageTitle
-	title="Publish a level"
-	back={fromEditor ? `/editor?draft=${progressId}` : '/my-levels'}
-/>
+<PageTitle title="Publish a level" back={fromEditor ? `/editor?draft=${progressId}` : '/editor'} />
 
 <div
 	class="room fills grid items-start gap-6 [--eye-height:45%] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] fit:pb-6"

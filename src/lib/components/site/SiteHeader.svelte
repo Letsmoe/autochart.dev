@@ -66,9 +66,6 @@
 			Create
 		</a>
 		{#if user}
-			<a href={resolve('my-levels')} class={linkClass} aria-current={currentMarker('/my-levels')}>
-				My levels
-			</a>
 			{#if isStaff(user)}
 				<a href={resolve('admin')} class={linkClass} aria-current={sectionMarker('/admin')}>
 					Admin
