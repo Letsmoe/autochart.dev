@@ -15,12 +15,19 @@ export const testDatabaseSettings: DatabaseSettings = {
 	password: 'a password with "quotes" and \\ in it'
 };
 
-async function removeDatabase(database: string) {
+/** With all rights, as when a backup is restored. */
+export async function connectAsRoot(database?: string): Promise<Surreal> {
 	const surreal = new Surreal();
 	await surreal.connect(testDatabaseSettings.url, {
 		namespace: testDatabaseSettings.namespace,
+		database,
 		authentication: root
 	});
+	return surreal;
+}
+
+async function removeDatabase(database: string) {
+	const surreal = await connectAsRoot();
 	await surreal.query(new BoundQuery(`REMOVE DATABASE ${database}`));
 	await surreal.close();
 }
@@ -31,6 +38,7 @@ async function removeDatabase(database: string) {
  */
 export async function createTestDatabase(): Promise<{
 	surreal: Surreal;
+	name: string;
 	remove: () => Promise<void>;
 }> {
 	const database = `test_${crypto.randomUUID().replaceAll('-', '')}`;
@@ -41,5 +49,5 @@ export async function createTestDatabase(): Promise<{
 		await surreal.close();
 		await removeDatabase(database);
 	};
-	return { surreal, remove };
+	return { surreal, name: database, remove };
 }

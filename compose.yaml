@@ -14,6 +14,8 @@ services:
       SURREALDB_ROOT_USERNAME: ''
       SURREALDB_ROOT_PASSWORD: ''
       TUNNEL_TOKEN: ''
+      BACKUP_R2_ACCESS_KEY_ID: ''
+      BACKUP_R2_SECRET_ACCESS_KEY: ''
     ports:
       - '127.0.0.1:${APP_PORT:-3000}:3000'
     networks: [frontend, backend]
@@ -60,6 +62,40 @@ services:
       interval: 5s
       retries: 30
     security_opt: ['no-new-privileges:true']
+
+  # Stores the database in a bucket of its own every night; on with COMPOSE_PROFILES=backup
+  backup:
+    image: autochart-web
+    profiles: [backup]
+    restart: unless-stopped
+    init: true
+    command: node server/backup.js
+    environment:
+      SURREALDB_URL: ws://surrealdb:8000/rpc
+      SURREALDB_NAMESPACE: ${SURREALDB_NAMESPACE:-}
+      SURREALDB_DATABASE: ${SURREALDB_DATABASE:-}
+      SURREALDB_USERNAME: ${SURREALDB_USERNAME:-}
+      SURREALDB_PASSWORD: ${SURREALDB_PASSWORD:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      BACKUP_R2_BUCKET: ${BACKUP_R2_BUCKET:-}
+      BACKUP_R2_ACCESS_KEY_ID: ${BACKUP_R2_ACCESS_KEY_ID:-}
+      BACKUP_R2_SECRET_ACCESS_KEY: ${BACKUP_R2_SECRET_ACCESS_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      OPERATOR_EMAIL: ${OPERATOR_EMAIL:-}
+    networks: [frontend, backend]
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      disable: true
 
   # Brings visitors from Cloudflare to the app without an open port; on with COMPOSE_PROFILES=tunnel
   tunnel:

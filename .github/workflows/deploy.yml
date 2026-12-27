@@ -55,9 +55,12 @@ jobs:
           SITE_R2_BUCKET: ${{ secrets.R2_BUCKET }}
           SITE_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           SITE_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          SITE_BACKUP_R2_BUCKET: autochart-backups
+          SITE_BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          SITE_BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
           # The app can only be reached through the tunnel
           SITE_TRUST_CLOUDFLARE: 'true'
-          SITE_COMPOSE_PROFILES: tunnel
+          SITE_COMPOSE_PROFILES: tunnel,backup
           SITE_TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
           SITE_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           SITE_CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
@@ -75,9 +78,9 @@ jobs:
           umask 077
           node tools/deploy/environmentFile.js > .env
 
-      - name: Check that the legal pages will have no gaps
+      - name: Check that nothing is missing for the legal pages and the backup
         run: |
-          for name in {OPERATOR,AGENT}_{NAME,ADDRESS,EMAIL,PHONE} MAIL_PROVIDER TERMS_DATE; do
+          for name in {OPERATOR,AGENT}_{NAME,ADDRESS,EMAIL,PHONE} MAIL_PROVIDER TERMS_DATE BACKUP_R2_{ACCESS_KEY_ID,SECRET_ACCESS_KEY}; do
             grep -q "^$name=" .env || { echo "::error::The secret $name is missing."; missing=1; }
           done
           [ -z "$missing" ]
@@ -114,5 +117,9 @@ jobs:
           docker save autochart-web | gzip | ssh server 'gunzip | docker load'
           ssh server 'mkdir -p autochart-web && cat > autochart-web/compose.yaml' < compose.yaml
           ssh server 'umask 077 && cat > autochart-web/.env' < .env
+          # The new version may change the database, so it is backed up first
+          ssh server 'cd autochart-web && docker compose up --detach --no-recreate --wait surrealdb'
+          ssh server 'cd autochart-web && docker compose run --rm --no-deps database-setup'
+          ssh server 'cd autochart-web && docker compose run --rm --no-deps backup node server/backup.js --once'
           ssh server 'cd autochart-web && docker compose up --detach --no-build --wait'
           ssh server 'docker image prune --force --filter label=project=autochart-web'
