@@ -13,6 +13,7 @@ services:
       DATA_DIRECTORY: ''
       SURREALDB_ROOT_USERNAME: ''
       SURREALDB_ROOT_PASSWORD: ''
+      TUNNEL_TOKEN: ''
     ports:
       - '127.0.0.1:${APP_PORT:-3000}:3000'
     networks: [frontend, backend]
@@ -58,6 +59,22 @@ services:
       test: ['CMD', '/surreal', 'is-ready', '--endpoint', 'http://127.0.0.1:8000']
       interval: 5s
       retries: 30
+    security_opt: ['no-new-privileges:true']
+
+  # Brings visitors from Cloudflare to the app without an open port; on with COMPOSE_PROFILES=tunnel
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [frontend]
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
 
 networks:
