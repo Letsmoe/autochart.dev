@@ -4,6 +4,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { startAnalytics, trackPage } from '#lib/analytics/analytics.ts';
 	import favicon from '#lib/assets/favicon.svg';
+	import touchIcon from '#lib/assets/touchIcon.png';
 	import { Toaster } from '#lib/components/ui/index.ts';
 	import type { LayoutProps } from './$types';
 
@@ -20,6 +21,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<link rel="apple-touch-icon" href={touchIcon} />
 </svelte:head>
 
 {@render children()}
