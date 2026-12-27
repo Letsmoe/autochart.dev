@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { joinAndConfirm } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 import { makeSong } from '../support/songs';
 
 interface HeadsetAnswer {

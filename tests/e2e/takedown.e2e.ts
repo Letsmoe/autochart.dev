@@ -1,17 +1,17 @@
-import { expect, test } from '@playwright/test';
 import { grantAdmin, joinAndConfirm, mailedLink } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
 import { publishLevel } from '../support/publishing';
 
-test('take a level down with a notice, answer it and reject it', async ({ browser }) => {
+test('take a level down with a notice, answer it and reject it', async ({ newContext }) => {
 	test.setTimeout(90_000);
 	const run = Date.now().toString(36);
 	const title = `Glass Harbour ${run}`;
 	const holder = `holder-${run}@example.org`;
 	const authorAddress = `maker-${run}@example.org`;
-	const author = await (await browser.newContext()).newPage();
-	const sender = await (await browser.newContext()).newPage();
-	const operator = await (await browser.newContext()).newPage();
+	const author = await (await newContext()).newPage();
+	const sender = await (await newContext()).newPage();
+	const operator = await (await newContext()).newPage();
 
 	await joinAndConfirm(author, 'Maker', authorAddress);
 	const levelPath = await publishLevel(author, title);

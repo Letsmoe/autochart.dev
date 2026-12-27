@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { readLevel, recordGenerated, writeLevel } from '../../src/lib/level/index.ts';
 import { joinAndConfirm } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
 import { noteCount, skipIntroductions } from './editing';
 
@@ -16,10 +17,12 @@ async function dropLevel(page: Page): Promise<void> {
 	});
 }
 
-test('go on with a level on another device, and publish it as generated', async ({ browser }) => {
+test('go on with a level on another device, and publish it as generated', async ({
+	newContext
+}) => {
 	test.setTimeout(90_000);
 	const run = Date.now().toString(36);
-	const home = await browser.newContext();
+	const home = await newContext();
 	await skipIntroductions(home);
 	const desk = await home.newPage();
 	await joinAndConfirm(desk, 'Traveller', `traveller-${run}@example.org`);
@@ -37,7 +40,7 @@ test('go on with a level on another device, and publish it as generated', async 
 	});
 
 	await test.step('another browser has it too, with the song', async () => {
-		const away = await browser.newContext({
+		const away = await newContext({
 			storageState: { ...(await home.storageState()), origins: [] }
 		});
 		await skipIntroductions(away);

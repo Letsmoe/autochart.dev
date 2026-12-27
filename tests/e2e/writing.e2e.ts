@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/browserTest';
 import { downloadedLevel, noteCount, skipIntroductions, testSong } from './editing';
 
 const generationMilliseconds = 60_000;

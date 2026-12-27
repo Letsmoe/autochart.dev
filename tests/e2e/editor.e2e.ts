@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
 import { handmadeShare } from '../../src/lib/level/index.ts';
+import { expect, test } from '../support/browserTest';
 import { downloadedLevel, noteCount, testSong } from './editing';
 
 test.skip(

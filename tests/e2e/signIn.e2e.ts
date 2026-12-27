@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { joinAndConfirm, password } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 
 test('leads from signing in to the page that asked for it', async ({ page }) => {
 	const email = `signs-in-${Date.now()}@example.org`;

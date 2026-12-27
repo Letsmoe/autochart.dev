@@ -1,17 +1,17 @@
-import { expect, test } from '@playwright/test';
 import { grantAdmin, joinAndConfirm, newestMailText } from '../support/browserAccounts';
+import { expect, test } from '../support/browserTest';
 import { publishLevel } from '../support/publishing';
 import { noteCount, skipIntroductions } from './editing';
 
 test('sign up, publish, find, watch, download, edit, report and hide a level', async ({
-	browser
+	newContext
 }) => {
 	test.setTimeout(90_000);
 	const run = Date.now().toString(36);
 	const title = `Comet Trail ${run}`;
-	const author = await (await browser.newContext()).newPage();
-	const visitor = await (await browser.newContext()).newPage();
-	const moderator = await (await browser.newContext()).newPage();
+	const author = await (await newContext()).newPage();
+	const visitor = await (await newContext()).newPage();
+	const moderator = await (await newContext()).newPage();
 
 	await test.step('sign up and confirm by mail', async () => {
 		await joinAndConfirm(author, 'Author', `author-${run}@example.org`);
