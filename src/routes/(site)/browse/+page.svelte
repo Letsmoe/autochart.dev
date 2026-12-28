@@ -6,7 +6,7 @@
 	import LevelRow from '#lib/components/site/LevelRow.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import SearchForm from '#lib/components/site/SearchForm.svelte';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { PageNumbers } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -55,14 +55,7 @@
 		{:else}
 			<p class="panel text-muted">No level matches. Try fewer filters.</p>
 		{/if}
-		<nav aria-label="Pages" class="flex shrink-0 justify-center gap-3">
-			{#if data.filters.page > 1}
-				<Button variant="secondary" href={pageAddress(data.filters.page - 1)}>Previous</Button>
-			{/if}
-			{#if data.hasNextPage}
-				<Button variant="secondary" href={pageAddress(data.filters.page + 1)}>Next</Button>
-			{/if}
-		</nav>
+		<PageNumbers page={data.page} pageCount={data.pageCount} address={pageAddress} />
 	</div>
 	{#if chosen}
 		<div class="lean-right flex min-w-0 flex-col max-lg:hidden">

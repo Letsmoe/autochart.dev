@@ -1,8 +1,8 @@
 import { BoundQuery, surql } from 'surrealdb';
 import { queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { songLicences } from '#lib/shared/songLicences.ts';
-import { findLevel, isAccessible, type LevelRow } from './levelRecords';
-import { recommendedFirst } from './recommendation';
+import { findLevel, isAccessible, selectLevels, type LevelRow } from './levelRecords';
+import { recommendationField, recommendedFirst } from './recommendation';
 import { matchingLevels, parseSearchFilters, type SearchFilters } from './search';
 
 /** The shape the mod reads. Fields may be added, but none changed or removed. */
@@ -111,7 +111,8 @@ export async function listPublicLevels(
 		})
 	);
 	const start = parsePage(parameters) * pageSize;
-	const query = matchingLevels(filters)
+	const query = selectLevels(`, ${recommendationField}`)
+		.append(await matchingLevels(database, filters))
 		.append(new BoundQuery(` ORDER BY ${parseOrder(parameters)}`))
 		.append(surql` LIMIT ${pageSize + 1} START ${start}`);
 	const found = await queryRows<LevelRow>(database, query);

@@ -142,6 +142,10 @@ describe('levels', () => {
 		expect(await search('q=nigh')).toEqual(['Neon Rush']);
 		expect(await search('q=fixture+artist')).toEqual(['Neon Rush']);
 		expect(await search('q=absent')).toEqual([]);
+		expect(await search('q=owner')).toEqual(['Neon Rush']);
+		expect(await search('q=neon+OWN')).toEqual(['Neon Rush']);
+		expect(await search('q=stranger')).toEqual([]);
+		expect(await search('q=neon&page=7')).toEqual(['Neon Rush']);
 		expect(await search('difficulty=Expert&minimumSpeed=1&tags=rock')).toEqual(['Neon Rush']);
 		expect(await search('difficulty=Easy')).toEqual([]);
 		expect(await search('maximumSpeed=0.5')).toEqual([]);

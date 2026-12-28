@@ -1,6 +1,6 @@
 /** Searching the listed levels, from the address's parameters to a page of cards. */
-import { BoundQuery, surql } from 'surrealdb';
-import { queryRows, type Queryable } from '#lib/server/db/client.ts';
+import { BoundQuery, surql, type RecordId } from 'surrealdb';
+import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { difficultyNames, type LevelCard } from '#lib/shared/catalogue.ts';
 import { normalizeTag } from './levelInput';
 import { selectLevels, toCard, type LevelRow } from './levelRecords';
@@ -27,7 +27,9 @@ export interface SearchFilters {
 
 export interface SearchResult {
 	levels: LevelCard[];
-	hasNextPage: boolean;
+	/** The page that is shown: the last one if a later one was asked for. */
+	page: number;
+	pageCount: number;
 }
 
 export const pageSize = 24;
@@ -88,11 +90,32 @@ function difficultyCondition(filters: SearchFilters): BoundQuery | undefined {
 	return condition.append(new BoundQuery(']) > 0'));
 }
 
-/** The listed levels that pass the filters, in no particular order. */
-export function matchingLevels(filters: SearchFilters): BoundQuery {
-	const query = selectLevels(`, ${recommendationField}`);
-	query.append(new BoundQuery(` WHERE ${listable}`));
-	if (filters.text) query.append(surql` AND searchText @@ ${filters.text}`);
+/** The people whose name has a word that begins like this. */
+async function ownersNamed(database: Queryable, word: string): Promise<RecordId[]> {
+	const start = word.toLowerCase();
+	const query = surql`SELECT VALUE id FROM user WHERE string::starts_with(string::lowercase(name), ${start})
+		OR string::lowercase(name) CONTAINS ${` ${start}`}`;
+	return queryRows<RecordId>(database, query);
+}
+
+/** Every word has to be in what is known about the level or in the name of who published it. */
+async function textCondition(database: Queryable, text: string): Promise<BoundQuery> {
+	const words = text.split(/\s+/).filter(Boolean);
+	const owners = await Promise.all(words.map((word) => ownersNamed(database, word)));
+	const condition = new BoundQuery('');
+	words.forEach((word, index) => {
+		condition.append(surql` AND (searchText @@ ${word} OR owner IN ${owners[index]})`);
+	});
+	return condition;
+}
+
+/** SurrealQL for the listed levels that pass the filters, beginning with WHERE. */
+export async function matchingLevels(
+	database: Queryable,
+	filters: SearchFilters
+): Promise<BoundQuery> {
+	const query = new BoundQuery(` WHERE ${listable}`);
+	if (filters.text) query.append(await textCondition(database, filters.text));
 	if (filters.stage) query.append(surql` AND environmentName = ${filters.stage}`);
 	if (filters.tags.length > 0) query.append(surql` AND tags CONTAINSALL ${filters.tags}`);
 	const difficulties = difficultyCondition(filters);
@@ -100,22 +123,29 @@ export function matchingLevels(filters: SearchFilters): BoundQuery {
 	return query;
 }
 
-function searchQuery(filters: SearchFilters): BoundQuery {
-	const start = (filters.page - 1) * pageSize;
-	return matchingLevels(filters)
-		.append(new BoundQuery(` ORDER BY ${orders[filters.sort]}`))
-		.append(surql` LIMIT ${pageSize + 1} START ${start}`);
+async function countLevels(database: Queryable, condition: BoundQuery): Promise<number> {
+	const query = new BoundQuery('SELECT count() AS total FROM level')
+		.append(condition)
+		.append(new BoundQuery(' GROUP ALL'));
+	const counted = await queryFirst<{ total: number }>(database, query);
+	if (counted === undefined) return 0;
+	return counted.total;
 }
 
 export async function searchLevels(
 	database: Queryable,
 	filters: SearchFilters
 ): Promise<SearchResult> {
-	const found = await queryRows<LevelRow>(database, searchQuery(filters));
-	return {
-		levels: found.slice(0, pageSize).map(toCard),
-		hasNextPage: found.length > pageSize
-	};
+	const condition = await matchingLevels(database, filters);
+	const pageCount = Math.max(1, Math.ceil((await countLevels(database, condition)) / pageSize));
+	const page = Math.min(filters.page, pageCount);
+	const query = selectLevels(`, ${recommendationField}`)
+		.append(condition)
+		// Without the id, levels of the same rank could show up on two pages
+		.append(new BoundQuery(` ORDER BY ${orders[filters.sort]}, id`))
+		.append(surql` LIMIT ${pageSize} START ${(page - 1) * pageSize}`);
+	const found = await queryRows<LevelRow>(database, query);
+	return { levels: found.map(toCard), page, pageCount };
 }
 
 /** The stages that public levels use, for the filter. */
