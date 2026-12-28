@@ -72,7 +72,7 @@
 	const stageLights = untrack(() => new StageLights(editor));
 	const saver = untrack(() => new ProgressSaver(editor));
 
-	let cutVolume = $state('0.5');
+	let cutVolume = $state('0.25');
 	let peaks = $state.raw<Float32Array>();
 	let cameraMode = $state('player');
 	let preview: { showChosen: () => void };
@@ -139,7 +139,7 @@
 		quality = storedQuality();
 		workLight = storedWorkLight();
 		paneSizes.restore();
-		cutVolume = localStorage.getItem('cut-volume') || '0.5';
+		cutVolume = localStorage.getItem('cut-volume') || '0.25';
 		tours.workspace.tour.startOnFirstVisit(localStorage);
 		return () => cutSounds.dispose();
 	});
