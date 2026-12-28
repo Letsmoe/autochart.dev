@@ -1,7 +1,7 @@
 /** What the parts of measured stages look like: solids in the light of their stage, lamps, and the sky. */
 import * as THREE from 'three';
 import { airShare, hazeShare, workLightShare } from '../lightHazePass';
-import type { StageAir, StageLook } from './measuredTable';
+import type { StageAir, StageLook, StageWater } from './measuredTable';
 
 /** The game has room for as many lamps that light solid parts. */
 export const directionalCount = 5;
@@ -34,7 +34,8 @@ export function airUniforms({ density, offset, floor, height }: StageAir): Unifo
 		stageFog: { value: new THREE.Vector3(offset, floor, height) },
 		airShare,
 		hazeShare,
-		workLightShare
+		workLightShare,
+		flowSeconds: { value: 0 }
 	};
 }
 
@@ -165,6 +166,98 @@ export function solidMaterial(
 	});
 }
 
+const noiseShader = /* glsl */ `
+	float hash(vec2 cell) {
+		return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+	}
+
+	float noise(vec2 at) {
+		vec2 cell = floor(at);
+		vec2 share = fract(at);
+		share *= share * (3.0 - 2.0 * share);
+		float near = mix(hash(cell), hash(cell + vec2(1.0, 0.0)), share.x);
+		float far = mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), share.x);
+		return mix(near, far, share.y);
+	}
+`;
+
+/** `way` grows along the stream, over the edge and down, so that the pattern does not break there. */
+const waterFragment = /* glsl */ `
+	uniform vec2 ownFog;
+	uniform vec3 lampColors[${directionalCount}];
+	uniform float workLightShare;
+	uniform float flowSeconds;
+	#ifdef USE_FOG
+		uniform vec3 fogColor;
+	#endif
+	varying vec3 place;
+	${airShader}
+	${noiseShader}
+
+	float waves(vec2 at) {
+		return noise(at * vec2(1.6, 1.1)) * 0.6 + noise(at * vec2(4.3, 3.1) + 7.0) * 0.3;
+	}
+
+	void main() {
+		vec3 light = vec3(0.05, 0.06, 0.085);
+		for (int index = 0; index < ${directionalCount}; index++) {
+			light += lampColors[index] * 0.16;
+		}
+		light += workLightShare * vec3(0.22, 0.26, 0.32);
+		float falling = smoothstep(-0.02, -1.2, place.y);
+		float way = place.z - place.y;
+		float dropped = max(-place.y, 0.0);
+
+		vec2 at = vec2(place.x, way - flowSeconds * 2.2);
+		float near = 1.0 / (1.0 + 0.004 * dot(place - cameraPosition, place - cameraPosition));
+		float here = waves(at);
+		vec2 slope = vec2(waves(at + vec2(0.08, 0.0)) - here, waves(at + vec2(0.0, 0.08)) - here);
+		vec3 normal = normalize(vec3(-slope.x * near, 0.35, -slope.y * near));
+		vec3 toEye = normalize(cameraPosition - place);
+		float facing = clamp(dot(normal, toEye), 0.0, 1.0);
+		float mirror = 0.08 + 0.92 * pow(1.0 - facing, 4.0);
+		float crest = smoothstep(0.55, 0.8, here) * near;
+		vec3 level = vec3(0.012, 0.02, 0.03) + light * (mirror * 0.75 + crest * 0.16);
+
+		// Water that falls speeds up, which draws its streaks out
+		float fallen = sqrt(dropped + 0.3) * 1.6 - flowSeconds * 1.9;
+		float streaks = noise(vec2(place.x * 9.0, fallen * 1.3)) * 0.6 + noise(vec2(place.x * 23.0, fallen * 2.1)) * 0.4;
+		float edge = smoothstep(2.25, 1.7, abs(place.x) + noise(vec2(fallen, 3.0)) * 0.25);
+		vec3 fall = vec3(0.012, 0.02, 0.03) + light * (0.16 + 0.75 * streaks * streaks) * (0.55 + 0.45 * edge);
+		float foam = smoothstep(0.0, -0.25, place.y) * smoothstep(-1.4, -0.3, place.y);
+		fall += light * foam * smoothstep(0.45, 0.8, streaks) * 0.35;
+
+		vec3 color = mix(level, fall, falling);
+		float left = solidLeft(place, ownFog.x, ownFog.y);
+		#ifdef USE_FOG
+			gl_FragColor = vec4(mix(fogColor, color, left), 1.0);
+		#else
+			gl_FragColor = vec4(color, 1.0 + clamp(left, 0.001, 1.0));
+		#endif
+		#include <tonemapping_fragment>
+		#include <colorspace_fragment>
+	}
+`;
+
+export function waterMaterial(
+	{ fog, fogStart }: StageLook,
+	air: Uniforms,
+	lamps: DirectionalUniforms
+): THREE.ShaderMaterial {
+	return new THREE.ShaderMaterial({
+		vertexShader: solidVertex,
+		fragmentShader: waterFragment,
+		fog: true,
+		side: THREE.DoubleSide,
+		uniforms: {
+			...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+			...air,
+			ownFog: { value: new THREE.Vector2(fog, fogStart) },
+			lampColors: lamps.colors
+		}
+	});
+}
+
 function lampMaterial(
 	vertexShader: string,
 	fragmentShader: string,
@@ -195,6 +288,58 @@ const lightFragment = /* glsl */ `
 		${lampEnd}
 	}
 `;
+
+const cloudVertex = /* glsl */ `
+	#include <common>
+	#include <batching_pars_vertex>
+	attribute float softness;
+	varying float softShare;
+	varying vec3 place;
+	void main() {
+		#include <batching_vertex>
+		vec4 placed = batchingMatrix * vec4(position, 1.0);
+		place = placed.xyz;
+		softShare = softness;
+		gl_Position = projectionMatrix * viewMatrix * placed;
+	}
+`;
+
+const cloudFragment = /* glsl */ `
+	uniform vec3 albedo;
+	uniform vec2 ownFog;
+	uniform vec3 lampColors[${directionalCount}];
+	varying float softShare;
+	varying vec3 place;
+	${airShader}
+	${noiseShader}
+	void main() {
+		vec3 light = vec3(0.022, 0.026, 0.04);
+		for (int index = 0; index < ${directionalCount}; index++) {
+			light += lampColors[index] * 0.25;
+		}
+		vec2 at = vec2(place.x * 0.28 - place.z * 0.21, place.y * 0.3 + place.z * 0.05);
+		float puffs = noise(at) * 0.55 + noise(at * 2.3) * 0.3 + noise(at * 5.1) * 0.15;
+		float soft = softShare * softShare * (3.0 - 2.0 * softShare);
+		float cover = soft * smoothstep(0.25, 0.75, puffs) * 0.22;
+		float left = solidLeft(place, ownFog.x, ownFog.y);
+		gl_FragColor = vec4(albedo * light * cover * left * (1.0 - hazeShare), 1.0);
+		${lampEnd}
+	}
+`;
+
+/** Clouds only add the light they catch, so whatever is behind them stays in sight. */
+export function cloudMaterial(
+	{ color, fog, fogStart }: StageLook,
+	air: Uniforms,
+	lamps: DirectionalUniforms
+): THREE.ShaderMaterial {
+	return lampMaterial(cloudVertex, cloudFragment, {
+		...air,
+		albedo: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) },
+		ownFog: { value: new THREE.Vector2(fog, fogStart) },
+		lampColors: lamps.colors
+	});
+}
 
 /** For parts that are only light. */
 export function lightMaterial(air: Uniforms): THREE.ShaderMaterial {
@@ -386,5 +531,40 @@ export function skyUniforms(): SkyUniforms {
 export function skyMaterial(sky: SkyUniforms): THREE.ShaderMaterial {
 	const material = lampMaterial(skyVertex, skyFragment, { ...sky, hazeShare });
 	material.depthTest = false;
+	return material;
+}
+
+const mirroredVertexEnd = /* glsl */ `
+	place.y = -place.y;
+	depthTerms = vec2(projectionMatrix[2][2], projectionMatrix[3][2]);
+	gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
+}
+`;
+
+const mirroredFragmentStart = /* glsl */ `
+	float share = cameraPosition.y / (cameraPosition.y - place.y);
+	vec3 surface = cameraPosition + (place - cameraPosition) * share;
+	bool isOnWater = place.y < 0.0 && cameraPosition.y > 0.0 && abs(surface.x) < water.x;
+	if (!isOnWater || surface.z < water.y || surface.z > water.z) discard;
+	float ahead = -(viewMatrix * vec4(surface, 1.0)).z;
+	gl_FragDepth = (depthTerms.y / ahead - depthTerms.x) * 0.5 + 0.5 - 1e-5;
+	float ripple = noise(vec2(surface.x * 5.0, (surface.z - flowSeconds * 2.2) * 1.6));
+	float mirrorShare = 0.12 + 0.5 * smoothstep(0.25, 0.8, ripple);
+`;
+
+/** The same lamps upside down, seen only through the surface of the water. */
+export function mirrored(material: THREE.ShaderMaterial, water: StageWater): THREE.ShaderMaterial {
+	const { vertexShader, fragmentShader } = material;
+	const vertexEnd = vertexShader.lastIndexOf('}');
+	material.vertexShader = `varying vec2 depthTerms;\n${vertexShader.slice(0, vertexEnd)}${mirroredVertexEnd}`;
+	const declarations = `varying vec2 depthTerms;\nuniform vec3 water;\nuniform float flowSeconds;\n${noiseShader}`;
+	material.fragmentShader =
+		declarations +
+		fragmentShader
+			.replace('void main() {', `void main() {${mirroredFragmentStart}`)
+			.replace(lampEnd, `gl_FragColor.rgb *= mirrorShare;${lampEnd}`);
+	material.uniforms.water = {
+		value: new THREE.Vector3(water.halfWidth, water.from, water.to)
+	};
 	return material;
 }

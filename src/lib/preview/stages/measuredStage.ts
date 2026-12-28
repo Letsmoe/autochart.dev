@@ -205,13 +205,15 @@ class MeasuredStage implements StageModel {
 	private readonly states: NodeState[];
 	private readonly moving: MovingNode[] = [];
 	private readonly sources: { color: THREE.Color; read: SourceColor; weight: number }[];
+	private readonly air: ReturnType<typeof airUniforms>;
 	private readonly lamps = directionalUniforms();
 	private readonly batches: StageBatches;
 	private readonly sky: SkyUniforms = skyUniforms();
 	private readonly scratch = { color: new THREE.Color(), matrix: new THREE.Matrix4() };
 
 	constructor(private readonly table: StageTable) {
-		this.batches = stageBatches(table, airUniforms(table.air), this.lamps);
+		this.air = airUniforms(table.air);
+		this.batches = stageBatches(table, this.air, this.lamps);
 		this.states = [];
 		table.nodes.forEach((node) => this.addNode(node));
 		this.batches.placed.forEach((part) => this.states[part.node].parts.push(part));
@@ -241,6 +243,7 @@ class MeasuredStage implements StageModel {
 		for (const { color, read } of this.sources) {
 			setGlow(color, read(lights), 1);
 		}
+		this.air.flowSeconds.value = lights.seconds;
 		this.paint();
 		this.moving.forEach((node) => node.pose(lights.motions));
 		this.poseRings(lights.motions);

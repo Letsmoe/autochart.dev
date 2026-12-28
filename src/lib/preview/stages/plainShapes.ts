@@ -20,7 +20,9 @@ export type PlainShape =
 	/** [round, cross-sections from below to above] */
 	| ['loft', [boolean, ...Section[]]]
 	/** A square around x: [share cut off the corners, share open on both z sides, depth and half side of every edge] */
-	| ['frame', [number, number, ...Corner[]]];
+	| ['frame', [number, number, ...Corner[]]]
+	/** An upright band that fades towards its rim: [x, z, lowest and highest y] from one end to the other */
+	| ['cloud', Quadruple[]];
 
 type Quadruple = [number, number, number, number];
 
@@ -51,6 +53,13 @@ class ShapeBuilder {
 		}
 		for (let index = 0; index < last; index++) {
 			this.band(loops[index], loops[(index + 1) % loops.length]);
+		}
+	}
+
+	/** Joins two rows of equally many corners. */
+	strip(first: number[], second: number[]): void {
+		for (let index = 0; index + 1 < first.length; index++) {
+			this.quad(first[index], first[index + 1], second[index + 1], second[index]);
 		}
 	}
 
@@ -182,6 +191,26 @@ function frame([cut, open, ...profile]: [number, number, ...Corner[]]): THREE.Bu
 	return builder.build();
 }
 
+/** `softness` is 0 at the rim and 1 where the cloud is thickest. */
+function cloud(columns: Quadruple[]): THREE.BufferGeometry {
+	const builder = new ShapeBuilder();
+	const softness: number[] = [];
+	const loops = columns.map(([x, z, low, high], index) => {
+		const isEnd = index === 0 || index === columns.length - 1;
+		return [0, 0.35, 0.65, 1].map((share) => {
+			const isRim = isEnd || share === 0 || share === 1;
+			softness.push(Number(!isRim));
+			return builder.corner(x, low + share * (high - low), z);
+		});
+	});
+	for (let index = 1; index < loops.length; index++) {
+		builder.strip(loops[index - 1], loops[index]);
+	}
+	const geometry = builder.build();
+	geometry.setAttribute('softness', new THREE.Float32BufferAttribute(softness, 1));
+	return geometry;
+}
+
 /** Faces are seen from both sides, so they need no order of their own. */
 export function shapeGeometry(shape: PlainShape): THREE.BufferGeometry {
 	switch (shape[0]) {
@@ -197,5 +226,7 @@ export function shapeGeometry(shape: PlainShape): THREE.BufferGeometry {
 			return loft(shape[1]);
 		case 'frame':
 			return frame(shape[1]);
+		case 'cloud':
+			return cloud(shape[1]);
 	}
 }

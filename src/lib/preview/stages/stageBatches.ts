@@ -1,13 +1,16 @@
 /** Draws the many parts of a measured stage in few steps: parts that look alike share a mesh, each with its place. */
 import * as THREE from 'three';
-import type { StageTable } from './measuredTable';
+import type { StageLook, StageTable, StageWater } from './measuredTable';
 import { shapeGeometry } from './plainShapes';
 import {
+	cloudMaterial,
 	lightMaterial,
+	mirrored,
 	pictureMaterial,
 	shineMaterial,
 	solidMaterial,
 	tubeMaterial,
+	waterMaterial,
 	type airUniforms,
 	type DirectionalUniforms
 } from './stageShaders';
@@ -122,6 +125,19 @@ class SolidBatch {
 	}
 }
 
+function lookMaterial(look: StageLook, air: Air, lamps: DirectionalUniforms): THREE.Material {
+	if (look.kind === 'glow') {
+		return lightMaterial(air);
+	}
+	if (look.kind === 'cloud') {
+		return cloudMaterial(look, air, lamps);
+	}
+	if (look.kind === 'water') {
+		return waterMaterial(look, air, lamps);
+	}
+	return solidMaterial(look, air, lamps);
+}
+
 function solidBatches(
 	{ solids, looks, shapes }: StageTable,
 	air: Air,
@@ -133,10 +149,8 @@ function solidBatches(
 		if (rows.length === 0) {
 			return [];
 		}
-		if (look.kind === 'glow') {
-			return [new SolidBatch(rows, geometries, lightMaterial(air), true)];
-		}
-		return [new SolidBatch(rows, geometries, solidMaterial(look, air, lamps), false)];
+		const material = lookMaterial(look, air, lamps);
+		return [new SolidBatch(rows, geometries, material, look.kind === 'glow')];
 	});
 	geometries.forEach((geometry) => geometry.dispose());
 	return batches;
@@ -242,7 +256,7 @@ interface LampParts {
 
 const noLamps: LampParts = { objects: [], placed: [], painted: [] };
 
-function tubes(rows: TubeRow[], air: Air): LampParts {
+function tubes(rows: TubeRow[], air: Air, water: StageWater | undefined): LampParts {
 	if (rows.length === 0) {
 		return noLamps;
 	}
@@ -255,8 +269,12 @@ function tubes(rows: TubeRow[], air: Air): LampParts {
 		'shares',
 		rows.map(({ haze, isSeen }) => [haze, Number(isSeen)])
 	);
+	const objects = [batch.mesh, batch.twin(tubeMaterial(air, true))];
+	if (water !== undefined) {
+		objects.push(batch.twin(mirrored(tubeMaterial(air, false), water)));
+	}
 	return {
-		objects: [batch.mesh, batch.twin(tubeMaterial(air, true))],
+		objects,
 		placed: rows.map(({ node, place, width, length }, index) => {
 			const size = new THREE.Vector3(width, length, width);
 			return batch.placedAs(index, node, matrixOf(place, size));
@@ -267,7 +285,7 @@ function tubes(rows: TubeRow[], air: Air): LampParts {
 	};
 }
 
-function shines(rows: TubeRow[], air: Air): LampParts {
+function shines(rows: TubeRow[], air: Air, water: StageWater | undefined): LampParts {
 	if (rows.length === 0) {
 		return noLamps;
 	}
@@ -280,8 +298,12 @@ function shines(rows: TubeRow[], air: Air): LampParts {
 		'shine',
 		rows.map(({ glowWidth, isSeen }) => [glowWidth, Number(!isSeen)])
 	);
+	const objects = [batch.mesh];
+	if (water !== undefined) {
+		objects.push(batch.twin(mirrored(shineMaterial(air), water)));
+	}
 	return {
-		objects: [batch.mesh],
+		objects,
 		placed: rows.map(({ node, place, length }, index) =>
 			batch.placedAs(index, node, matrixOf(place, new THREE.Vector3(1, length, 1)))
 		),
@@ -324,11 +346,13 @@ export function stageBatches(
 	const shining = [
 		tubes(
 			rows.filter(({ width }) => width > 0),
-			air
+			air,
+			table.water
 		),
 		shines(
 			rows.filter(({ glowWidth }) => glowWidth > 0),
-			air
+			air,
+			table.water
 		),
 		pictures(table, air)
 	];

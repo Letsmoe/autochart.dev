@@ -84,6 +84,12 @@ describe('plain shapes', () => {
 		expect(above.intersectObject(new THREE.Mesh(band, material))).toEqual([]);
 	});
 
+	it('fade clouds towards every side', () => {
+		const column = (x: number): [number, number, number, number] => [x, 0, 0, 10];
+		const { softness } = shapeGeometry(['cloud', [0, 1, 2].map(column)]).attributes;
+		expect([...softness.array]).toEqual([0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0]);
+	});
+
 	it('narrow and shift the top of a taper', () => {
 		const bounds = boundsOf(['taper', [0.5, 1, 1, 0]]);
 		expect(bounds.min.x).toBeCloseTo(-0.5);
@@ -180,4 +186,22 @@ describe('the tables of measures', () => {
 		expect(Number.isFinite(bounds.min.x) && Number.isFinite(bounds.max.z)).toBe(true);
 		stage.dispose();
 	});
+});
+
+it("keeps Billie's track free of anything solid", async () => {
+	const table = await loadStageTable('BillieEnvironment');
+	const solidLooks = table.looks.flatMap(({ kind }, index) => {
+		if (kind === 'cloud') return [];
+		return [index];
+	});
+	const solids = table.solids.filter((row) => solidLooks.includes(row[1]));
+	const stage = measuredStage({ ...table, solids, tubes: [], glows: [] });
+	stage.object.updateMatrixWorld(true);
+	const ahead = new THREE.Vector3(0, 0, -1);
+	for (const x of [-1.2, 0, 1.2]) {
+		const ray = new THREE.Raycaster(new THREE.Vector3(x, 1, 0), ahead, 0, 100);
+		expect(ray.intersectObject(stage.object)).toEqual([]);
+	}
+	expect(solids.length).toBeLessThan(table.solids.length);
+	stage.dispose();
 });
