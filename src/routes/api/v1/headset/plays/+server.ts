@@ -8,7 +8,7 @@ import type { RequestHandler } from './$types';
 
 const tooLarge = 'The recording is too large.';
 
-/** The body is the recording of a finished play, see `docs/rankings.md`. */
+/** The body is the recording of a finished play, see `recording.ts`. */
 export const POST: RequestHandler = ({ locals, request }) =>
 	answer(async () => {
 		const owner = await requireHeadset(locals, request);

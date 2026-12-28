@@ -2,8 +2,7 @@
  * NEEDS LEGAL REVIEW. Every statement and mail of the takedown process is here and only here.
  * The operator may replace any of them with a JSON file named in TAKEDOWN_TEXTS_FILE.
  * `{name}` marks are filled in when a text is used; `{kind}` is what a notice is about, `level`, `saber` or
- * `shape`, and `{levelTitle}` its title. docs/takedowns.md says which part of the law
- * each statement answers.
+ * `shape`, and `{levelTitle}` its title.
  */
 export const defaultTexts = {
 	// 17 U.S.C. 512(c)(3)(A)(v); DSA art. 16(2)(d)

@@ -1,59 +1,64 @@
 # Contributing
 
-Bug reports, ideas and pull requests are welcome. For anything larger than a fix, please open an
-issue first, so that nobody works for nothing.
+Bug reports, ideas and pull requests are all welcome. If you're planning something bigger, open an issue first so we can talk about it before you put in the work.
 
-`README.md` tells how to set the site up, `docs/architecture.md` which part does what.
+## Setup
 
-## Before a pull request
+You need Linux, [Bun](https://bun.sh) 1.3, Node 26, Docker, `ffmpeg` and `fpcalc` (in Debian's `libchromaprint-tools`).
 
 ```sh
-bun run format     # Prettier: spaces, line breaks, order of classes
-bun run lint       # Prettier and ESLint, without changing anything
-bun run check      # types, also in Svelte files
-bun run test       # unit, integration and browser tests; the last two need compose.dev.yaml
+bun install
+docker compose -f compose.dev.yaml up -d --wait
+cp .env.example .env
 ```
 
-CI runs the same. New behaviour and fixed bugs come with a test; pure clean-ups do not need one.
+In `.env`, set `ORIGIN` to `http://localhost:5173` and `BETTER_AUTH_SECRET` to a long random text. Then download the level generator, which is too big for the repository:
 
-| What                                           | Where the test goes                       |
-| ---------------------------------------------- | ----------------------------------------- |
-| Logic without a browser or a database          | beside the file as `*.test.ts`            |
-| Shared by several parts, or the server's input | `tests/unit/`                             |
-| Services with the real database                | `tests/integration/`                      |
-| Whole visits in a browser                      | `tests/e2e/`, few, for the important ways |
+```sh
+curl -sSfL https://github.com/Letsmoe/autochart.dev/releases/download/generator/generation.tar.gz | tar --extract --gzip --directory static
+```
 
-Browser tests take `test` from `tests/support/browserTest.ts`. It leaves out the drawing of the 3D
-views; a test that looks at them has `@draws3d` in its title.
+Start the site with `bun run dev` and open <http://localhost:5173>. No real mails are sent. They all land at <http://localhost:18025>, including the one that confirms your account.
 
-## Code
+[docs/architecture.md](docs/architecture.md) shows where to find things in the code.
 
-ESLint checks what a tool can check. The rest:
+## Before you open a pull request
 
-- **Names** are whole words: `difficultyIndex`, not `diffIdx`.
-- **Functions** do one thing and return early. More than two levels of indentation in a function are
-  a sign that a part of it wants a name of its own.
-- **Conditions** are written out with `if`. Ternaries stay in markup, for one class or attribute.
-- **Comments** say what the code cannot: units, reasons, contracts, limits of a browser. They describe
-  the code as it is, not how it came to be. Every component starts with `<!-- @component … -->`, and
-  every module whose name does not say it all with `/** … */`.
-- **Components** take data through props. Only pages and the parts in `components/site` talk to the
-  server.
-- **Buttons** that change something send a request with `send` from `siteRequest.ts` and answer with
-  `showToast`, without loading a page. Forms with several fields are real forms with `enhance`.
-- **The server trusts nothing.** What comes in goes through a `parse…` function, which throws a
-  `RequestError` with a message for the visitor. Queries use `surql` with values as parameters.
-- **The database** changes through a new numbered file in `src/lib/server/db/migrations/`, listed in
-  its `index.ts`. Files that are released are never edited.
+```sh
+bun run format
+bun run lint
+bun run check
+bun run test
+```
 
-## What cannot be accepted
+The browser tests need `bunx playwright install chromium` once.
 
-Nothing from Beat Saber may be in the repository or on the server: no models, textures, sounds,
-fonts or screenshots, and no copies of its stages made with its data. The same goes for songs and
-covers in the repository, also in tests; `tests/support/levelFixture.ts` makes up its own levels, and
-`tests/support/songs.ts` their songs.
+If you fix a bug or change how something behaves, add a test:
 
-## Security
+- next to the file as `*.test.ts` for plain logic
+- in `tests/integration/` if it needs the database
+- in `tests/e2e/` if it needs a browser
 
-Please do not report security problems in public issues. Use “Report a vulnerability” in the
-repository's Security tab.
+## Code style
+
+Prettier and ESLint take care of most of it. Beyond that:
+
+- Write names out: `difficultyIndex`, not `diffIdx`.
+- Keep functions short, return early, and don't nest more than two levels deep.
+- Use `if` instead of ternaries. In markup, a ternary for a class or an attribute is fine.
+- Only comment what the code can't tell you, like a unit or the reason for something odd.
+- Check everything that reaches the server, and pass values to queries as parameters.
+- To change the database, add a new migration. Never edit an old one.
+
+## Please don't add
+
+- anything from Beat Saber itself: models, textures, sounds, fonts or screenshots
+- real songs or covers, not even in tests. `tests/support/` can make some up for you.
+
+## Licence
+
+The code is under the [PolyForm Shield licence](LICENSE). By opening a pull request, you agree that your changes are published under it, and that I can also use them in AutoChart under other terms.
+
+## Security problems
+
+Please don't open a public issue. Use "Report a vulnerability" in the Security tab instead.

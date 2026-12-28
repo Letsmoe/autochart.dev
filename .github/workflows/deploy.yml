@@ -1,6 +1,6 @@
 name: Deploy
 
-# Started by hand: Actions → Deploy → Run workflow. The README lists the secrets.
+# Started by hand: Actions → Deploy → Run workflow.
 on:
   workflow_dispatch:
 

@@ -1,4 +1,4 @@
-/** Every threshold of the rankings, explained in `docs/rankings.md`. */
+/** Every threshold of the rankings. */
 
 export const rankedChart = {
 	shortestSeconds: 45,

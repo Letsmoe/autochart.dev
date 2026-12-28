@@ -1,4 +1,4 @@
-/** Deletes the personal data in old notices, see "How long records are kept" in docs/takedowns.md. */
+/** Deletes the personal data in old notices. */
 import { surql, type BoundQuery } from 'surrealdb';
 import { queryFirst } from '#lib/server/db/client.ts';
 import { commit, type TakedownContext } from './context';

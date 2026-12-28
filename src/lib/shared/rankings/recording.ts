@@ -1,4 +1,4 @@
-/** Reads the recording of a play, in the browser too. The format is described in `docs/rankings.md`. */
+/** Reads the recording of a play, in the browser too. */
 
 const magic = 'ACRP';
 const formatVersion = 1;

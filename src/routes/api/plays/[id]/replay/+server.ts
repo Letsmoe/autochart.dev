@@ -4,7 +4,7 @@ import { fileResponse } from '#lib/server/levels/fileResponse.ts';
 import { tooManyRequests } from '#lib/server/levels/publicApiResponse.ts';
 import type { RequestHandler } from './$types';
 
-/** The recording of a play on a leaderboard, for everybody; the format is in `docs/rankings.md`. */
+/** The recording of a play on a leaderboard, for everybody. */
 export const GET: RequestHandler = ({ locals, params }) => {
 	const refusal = tooManyRequests(locals.clientAddress);
 	if (refusal) return refusal;
