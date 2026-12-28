@@ -28,9 +28,9 @@ varying vec3 place;
 varying float awayFromCamera;
 
 const float airDensity = ${airDensity.toFixed(4)};
-const float frameWidth = 0.06;
-const float shineWidth = 0.22;
-const float bodyOpacity = 0.42;
+const float frameWidth = 0.034;
+const float shineWidth = 0.075;
+const float bodyOpacity = 0.16;
 
 void main() {
 	vec3 distances = fromEdges - abs(place);
@@ -39,8 +39,8 @@ void main() {
 	vec3 frames = 1.0 - smoothstep(widths * 0.7, widths, distances);
 	float frame = max(frames.x, max(frames.y, frames.z));
 	float nearest = min(distances.x, min(distances.y, distances.z));
-	float shine = exp(-max(nearest, 0.0) / shineWidth) * 0.3;
-	vec3 color = mix(bodyColor, frameColor, frame);
+	float shine = exp(-max(nearest, 0.0) / shineWidth) * 0.5;
+	vec3 color = mix(bodyColor * (0.35 + shine), frameColor, frame);
 	float thickness = max(awayFromCamera, 0.0) * airDensity;
 	float clearness = exp(-thickness * thickness);
 	gl_FragColor = vec4(color, mix(bodyOpacity + shine, 1.0, frame) * clearness);
@@ -69,8 +69,8 @@ export class WallMaterial extends THREE.ShaderMaterial {
 
 	setColor(wallColor: string): void {
 		const color = visibleColor(wallColor);
-		this.bodyColor.set(color);
+		this.bodyColor.set(wallColor);
 		const white = new THREE.Color('white');
-		this.frameColor.set(color).lerp(white, 0.4).multiplyScalar(glow.wallEdge);
+		this.frameColor.set(color).lerp(white, 0.7).multiplyScalar(glow.wallEdge);
 	}
 }

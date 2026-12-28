@@ -18,7 +18,7 @@ const maxHalfJumpDistance = 17.999;
 const defaultNoteJumpSpeed = 10;
 const moveInSpeed = 100;
 export const moveInSeconds = 0.7;
-const turnShareOfJump = 0.3;
+const turnShareOfJump = 0.2;
 
 export interface Jump {
 	/** Metres per second. */
@@ -99,7 +99,8 @@ export function noteZ(secondsUntilHit: number, jump: Jump): number {
 	return hitZ - jumping * jump.speed - movingIn * moveInSpeed;
 }
 
-function jumpShare(secondsUntilHit: number, jump: Jump): number {
+/** 0 when a note starts its jump, 1 when it is cut and 2 when it lands behind the player. */
+export function jumpShare(secondsUntilHit: number, jump: Jump): number {
 	return Math.max(0, 1 - secondsUntilHit / jump.halfSeconds);
 }
 

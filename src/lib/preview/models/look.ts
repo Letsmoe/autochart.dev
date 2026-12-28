@@ -11,17 +11,17 @@ export const frontLayer = 3;
 
 /** Brightness of glowing parts; what is above 1 blooms. */
 export const glow = {
-	noteFace: 1.05,
-	cutFace: 1.5,
+	noteFace: 1.24,
+	cutFace: 1.24,
 	blade: 1.6,
-	sparks: 2.4,
+	sparks: 1.1,
 	platformEdge: 1,
-	arc: 1.15,
+	arc: 1.25,
 	wallEdge: 1.3
 };
 
 /** The light around what is brighter than `threshold`, for `UnrealBloomPass`. */
-export const bloom = { strength: 0.22, radius: 0.25, threshold: 0.7 };
+export const bloom = { strength: 0.07, radius: 0.25, threshold: 1.25 };
 
 const softSpotSize = 128;
 let softSpot: THREE.Texture | undefined;

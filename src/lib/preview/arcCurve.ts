@@ -3,7 +3,7 @@ import type { Arc } from '#lib/level/index.ts';
 import { cellHeight, cellX, directionOf } from './noteMotion';
 
 // How far an arc keeps to the cut's direction at its ends, in metres, at a multiplier of 1.
-const bend = 1.4;
+const bend = 2.4;
 
 /** Where the arc is when `share` of its time has passed. */
 export function arcPoint(arc: Arc, share: number): { x: number; y: number } {

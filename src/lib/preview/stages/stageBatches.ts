@@ -19,6 +19,8 @@ import {
 export interface PlacedPart {
 	node: number;
 	isLamp: boolean;
+	/** Follows the song. */
+	isBar: boolean;
 	matrix: THREE.Matrix4;
 	place(world: THREE.Matrix4, isVisible: boolean): void;
 }
@@ -89,7 +91,7 @@ class SolidBatch {
 		rows: SolidRow[],
 		geometries: Map<number, THREE.BufferGeometry>,
 		material: THREE.Material,
-		isLamp: boolean
+		kind: StageLook['kind']
 	) {
 		const shapes = [...new Set(rows.map(({ shape }) => shape))];
 		const used = shapes.map((shape) => geometries.get(shape) as THREE.BufferGeometry);
@@ -105,7 +107,8 @@ class SolidBatch {
 		this.mesh = mesh;
 		this.placed = rows.map(({ node, matrix }, index) => ({
 			node,
-			isLamp,
+			isLamp: kind === 'glow',
+			isBar: kind === 'bars',
 			matrix,
 			place: (world, isVisible) => {
 				mesh.setMatrixAt(instances[index], world);
@@ -150,7 +153,7 @@ function solidBatches(
 			return [];
 		}
 		const material = lookMaterial(look, air, lamps);
-		return [new SolidBatch(rows, geometries, material, look.kind === 'glow')];
+		return [new SolidBatch(rows, geometries, material, look.kind)];
 	});
 	geometries.forEach((geometry) => geometry.dispose());
 	return batches;
@@ -188,6 +191,7 @@ class LampBatch {
 		return {
 			node,
 			isLamp: true,
+			isBar: false,
 			matrix,
 			place: (world, isVisible) => {
 				this.mesh.setMatrixAt(index, world);
@@ -285,7 +289,7 @@ function tubes(rows: TubeRow[], air: Air, water: StageWater | undefined): LampPa
 	};
 }
 
-function shines(rows: TubeRow[], air: Air, water: StageWater | undefined): LampParts {
+function shines(rows: TubeRow[], air: Air, { water, softSources = [] }: StageTable): LampParts {
 	if (rows.length === 0) {
 		return noLamps;
 	}
@@ -296,7 +300,10 @@ function shines(rows: TubeRow[], air: Air, water: StageWater | undefined): LampP
 	);
 	batch.numbers(
 		'shine',
-		rows.map(({ glowWidth, isSeen }) => [glowWidth, Number(!isSeen)])
+		rows.map(({ source, glowWidth, isSeen }) => [
+			glowWidth,
+			Number(!isSeen && !softSources.includes(source))
+		])
 	);
 	const objects = [batch.mesh];
 	if (water !== undefined) {
@@ -352,7 +359,7 @@ export function stageBatches(
 		shines(
 			rows.filter(({ glowWidth }) => glowWidth > 0),
 			air,
-			table.water
+			table
 		),
 		pictures(table, air)
 	];

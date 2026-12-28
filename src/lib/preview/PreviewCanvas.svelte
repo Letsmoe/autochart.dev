@@ -11,6 +11,8 @@
 
 	interface Props {
 		content: PreviewContent;
+		/** The song's file, which moves parts of some stages. They stand still without it. */
+		song?: Uint8Array;
 		seconds: number;
 		playing: boolean;
 		cameraMode: CameraMode;
@@ -33,6 +35,7 @@
 
 	let {
 		content,
+		song,
 		seconds,
 		playing,
 		cameraMode,
@@ -120,6 +123,7 @@
 		scene.setCameraMode(cameraMode);
 		scene.setRecording(recording);
 		scene.setContent(content);
+		scene.setSong(song);
 		scene.setElementTool(elementTool);
 		scene.render(seconds);
 	});

@@ -5,8 +5,6 @@ import {
 	itemAt,
 	itemsInside,
 	labelWidth,
-	lanesTop,
-	rulerHeight,
 	secondsAtX,
 	type Box,
 	type View
@@ -127,7 +125,7 @@ function cueDrag(surroundings: Surroundings, start: Point, grabbed: Item, adding
 
 function placeAt(surroundings: Surroundings, point: Point): void {
 	const { editor, view } = surroundings;
-	const lane = Math.floor((point.y - lanesTop) / view.laneHeight);
+	const lane = Math.floor((point.y - view.lanesTop) / view.laneHeight);
 	const beat = beatAtX(surroundings, point.x);
 	if (editor.elements.active) {
 		editor.seekBeat(beat);
@@ -181,7 +179,7 @@ export function pressTimeline(
 	if (point.x < labelWidth) {
 		return undefined;
 	}
-	if (point.y < rulerHeight || point.y < lanesTop) {
+	if (point.y < view.lanesTop) {
 		return rulerDrag(surroundings, point, event.shiftKey);
 	}
 	const hit = itemAt(view, model, point.x, point.y);

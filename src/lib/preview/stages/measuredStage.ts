@@ -4,9 +4,11 @@ import type { Rgb } from '../lights/rgb';
 import type { StageLights } from '../lights/stageLights';
 import type { StageMotions } from '../lights/stageMotions';
 import { disposeObject } from '../models/look';
+import { BarRows } from './barRows';
 import { setGlow } from './builder';
 import type { NodeMotion, StageNode, StageTable, Triple } from './measuredTable';
 import { stageBatches, type PlacedPart, type StageBatches } from './stageBatches';
+import { polishedFloors } from './polishedFloors';
 import type { StageModel } from './stageModel';
 import { nameManyAlike, nameStagePart } from './stageParts';
 import {
@@ -83,6 +85,8 @@ class MovingNode {
 				return this.turnFurther(motion.axis, motions.laserAngle(motion));
 			case 'spin':
 				return this.turnFurther(motion.axis, motions.spinAngle(motion));
+			case 'pendulum':
+				return this.turnFurther(motion.axis, motions.pendulumAngle(motion));
 			case 'sway':
 				return this.sway(motion.from, motion.to, motions.swayShare(motion));
 			case 'turn':
@@ -202,6 +206,8 @@ function nameNodes(nodes: StageNode[], states: NodeState[]): void {
 class MeasuredStage implements StageModel {
 	readonly object = new StageRoot();
 	readonly airLight = new THREE.Color(0);
+	readonly floors: THREE.Vector4[];
+	readonly moveBars: ((levels: Float32Array) => void) | undefined;
 	private readonly states: NodeState[];
 	private readonly moving: MovingNode[] = [];
 	private readonly sources: { color: THREE.Color; read: SourceColor; weight: number }[];
@@ -214,9 +220,15 @@ class MeasuredStage implements StageModel {
 	constructor(private readonly table: StageTable) {
 		this.air = airUniforms(table.air);
 		this.batches = stageBatches(table, this.air, this.lamps);
+		this.floors = polishedFloors(table);
 		this.states = [];
 		table.nodes.forEach((node) => this.addNode(node));
 		this.batches.placed.forEach((part) => this.states[part.node].parts.push(part));
+		const bars = this.batches.placed.filter(({ isBar }) => isBar);
+		if (bars.length > 0) {
+			const rows = new BarRows(bars);
+			this.moveBars = (levels) => this.moveRows(rows, levels);
+		}
 		this.sources = table.sources.map((name) => ({
 			color: new THREE.Color(0),
 			read: sourceOf(name),
@@ -253,6 +265,13 @@ class MeasuredStage implements StageModel {
 	dispose(): void {
 		disposeObject(this.object);
 		this.batches.dispose();
+	}
+
+	/** The nodes with bars count as not shown yet, so that their parts are placed anew. */
+	private moveRows(rows: BarRows, levels: Float32Array): void {
+		if (rows.move(levels)) {
+			rows.nodes.forEach((node) => (this.states[node].shown = undefined));
+		}
 	}
 
 	private addNode(node: StageNode): void {

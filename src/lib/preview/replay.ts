@@ -180,7 +180,8 @@ export class Replay {
 			const timed = this.noteOf(event, notes);
 			if (timed === undefined) continue;
 			this.cutSeconds.set(timed, event.seconds);
-			this.cuts[timed.hand].push(this.cutOf(event, timed.hand));
+			const early = timed.seconds - event.seconds;
+			this.cuts[timed.hand].push({ ...this.cutOf(event, timed.hand), early });
 		}
 		for (const hand of hands) {
 			this.cuts[hand].sort((first, second) => first.seconds - second.seconds);

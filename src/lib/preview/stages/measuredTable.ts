@@ -2,7 +2,13 @@
  * The measures of the game's stages: places, sizes, turns, light numbers and timings, no models or pictures.
  * Metres and degrees in the site's axes, where the notes come from negative z. Rows are plain numbers to stay small.
  */
-import type { LaserMotion, RingSet, SpinMotion, SwayMotion } from '../lights/stageMotions';
+import type {
+	LaserMotion,
+	PendulumMotion,
+	RingSet,
+	SpinMotion,
+	SwayMotion
+} from '../lights/stageMotions';
 import type { Axis } from '../lights/stageLights';
 import type { PlainShape } from './plainShapes';
 
@@ -32,6 +38,7 @@ export interface GroupMove {
 export type NodeMotion =
 	| ({ kind: 'laser'; axis: Triple } & LaserMotion)
 	| ({ kind: 'spin'; axis: Triple } & SpinMotion)
+	| ({ kind: 'pendulum'; axis: Triple } & PendulumMotion)
 	| ({ kind: 'sway'; from: Triple; to: Triple } & SwayMotion)
 	| GroupTurn
 	| GroupMove;
@@ -109,6 +116,8 @@ export interface StageTable {
 	air: StageAir;
 	/** `e4` is basic event type 4, `g3/5` lamp 5 of light group 3, `#ff0000/0.5` always the same. */
 	sources: string[];
+	/** Those whose lamps are soft beams, without a bright middle. */
+	softSources?: number[];
 	rings: RingSet[];
 	nodes: StageNode[];
 	shapes: PlainShape[];

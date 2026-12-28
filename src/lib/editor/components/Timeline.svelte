@@ -1,15 +1,18 @@
 <!-- @component The song from left to right: grid, waveform and every object or light event. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Select, showToast } from '#lib/components/ui/index.ts';
+	import { songOf } from '#lib/preview/levelChoice.ts';
 	import { snapChoices, type EditorState, type TimelineMode } from '../editorState.svelte';
 	import type { Section } from '../media';
 	import type { Rewriting } from '../rewriting.svelte';
+	import { SongSpectrogram } from '../spectrogram/songSpectrogram.svelte';
 	import {
 		drawTimeline,
 		labelWidth,
-		lanesTop,
 		secondsAtX,
+		spectrogramHeight,
+		waveBottom,
 		xOfBeat,
 		type Box,
 		type View
@@ -48,6 +51,8 @@
 		{ id: 'elements', label: 'Elements' }
 	] as const;
 
+	const spectrogram = new SongSpectrogram();
+
 	let canvas: HTMLCanvasElement;
 	let width = $state(800);
 	let availableHeight = $state(0);
@@ -75,6 +80,19 @@
 			return noteModel(editor.difficulty.beatmap, editor.content.colors);
 		}
 		return lightModel(editor.difficulty.beatmap, editor.tracks, editor.content.colors);
+	});
+	let song = $derived(songOf(editor.level));
+	let lanesTop = $derived.by(() => {
+		if (spectrogram.isShown) {
+			return waveBottom + spectrogramHeight;
+		}
+		return waveBottom;
+	});
+	let shownTiles = $derived.by(() => {
+		if (spectrogram.isShown) {
+			return spectrogram.tiles;
+		}
+		return [];
 	});
 	/** The lanes share the height there is, as long as they stay large enough to click. */
 	let laneHeight = $derived.by(() => {
@@ -134,12 +152,30 @@
 			scrollTop,
 			shownHeight: availableHeight,
 			zoom,
+			lanesTop,
 			laneHeight,
 			cursorSeconds: editor.playback.seconds,
 			snap: editor.snap,
 			tempo: editor.tempo
 		};
 	}
+
+	onMount(() => spectrogram.restore());
+
+	$effect(() => {
+		if (!spectrogram.isShown || song === undefined) {
+			return;
+		}
+		const stopping = new AbortController();
+		untrack(() => spectrogram.draw(song, stopping.signal)).catch((failure: unknown) => {
+			if (stopping.signal.aborted) {
+				return;
+			}
+			console.error(failure);
+			showToast('The spectrogram could not be made in this browser.', 'error');
+		});
+		return () => stopping.abort();
+	});
 
 	/** Setting a size makes the browser take new memory for the picture, even if it stays the same. */
 	function fitCanvas(across: number, down: number): void {
@@ -159,6 +195,7 @@
 			model,
 			selection: editor.timelineSelection,
 			peaks,
+			spectrogram: shownTiles,
 			sections,
 			span: editor.span,
 			area,
@@ -339,6 +376,12 @@
 			<IconButton icon="minus" label="Zoom out" onclick={() => zoomBy(1 / 1.4)} />
 			<IconButton icon="plus" label="Zoom in" onclick={() => zoomBy(1.4)} />
 		</div>
+		<IconButton
+			icon="spectrogram"
+			label="Spectrogram"
+			aria-pressed={spectrogram.isShown}
+			onclick={() => spectrogram.toggle()}
+		/>
 		<IconButton icon="paste" label="Paste at the cursor" action="paste" onclick={pasteCopied} />
 		<span class="ml-auto hidden text-muted xl:inline">
 			Drag to select, Shift-drag the ruler to mark a span

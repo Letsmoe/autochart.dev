@@ -29,8 +29,17 @@ const lookaheadSeconds = 0.3;
 const jumpSeconds = 0.25;
 const handPan: Record<Hand, number> = { left: -0.3, right: 0.3 };
 
-const ownShapes = { short: { seconds: 0.35, fading: 11 }, long: { seconds: 0.7, fading: 5.5 } };
-const ownPitches = [0.94, 1, 1.05, 1.1];
+/** Cuts in quick succession have less of a room, so that they stay apart. */
+const ownShapes = {
+	short: { seconds: 0.6, fading: 1.8, answer: 0 },
+	long: { seconds: 1.1, fading: 1, answer: 1 }
+};
+const ownVariants = [
+	{ pitch: 0.94, answer: 0 },
+	{ pitch: 1, answer: 1 },
+	{ pitch: 1.05, answer: 0 },
+	{ pitch: 1.1, answer: 0.6 }
+];
 
 function cutsOfHand(notes: readonly TimedNote[], hand: Hand): AudibleCut[] {
 	const cuts: AudibleCut[] = [];
@@ -67,12 +76,13 @@ export function loudMoment(samples: Float32Array, sampleRate: number): number {
 	return Math.max(0, index) / sampleRate;
 }
 
-function ownSounds(
-	context: BaseAudioContext,
-	{ seconds, fading }: Pick<CutShape, 'seconds' | 'fading'>
-): Sound[] {
-	return ownPitches.map((pitch) => {
-		const samples = drawOwnCutSound(context.sampleRate, { seconds, fading, pitch });
+function ownSounds(context: BaseAudioContext, shape: Omit<CutShape, 'pitch'>): Sound[] {
+	return ownVariants.map(({ pitch, answer }) => {
+		const samples = drawOwnCutSound(context.sampleRate, {
+			...shape,
+			pitch,
+			answer: shape.answer * answer
+		});
 		const buffer = context.createBuffer(1, samples.length, context.sampleRate);
 		buffer.copyToChannel(samples, 0);
 		return { buffer, beatSeconds: swishSeconds };
