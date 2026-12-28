@@ -1,8 +1,8 @@
 import { BoundQuery, surql, type Surreal } from 'surrealdb';
-import { queryRows } from './client';
+import { queryRows, retryOnConflict } from './client';
 import { migrations, type Migration } from './migrations';
 
-async function applyMigration(surreal: Surreal, migration: Migration) {
+async function commitMigration(surreal: Surreal, migration: Migration) {
 	const transaction = await surreal.beginTransaction();
 	try {
 		await transaction.query(new BoundQuery(migration.statements));
@@ -11,7 +11,17 @@ async function applyMigration(surreal: Surreal, migration: Migration) {
 		);
 		await transaction.commit();
 	} catch (error) {
-		await transaction.cancel();
+		// A transaction that failed to commit is already gone, which must not hide why
+		await transaction.cancel().catch(() => {});
+		throw error;
+	}
+}
+
+/** Tries again on a conflict, since `MIGRATE EXISTING ROWS` goes on in the background after its migration. */
+async function applyMigration(surreal: Surreal, migration: Migration) {
+	try {
+		await retryOnConflict(() => commitMigration(surreal, migration));
+	} catch (error) {
 		throw new Error(`Migration ${migration.name} failed`, { cause: error });
 	}
 }
