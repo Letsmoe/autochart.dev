@@ -122,6 +122,9 @@ export const variables = defineEnvVars({
 	TAKEDOWN_STRIKE_DAYS: { description: 'See `.env.example`.', schema: optional },
 	TAKEDOWN_HOLD_LEVELS: { description: 'See `.env.example`.', schema: optional },
 	TAKEDOWN_HOLD_DAYS: { description: 'See `.env.example`.', schema: optional },
-	TAKEDOWN_RECORD_YEARS: { description: 'See `docs/takedowns.md`.', schema: optional },
-	TAKEDOWN_UNCONFIRMED_DAYS: { description: 'See `docs/takedowns.md`.', schema: optional }
+	TAKEDOWN_RECORD_YEARS: { description: 'How long closed notices are kept.', schema: optional },
+	TAKEDOWN_UNCONFIRMED_DAYS: {
+		description: 'How long unconfirmed notices are kept.',
+		schema: optional
+	}
 });

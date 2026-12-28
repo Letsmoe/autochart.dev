@@ -209,7 +209,7 @@ function eventContent(event: PlayEvent): Buffer {
 	return content;
 }
 
-/** The file of a recording, see `docs/rankings.md`. */
+/** The file of a recording, as `src/lib/shared/rankings/recording.ts` reads it. */
 export function recordingFile({ head, frames, events }: Recording): Uint8Array {
 	const text = Buffer.from(JSON.stringify(head));
 	const length = Buffer.alloc(4);

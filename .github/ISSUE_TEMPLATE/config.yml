@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feedback without a GitHub account
+    url: https://autochart.dev/feedback
+    about: The form on the site
+  - name: Something about the Quest mod
+    url: https://github.com/Letsmoe/AutoChart/issues/new/choose
+    about: The mod has its own repository
+  - name: Report a level or a copyright problem
+    url: https://autochart.dev/legal/copyright
+    about: Please not as a public issue
