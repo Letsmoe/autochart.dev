@@ -3,6 +3,7 @@ export type { ButtonSize, ButtonVariant } from './variants';
 export { default as ColorField } from './ColorField.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as Field } from './Field.svelte';
+export { default as PageNumbers } from './PageNumbers.svelte';
 export { default as ProgressBar } from './ProgressBar.svelte';
 export { default as Select } from './Select.svelte';
 export type { SelectOption } from './Select.svelte';
