@@ -199,7 +199,7 @@ const waterFragment = /* glsl */ `
 	}
 
 	void main() {
-		vec3 light = vec3(0.05, 0.06, 0.085);
+		vec3 light = vec3(0.02, 0.024, 0.034);
 		for (int index = 0; index < ${directionalCount}; index++) {
 			light += lampColors[index] * 0.16;
 		}
@@ -221,9 +221,9 @@ const waterFragment = /* glsl */ `
 
 		// Water that falls speeds up, which draws its streaks out
 		float fallen = sqrt(dropped + 0.3) * 1.6 - flowSeconds * 1.9;
-		float streaks = noise(vec2(place.x * 9.0, fallen * 1.3)) * 0.6 + noise(vec2(place.x * 23.0, fallen * 2.1)) * 0.4;
+		float streaks = noise(vec2(place.x * 17.0, fallen * 1.3)) * 0.5 + noise(vec2(place.x * 41.0, fallen * 2.1)) * 0.5;
 		float edge = smoothstep(2.25, 1.7, abs(place.x) + noise(vec2(fallen, 3.0)) * 0.25);
-		vec3 fall = vec3(0.012, 0.02, 0.03) + light * (0.16 + 0.75 * streaks * streaks) * (0.55 + 0.45 * edge);
+		vec3 fall = vec3(0.012, 0.02, 0.03) + light * (0.05 + 1.1 * streaks * streaks * streaks) * (0.55 + 0.45 * edge);
 		float foam = smoothstep(0.0, -0.25, place.y) * smoothstep(-1.4, -0.3, place.y);
 		fall += light * foam * smoothstep(0.45, 0.8, streaks) * 0.35;
 

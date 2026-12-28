@@ -1,12 +1,14 @@
 /** Draws the timeline on a canvas. */
 import type { TempoMap, LevelObject } from '#lib/level/index.ts';
 import { peaksPerSecond, type Section } from './media';
+import type { SpectrogramTile } from './spectrogram/spectrogramPicture';
 import type { Item, TimelineModel } from './timelineModel';
 
 export const labelWidth = 120;
 export const rulerHeight = 26;
 export const waveHeight = 44;
-export const lanesTop = rulerHeight + waveHeight;
+export const waveBottom = rulerHeight + waveHeight;
+export const spectrogramHeight = 88;
 /** The share of the view that lies before the cursor. */
 const cursorShare = 0.3;
 const itemSizes = { smallest: 14, largest: 22 };
@@ -21,6 +23,8 @@ export interface View {
 	/** Pixels per second. */
 	zoom: number;
 	cursorSeconds: number;
+	/** Below the ruler, the waveform and the spectrogram if there is one. */
+	lanesTop: number;
 	laneHeight: number;
 	snap: number;
 	tempo: TempoMap;
@@ -56,7 +60,7 @@ export interface Box {
 export function itemBox(view: View, item: Item): Box {
 	const itemSize = itemSizeOf(view);
 	const left = xOfBeat(view, item.beat);
-	const top = lanesTop + item.lane * view.laneHeight;
+	const top = view.lanesTop + item.lane * view.laneHeight;
 	let right = left + itemSize / 2;
 	let bottom = top + view.laneHeight;
 	if (item.glyph === 'wall' || item.glyph === 'light') {
@@ -80,7 +84,7 @@ export function itemsInside(view: View, model: TimelineModel, area: Box): LevelO
 	return model.items
 		.filter((item) => {
 			const x = xOfBeat(view, item.beat);
-			const y = lanesTop + (item.lane + 0.5) * view.laneHeight;
+			const y = view.lanesTop + (item.lane + 0.5) * view.laneHeight;
 			return x >= area.left && x <= area.right && y >= area.top && y <= area.bottom;
 		})
 		.map((item) => item.object);
@@ -154,6 +158,21 @@ function drawWave(context: CanvasRenderingContext2D, view: View, peaks: Float32A
 	}
 }
 
+/** Tiles end on whole pixels, so that no line shows between them. */
+function drawSpectrogram(
+	context: CanvasRenderingContext2D,
+	view: View,
+	tiles: SpectrogramTile[]
+): void {
+	for (const { picture, startSeconds, endSeconds } of tiles) {
+		const left = Math.round(xOfSeconds(view, startSeconds));
+		const right = Math.round(xOfSeconds(view, endSeconds));
+		if (right > labelWidth && left < view.width) {
+			context.drawImage(picture, left, waveBottom, right - left, view.lanesTop - waveBottom);
+		}
+	}
+}
+
 const arrows = [
 	[0, -1],
 	[0, 1],
@@ -201,8 +220,8 @@ function drawBomb(context: CanvasRenderingContext2D, item: Item, { x, y, size }:
 
 function drawArc(context: CanvasRenderingContext2D, view: View, item: Item): void {
 	const [from, to] = [xOfBeat(view, item.beat), xOfBeat(view, item.endBeat)];
-	const top = lanesTop + (item.lane + 0.5) * view.laneHeight;
-	const bottom = lanesTop + (item.lanes + 0.5) * view.laneHeight;
+	const top = view.lanesTop + (item.lane + 0.5) * view.laneHeight;
+	const bottom = view.lanesTop + (item.lanes + 0.5) * view.laneHeight;
 	context.beginPath();
 	context.moveTo(from, top);
 	context.bezierCurveTo((from + to) / 2, top - 8, (from + to) / 2, bottom - 8, to, bottom);
@@ -258,7 +277,7 @@ function drawWall(context: CanvasRenderingContext2D, view: View, item: Item): vo
 
 function drawLight(context: CanvasRenderingContext2D, view: View, item: Item): void {
 	const left = xOfBeat(view, item.beat);
-	const top = lanesTop + item.lane * view.laneHeight + 3;
+	const top = view.lanesTop + item.lane * view.laneHeight + 3;
 	const height = view.laneHeight - 6;
 	const width = Math.max(8, xOfBeat(view, item.endBeat) - left);
 	context.globalAlpha = Math.min(1, 0.35 + item.brightness * 0.6);
@@ -292,7 +311,7 @@ function drawLight(context: CanvasRenderingContext2D, view: View, item: Item): v
 
 function drawItem(context: CanvasRenderingContext2D, view: View, item: Item): void {
 	const x = xOfBeat(view, item.beat);
-	const y = lanesTop + (item.lane + 0.5) * view.laneHeight;
+	const y = view.lanesTop + (item.lane + 0.5) * view.laneHeight;
 	const size = itemSizeOf(view);
 	if (item.glyph === 'note') {
 		drawNote(context, item, { x, y, size });
@@ -334,6 +353,8 @@ export interface Scene {
 	model: TimelineModel;
 	selection: ReadonlySet<LevelObject>;
 	peaks: Float32Array | undefined;
+	/** Empty while it is hidden or not worked out yet. */
+	spectrogram: SpectrogramTile[];
 	sections: Section[];
 	span: { firstSeconds: number; endSeconds: number } | undefined;
 	/** The box being dragged to select. */
@@ -343,7 +364,7 @@ export interface Scene {
 }
 
 /** The first and the last lane in sight. */
-function shownLanes({ scrollTop, shownHeight, laneHeight }: View): [number, number] {
+function shownLanes({ scrollTop, shownHeight, lanesTop, laneHeight }: View): [number, number] {
 	const laneAt = (y: number) => Math.floor((y - lanesTop) / laneHeight);
 	return [laneAt(scrollTop), laneAt(scrollTop + shownHeight)];
 }
@@ -418,10 +439,14 @@ function drawLabels(context: CanvasRenderingContext2D, scene: Scene): void {
 	context.fillStyle = '#a3a8c9';
 	context.fillText('Beat', 8, 16);
 	context.fillText('Song', 8, rulerHeight + waveHeight / 2 + 4);
+	if (view.lanesTop > waveBottom) {
+		context.fillText('High', 8, waveBottom + 14);
+		context.fillText('Low', 8, view.lanesTop - 6);
+	}
 	const [firstLane, lastLane] = shownLanes(view);
 	const end = Math.min(model.labels.length, lastLane + 1);
 	for (let lane = Math.max(0, firstLane); lane < end; lane++) {
-		const top = lanesTop + lane * view.laneHeight;
+		const top = view.lanesTop + lane * view.laneHeight;
 		context.fillStyle = '#a3a8c9';
 		if (lane === hoveredLane) {
 			context.fillStyle = '#2e3355';
@@ -436,12 +461,13 @@ function drawLabels(context: CanvasRenderingContext2D, scene: Scene): void {
 
 /** The canvas covers what is in sight, however many lanes there are. */
 export function drawTimeline(context: CanvasRenderingContext2D, scene: Scene): void {
-	const { view, peaks, area } = scene;
+	const { view, peaks, spectrogram, area } = scene;
 	context.clearRect(0, 0, view.width, view.shownHeight);
 	context.save();
 	context.translate(0, -view.scrollTop);
 	context.font = '11px system-ui, sans-serif';
 	drawBackground(context, view);
+	drawSpectrogram(context, view, spectrogram);
 	drawGridLines(context, view);
 	if (peaks !== undefined) {
 		drawWave(context, view, peaks);

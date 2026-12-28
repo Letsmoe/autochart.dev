@@ -9,6 +9,7 @@ import {
 	EventMotions,
 	type LampMove,
 	type LaserMotion,
+	type PendulumMotion,
 	type RingSet,
 	type SpinMotion,
 	type StageMotions,
@@ -47,6 +48,10 @@ class LevelMotions implements StageMotions {
 
 	swayShare(sway: SwayMotion): number {
 		return this.motions.swayShare(sway, this.clock.seconds);
+	}
+
+	pendulumAngle(pendulum: PendulumMotion): number {
+		return this.motions.pendulumAngle(pendulum, this.clock.seconds);
 	}
 
 	lampTurn(group: number, lamp: number, axis: Axis): number | undefined {

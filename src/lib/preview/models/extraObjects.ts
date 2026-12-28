@@ -1,6 +1,5 @@
 /** Arcs, chains, bombs and walls, travelling with the notes. */
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Beatmap, TempoMap } from '#lib/level/index.ts';
 import { arcPoint } from '../arcCurve';
 import {
@@ -8,6 +7,7 @@ import {
 	cellX,
 	cutTurn,
 	directionOf,
+	jumpShare,
 	laneWidth,
 	moveInSeconds,
 	noteZ,
@@ -27,13 +27,12 @@ import {
 } from '../timeline';
 import { ArcMaterial } from './arcMaterial';
 import { frontLayer } from './look';
+import type { NoteModels } from './noteModels';
+import { bombGeometry } from './noteShapes';
+import { turnToEyes } from './noteFacing';
 import { WallMaterial } from './wallMaterial';
 
 const arcSteps = 32;
-const arcCorners = 5;
-const arcRadius = 0.05;
-/** Of an arc's radius per metre away, so that it stays some four pixels wide. */
-const arcWidening = 0.0025;
 // Walls and arcs slide past the player before they are gone.
 const leavesAfterSeconds = 0.3;
 const wallTop = 3.1;
@@ -42,67 +41,60 @@ const maxLinks = 31;
 
 interface Extra {
 	object: THREE.Object3D;
-	pose(seconds: number, jump: Jump): void;
+	pose(seconds: number, jump: Jump, eyes: THREE.Vector3 | undefined): void;
 }
 
-/** A ball with spikes all around. */
-function bombGeometry(): THREE.BufferGeometry {
-	const geometry = new THREE.IcosahedronGeometry(0.17, 1);
-	const positions = geometry.getAttribute('position');
-	const corners = new THREE.IcosahedronGeometry(1, 0).getAttribute('position');
-	const spikes = Array.from({ length: corners.count }, (_, index) =>
-		new THREE.Vector3().fromBufferAttribute(corners, index).normalize()
-	);
-	const point = new THREE.Vector3();
-	for (let index = 0; index < positions.count; index++) {
-		point.fromBufferAttribute(positions, index);
-		const direction = point.clone().normalize();
-		if (spikes.some((spike) => spike.dot(direction) > 0.999)) {
-			point.multiplyScalar(1.55);
-		}
-		positions.setXYZ(index, point.x, point.y, point.z);
-	}
-	geometry.computeVertexNormals();
-	return geometry;
-}
-
+/** A strip with two corners for every step, one to each side of the arc. */
 function arcGeometry(): THREE.BufferGeometry {
 	const corners: number[] = [];
-	for (let quad = 0; quad < arcSteps * arcCorners; quad++) {
-		const step = Math.floor(quad / arcCorners);
-		const here = quad;
-		const beside = step * arcCorners + ((quad + 1) % arcCorners);
-		corners.push(here, beside, here + arcCorners, beside, beside + arcCorners, here + arcCorners);
+	for (let step = 0; step < arcSteps; step++) {
+		const first = step * 2;
+		corners.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
 	}
 	const geometry = new THREE.BufferGeometry();
-	const vertices = new Float32Array((arcSteps + 1) * arcCorners * 3);
-	geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+	const count = (arcSteps + 1) * 2;
+	const sizes = { position: 3, way: 3, place: 3 };
+	for (const [name, size] of Object.entries(sizes)) {
+		geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * size), size));
+	}
 	geometry.setIndex(corners);
 	return geometry;
 }
 
-/** Bends the tube along the arc; what the saber has followed already is gathered at the cutting place. */
+/** For how long arcs are drawn past the cutting place, which takes them out of the player's view. */
+const arcPassingSeconds = 0.15;
+
+/** Bends the strip along the arc. */
 function poseArc(mesh: THREE.Mesh, timed: TimedArc, seconds: number, jump: Jump): void {
-	const positions = mesh.geometry.getAttribute('position');
+	const { position, way, place } = mesh.geometry.attributes;
 	const length = Math.max(0.001, timed.endSeconds - timed.seconds);
-	const firstShare = Math.min(1, Math.max(0, (seconds - timed.seconds) / length));
-	for (let vertex = 0; vertex < positions.count; vertex++) {
-		const step = Math.floor(vertex / arcCorners);
-		const angle = ((vertex % arcCorners) / arcCorners) * Math.PI * 2;
-		const share = firstShare + ((1 - firstShare) * step) / arcSteps;
-		const until = Math.max(0, timed.seconds + share * length - seconds);
-		const point = arcPoint(timed.arc, share);
-		const height = risenHeight(point.y, until, jump);
-		const z = noteZ(until, jump);
-		const radius = Math.max(arcRadius, Math.abs(z) * arcWidening);
-		positions.setXYZ(
-			vertex,
-			point.x + Math.cos(angle) * radius,
-			height + Math.sin(angle) * radius,
-			z
-		);
-	}
-	positions.needsUpdate = true;
+	const firstShare = Math.min(
+		1,
+		Math.max(0, (seconds - arcPassingSeconds - timed.seconds) / length)
+	);
+	const shareOf = (step: number) => firstShare + ((1 - firstShare) * step) / arcSteps;
+	const points = Array.from({ length: arcSteps + 1 }, (_, step) => {
+		const share = shareOf(step);
+		const until = timed.seconds + share * length - seconds;
+		const { x, y } = arcPoint(timed.arc, share);
+		return new THREE.Vector3(x, y, noteZ(until, jump));
+	});
+	const whole = (1 - firstShare) * length * jump.speed;
+	const heading = new THREE.Vector3();
+	points.forEach((point, step) => {
+		const before = points[Math.max(0, step - 1)];
+		const after = points[Math.min(arcSteps, step + 1)];
+		heading.subVectors(after, before);
+		const metres = shareOf(step) * length * jump.speed;
+		const fromEnd = (Math.min(step, arcSteps - step) / arcSteps) * whole;
+		[-1, 1].forEach((side, corner) => {
+			const index = step * 2 + corner;
+			position.setXYZ(index, point.x, point.y, point.z);
+			way.setXYZ(index, heading.x, heading.y, heading.z);
+			place.setXYZ(index, side, metres, fromEnd);
+		});
+	});
+	[position, way, place].forEach((attribute) => (attribute.needsUpdate = true));
 }
 
 function poseWall(object: THREE.Object3D, timed: TimedWall, seconds: number, jump: Jump): void {
@@ -145,31 +137,34 @@ function placeLinks(links: THREE.Object3D[], timed: TimedChain): void {
 export class ExtraObjects {
 	readonly object = new THREE.Group();
 	private bomb = bombGeometry();
-	private bombMaterial = new THREE.MeshStandardMaterial({
-		color: 0x6b7285,
-		metalness: 0.6,
-		roughness: 0.35,
-		emissive: 0x2b3042,
+	private bombMaterial = new THREE.MeshLambertMaterial({
+		color: 0x08090b,
 		flatShading: true
 	});
-	private link = new RoundedBoxGeometry(0.38, 0.11, 0.38, 3, 0.04);
-	private linkMaterials = { left: this.linkMaterial(), right: this.linkMaterial() };
 	private arcMaterials = { left: new ArcMaterial(), right: new ArcMaterial() };
 	private wall = new THREE.BoxGeometry(1, 1, 1);
 	private wallMaterial = new WallMaterial();
 	private shown = new Map<object, Extra>();
 
+	/** Links look like the notes they follow. */
+	constructor(private readonly notes: NoteModels) {}
+
 	setColors(saberLeft: string, saberRight: string, wallColor: string): void {
 		const colors: Record<Hand, string> = { left: saberLeft, right: saberRight };
 		for (const hand of ['left', 'right'] as const) {
-			this.linkMaterials[hand].color.set(colors[hand]);
-			this.linkMaterials[hand].emissive.set(colors[hand]);
 			this.arcMaterials[hand].setColor(colors[hand]);
 		}
 		this.wallMaterial.setColor(wallColor);
 	}
 
-	pose(beatmap: Beatmap, tempo: TempoMap, seconds: number, jump: Jump): void {
+	/** `eyes` are what notes and their links turn to; undefined leaves them straight. */
+	pose(
+		beatmap: Beatmap,
+		tempo: TempoMap,
+		seconds: number,
+		jump: Jump,
+		eyes: THREE.Vector3 | undefined
+	): void {
 		const visibleUntil = seconds + jump.halfSeconds + moveInSeconds;
 		const kept = new Set<object>();
 		const show = <Timed extends { seconds: number }>(
@@ -183,7 +178,7 @@ export class ExtraObjects {
 				}
 				if (endOf(item) > seconds) {
 					kept.add(item);
-					this.extraOf(item, () => create(item)).pose(seconds, jump);
+					this.extraOf(item, () => create(item)).pose(seconds, jump, eyes);
 				}
 			}
 		};
@@ -199,7 +194,7 @@ export class ExtraObjects {
 		);
 		show(
 			timedArcs(beatmap.arcs, tempo),
-			(item) => item.endSeconds,
+			(item) => item.endSeconds + arcPassingSeconds,
 			(item) => this.arcExtra(item)
 		);
 		show(
@@ -212,13 +207,8 @@ export class ExtraObjects {
 
 	dispose(): void {
 		this.hideAllBut(new Set());
-		const materials = [
-			this.bombMaterial,
-			...Object.values(this.linkMaterials),
-			...Object.values(this.arcMaterials),
-			this.wallMaterial
-		];
-		[this.bomb, this.link, this.wall, ...materials].forEach((resource) => resource.dispose());
+		const materials = [this.bombMaterial, ...Object.values(this.arcMaterials), this.wallMaterial];
+		[this.bomb, this.wall, ...materials].forEach((resource) => resource.dispose());
 	}
 
 	private hideAllBut(kept: Set<object>): void {
@@ -259,13 +249,14 @@ export class ExtraObjects {
 		const object = new THREE.Group();
 		const linkCount = Math.min(maxLinks, Math.max(0, timed.chain.slices - 1));
 		for (let index = 0; index < linkCount; index++) {
-			object.add(new THREE.Mesh(this.link, this.linkMaterials[timed.hand]));
+			object.add(this.notes.link(timed.hand));
 		}
 		placeLinks(object.children, timed);
 		const { x, y } = timed.chain;
-		const pose = (seconds: number, jump: Jump) => {
+		const pose = (seconds: number, jump: Jump, eyes: THREE.Vector3 | undefined) => {
 			const until = timed.seconds - seconds;
 			object.position.set(cellX(x), risenHeight(cellHeight(y), until, jump), noteZ(until, jump));
+			turnToEyes(object, 0, eyes, jumpShare(until, jump));
 		};
 		return { object, pose };
 	}
@@ -285,13 +276,5 @@ export class ExtraObjects {
 		// Lights and walls are drawn in one go; this puts the walls last
 		object.renderOrder = 1;
 		return { object, pose: (seconds, jump) => poseWall(object, timed, seconds, jump) };
-	}
-
-	private linkMaterial(): THREE.MeshStandardMaterial {
-		return new THREE.MeshStandardMaterial({
-			emissiveIntensity: 0.4,
-			metalness: 0.4,
-			roughness: 0.4
-		});
 	}
 }

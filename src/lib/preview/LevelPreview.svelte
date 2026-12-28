@@ -65,6 +65,10 @@
 		if (level === undefined) return undefined;
 		return previewContent(level, chosenDifficulty(level, difficulty));
 	});
+	let song = $derived.by(() => {
+		if (level === undefined) return undefined;
+		return songOf(level);
+	});
 	let noteSeconds = $derived.by(() => {
 		if (content === undefined) return [];
 		const { beatmap, beatsPerMinute } = content;
@@ -178,6 +182,7 @@
 	{#if content !== undefined}
 		<PreviewCanvas
 			{content}
+			{song}
 			seconds={playback.seconds}
 			playing={playback.playing}
 			cameraMode={cameraMode as CameraMode}

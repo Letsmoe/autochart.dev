@@ -3,6 +3,7 @@
 	import ArrowUUpLeftIcon from 'phosphor-svelte/lib/ArrowUUpLeftIcon';
 	import ArrowUUpRightIcon from 'phosphor-svelte/lib/ArrowUUpRightIcon';
 	import ClipboardIcon from 'phosphor-svelte/lib/ClipboardIcon';
+	import EqualizerIcon from 'phosphor-svelte/lib/EqualizerIcon';
 	import KeyboardIcon from 'phosphor-svelte/lib/KeyboardIcon';
 	import MinusIcon from 'phosphor-svelte/lib/MinusIcon';
 	import PauseIcon from 'phosphor-svelte/lib/PauseIcon';
@@ -19,7 +20,8 @@
 		keyboard: KeyboardIcon,
 		minus: MinusIcon,
 		plus: PlusIcon,
-		paste: ClipboardIcon
+		paste: ClipboardIcon,
+		spectrogram: EqualizerIcon
 	};
 	const filledIcons = ['play', 'pause'];
 
@@ -57,7 +59,7 @@
 		'glow press flex shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 disabled:cursor-default disabled:opacity-35',
 		main
 			? 'size-11 rounded-full bg-linear-to-b from-[#1691ff] to-hand-right-strong text-white shadow-[0_0_18px_rgb(22_145_255/0.45)] hover:brightness-120'
-			: 'min-h-8 min-w-8 rounded-md px-1 text-muted enabled:hover:bg-raised enabled:hover:text-ink'
+			: 'min-h-8 min-w-8 rounded-md px-1 text-muted enabled:hover:bg-raised enabled:hover:text-ink aria-pressed:bg-raised aria-pressed:text-ink'
 	]}
 >
 	<Icon {weight} class="size-5" aria-hidden="true" />

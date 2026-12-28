@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { MotionEvent } from './motion';
-import { EventMotions, steadyRate, type LaserMotion, type RingSet } from './stageMotions';
+import {
+	EventMotions,
+	steadyRate,
+	type LaserMotion,
+	type PendulumMotion,
+	type RingSet
+} from './stageMotions';
 
 const rings: RingSet = {
 	path: 'Environment.[]Rings',
@@ -43,6 +49,30 @@ describe('rings', () => {
 		const motions = motionsOf({ 9: zooms });
 		expect(motions.ringStep(rings, 29)).toBeCloseTo(1, 3);
 		expect(motions.ringStep(rings, 60)).toBeCloseTo(3, 3);
+	});
+});
+
+describe('pendulums', () => {
+	const first: PendulumMotion = { event: 12, sign: 1, degrees: 40, behind: 0 };
+	const motions = motionsOf({ 12: [{ seconds: 1, value: 3 }] });
+
+	it('swing within their range, once in 18 seconds for every step of speed', () => {
+		const angles = Array.from({ length: 200 }, (_, step) =>
+			motions.pendulumAngle(first, 2 + step * 0.05)
+		);
+		expect(Math.max(...angles)).toBeCloseTo(40, 1);
+		expect(Math.min(...angles)).toBeCloseTo(-40, 1);
+		expect(motions.pendulumAngle(first, 8)).toBeCloseTo(motions.pendulumAngle(first, 2), 6);
+	});
+
+	it('follow the one before them and mirror the other side', () => {
+		const second = { ...first, behind: 15 };
+		expect(motions.pendulumAngle(second, 3.25)).toBeCloseTo(motions.pendulumAngle(first, 3), 6);
+		expect(motions.pendulumAngle({ ...first, sign: -1 }, 3)).toBe(-motions.pendulumAngle(first, 3));
+	});
+
+	it('rest level before the first event', () => {
+		expect(motions.pendulumAngle(first, 0.5)).toBe(0);
 	});
 });
 

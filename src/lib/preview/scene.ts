@@ -23,15 +23,19 @@ import { HighlightedLights, type LightName } from './lights/highlightedLights';
 import { MomentLights } from './lights/showLights';
 import type { StageLights } from './lights/stageLights';
 import { PreviewLights } from './previewLights';
+import { AirDust } from './models/airDust';
 import { CutEffects } from './models/cutEffects';
 import { ElementModels } from './models/elementModels';
 import { ExtraObjects } from './models/extraObjects';
+import { setFloors } from './models/floorMirror';
 import { bloom, darkness, frontLayer } from './models/look';
+import { tumble, turnToEyes } from './models/noteFacing';
 import { NoteModels } from './models/noteModels';
 import {
 	cellHeight,
 	cellX,
 	jumpOf,
+	jumpShare,
 	moveInSeconds,
 	noteTurn,
 	noteZ,
@@ -42,6 +46,7 @@ import { passingSeconds, Replay } from './replay';
 import { cutsOf, swingsOf, type Swing } from './saberMotion';
 import { SaberPair } from './saberPair';
 import { ShapedStage } from './shapedStage';
+import { MusicBars } from './songBars';
 import { stageInfo } from './stages/catalog';
 import { createDarkStage, createStage } from './stages/createStage';
 import type { StageModel } from './stages/stageModel';
@@ -57,6 +62,7 @@ import {
 } from './timeline';
 import { ViewControls, type CanvasPoint } from './viewControls';
 import { pointUnder, roomOf } from './viewPivot';
+import { whiteToneMapping } from './whiteToneMapping';
 import { WorkLight } from './workLight';
 
 /** `eyes` are those of whoever played the shown recording. */
@@ -66,6 +72,8 @@ export type Quality = 'low' | 'medium' | 'high';
 const cameraPosition = new THREE.Vector3(0, 1.85, 1.55);
 /** Close to where the notes are cut. */
 const cameraTarget = new THREE.Vector3(0, 1.51, -1.6);
+/** Where the eyes of whoever plays are without a recording. */
+const playerEyes = new THREE.Vector3(0, 1.75, 0.3);
 const editingLeadSeconds = 0.001;
 /** What the way from beats to seconds and back may lose. */
 const beatTolerance = 1e-4;
@@ -105,7 +113,8 @@ export class PreviewScene {
 	private workLight = new WorkLight();
 	private environment: THREE.Texture;
 	private models = new NoteModels();
-	private extras = new ExtraObjects();
+	private extras = new ExtraObjects(this.models);
+	private dust = new AirDust();
 	private elements = new ElementModels(() => this.renderIfStill());
 	private shapedStage = new ShapedStage();
 	private elementTool: ElementTool | undefined;
@@ -118,6 +127,8 @@ export class PreviewScene {
 	/** What is left while the level hides its stage. */
 	private darkStage = createDarkStage();
 	private stageName = '';
+	private song: Uint8Array | undefined;
+	private musicBars = new MusicBars(() => this.renderIfStill());
 	private stageRequest = 0;
 	private content: PreviewContent | null = null;
 	private handNotes: PerHand<TimedNote[]> = { left: [], right: [] };
@@ -150,7 +161,7 @@ export class PreviewScene {
 		private calm: boolean
 	) {
 		this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-		this.renderer.toneMapping = THREE.NeutralToneMapping;
+		this.renderer.toneMapping = whiteToneMapping();
 		const surroundings = new THREE.PMREMGenerator(this.renderer);
 		this.environment = surroundings.fromScene(new RoomEnvironment(), 0.04).texture;
 		surroundings.dispose();
@@ -181,6 +192,12 @@ export class PreviewScene {
 		this.elements.setShow(content.show);
 		this.sabers.choose(content.saber, () => this.renderIfStill());
 		this.showStage(content.environmentName);
+	}
+
+	/** What moves the bars of the stage, if it has any. */
+	setSong(song: Uint8Array | undefined): void {
+		this.song = song;
+		this.followSong();
 	}
 
 	/** Shows how somebody played the content; without a recording, how it could be played. */
@@ -258,6 +275,7 @@ export class PreviewScene {
 		// Narrow views keep the whole grid in sight.
 		this.camera.fov = Math.min(100, fieldOfView * Math.max(1, 1.5 / this.camera.aspect));
 		this.camera.updateProjectionMatrix();
+		this.dust.resize(height, this.camera.fov, this.renderer.getPixelRatio());
 		this.render(this.seconds);
 	}
 
@@ -295,11 +313,13 @@ export class PreviewScene {
 		const content = this.content;
 		const tempo = tempoOf(content.beatsPerMinute, content.beatmap.bpmEvents);
 		const jump = jumpOf(content.noteJumpSpeed, content.noteJumpOffset, content.beatsPerMinute);
-		this.poseNotes(seconds, jump);
-		this.extras.pose(content.beatmap, tempo, seconds, jump);
+		const eyes = this.eyesAt(seconds);
+		this.poseNotes(seconds, jump, eyes);
+		this.extras.pose(content.beatmap, tempo, seconds, jump, eyes);
 		this.poseStage(seconds);
-		this.cutEffects.pose(this.cuts, seconds);
+		this.cutEffects.pose(this.cuts, { seconds, jump, eyes });
 		this.sabers.pose(seconds);
+		this.dust.pose(seconds);
 		const played = [this.cutEffects.object, ...this.sabers.objects];
 		played.forEach((object) => (object.visible = !this.editing));
 		this.draw();
@@ -327,6 +347,8 @@ export class PreviewScene {
 		this.elements.dispose();
 		this.shapedStage.dispose();
 		this.sabers.dispose();
+		this.musicBars.stop();
+		this.dust.dispose();
 		this.extras.dispose();
 		this.models.dispose();
 		this.environment.dispose();
@@ -414,7 +436,7 @@ export class PreviewScene {
 		key.position.set(0.5, 4, 5);
 		this.scene.add(ambient, key, this.extras.object, this.cutEffects.object);
 		this.scene.add(...this.sabers.objects, this.elements.object, this.darkStage.object);
-		this.scene.add(this.shapedStage.object, this.workLight.object);
+		this.scene.add(this.shapedStage.object, this.workLight.object, this.dust.object);
 	}
 
 	private async useGizmo(): Promise<void> {
@@ -465,8 +487,28 @@ export class PreviewScene {
 		this.stage = stage;
 		layerLights(stage.object);
 		this.scene.add(stage.object);
+		this.followSong();
 		this.render(this.seconds);
 		this.onstage?.();
+	}
+
+	/** Reading a song takes work, so it is only done for stages that show it. */
+	private followSong(): void {
+		if (this.stage?.moveBars === undefined || this.calm) {
+			this.musicBars.use(undefined);
+			return;
+		}
+		this.musicBars.use(this.song);
+	}
+
+	/** The dark stage has no polished parts. */
+	private poseFloors(brightness: number): void {
+		let places: THREE.Vector4[] = [];
+		if (brightness > 0 && this.stage?.floors !== undefined) {
+			places = this.stage.floors;
+		}
+		setFloors(places);
+		this.models.showImages();
 	}
 
 	private poseRoom(): void {
@@ -496,6 +538,7 @@ export class PreviewScene {
 		const brightness = this.poseElements(this.content, lights, tempo, beat);
 		this.darkStage.object.visible = brightness === 0;
 		this.workLight.poseFloor(brightness > 0);
+		this.poseFloors(brightness);
 		// Loads after everything else, which can be seen and edited meanwhile
 		if (this.stage !== null) {
 			this.poseStageModel(this.stage, lights, brightness);
@@ -507,6 +550,7 @@ export class PreviewScene {
 	private poseStageModel(stage: StageModel, lights: StageLights, brightness: number): void {
 		stage.object.visible = brightness > 0;
 		if (brightness > 0) {
+			stage.moveBars?.(this.musicBars.at(this.seconds));
 			this.shapedStage.pose(stage, new DimmedLights(lights, brightness), this.elements.player);
 			this.air.add(stage.airLight);
 		}
@@ -579,7 +623,19 @@ export class PreviewScene {
 		}
 	}
 
-	private poseNotes(seconds: number, jump: Jump): void {
+	/** What notes turn to. They stand straight in the grid while it is edited. */
+	private eyesAt(seconds: number): THREE.Vector3 | undefined {
+		if (this.editing) {
+			return undefined;
+		}
+		if (this.replay === undefined) {
+			return playerEyes;
+		}
+		const { x, y, z } = this.replay.headAt(seconds).position;
+		return new THREE.Vector3(x, y, z);
+	}
+
+	private poseNotes(seconds: number, jump: Jump, eyes: THREE.Vector3 | undefined): void {
 		const until = seconds + jump.halfSeconds + moveInSeconds;
 		const visible = new Set(this.notesBetween(seconds, until));
 		for (const timed of this.shownNotes.keys()) {
@@ -587,7 +643,7 @@ export class PreviewScene {
 				this.hideNote(timed);
 			}
 		}
-		visible.forEach((timed) => this.poseNote(timed, timed.seconds - seconds, jump));
+		visible.forEach((timed) => this.poseNote(timed, timed.seconds - seconds, jump, eyes));
 	}
 
 	/** Notes that are neither cut nor past at `seconds`. */
@@ -609,7 +665,12 @@ export class PreviewScene {
 		}
 	}
 
-	private poseNote(timed: TimedNote, secondsUntilHit: number, jump: Jump): void {
+	private poseNote(
+		timed: TimedNote,
+		secondsUntilHit: number,
+		jump: Jump,
+		eyes: THREE.Vector3 | undefined
+	): void {
 		let object = this.shownNotes.get(timed);
 		if (object === undefined) {
 			object = this.models.note(timed.hand, timed.note.direction);
@@ -622,6 +683,11 @@ export class PreviewScene {
 			risenHeight(cellHeight(y), secondsUntilHit, jump),
 			noteZ(secondsUntilHit, jump)
 		);
-		object.rotation.z = noteTurn(direction, angleOffset, secondsUntilHit, jump);
+		const turn = noteTurn(direction, angleOffset, secondsUntilHit, jump);
+		const share = jumpShare(secondsUntilHit, jump);
+		turnToEyes(object, turn, eyes, share);
+		if (eyes !== undefined) {
+			tumble(object, timed, share);
+		}
 	}
 }

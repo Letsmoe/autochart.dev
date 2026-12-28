@@ -20,6 +20,8 @@ interface Flat {
 }
 
 export interface Swing extends NetworkSwing {
+	/** How long before its moment the note was cut; missing where that is not known. */
+	early?: number;
 	/** An arc from this swing's note to the next one's. */
 	arc?: TimedArc;
 }

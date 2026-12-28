@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { SaberMesh } from '#lib/sabers/model.ts';
 import { type Point, type SaberMovement, SaberPath, type SaberPose } from '../saberMotion';
 import type { Hand } from '../timeline';
+import { frontLayer } from './look';
 import { SaberMeshModel } from './saberMesh';
 
 const bladeLength = 1;
@@ -63,6 +64,7 @@ export class SaberModel {
 	constructor(hand: Hand) {
 		this.path = new SaberPath([], [], hand);
 		this.trail.frustumCulled = false;
+		this.trail.layers.set(frontLayer);
 		this.object.add(this.saber, this.trail);
 	}
 

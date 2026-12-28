@@ -76,6 +76,17 @@ export interface SwayMotion extends EventMotion {
 	start: number;
 }
 
+/** Swings like a pendulum, evenly up and down. Lasers that swing with the same events share their chance. */
+export interface PendulumMotion {
+	event: number;
+	/** -1 for the side that mirrors the other. */
+	sign: number;
+	/** How far it swings to either way. */
+	degrees: number;
+	/** How far it is behind the first of its row, in degrees of a full swing. */
+	behind: number;
+}
+
 /** What a group's events say about a lamp's place: the event's own value and the lamp's share of the spread. */
 export interface LampMove {
 	distance: number;
@@ -93,6 +104,8 @@ export interface StageMotions {
 	spinAngle(spin: SpinMotion): number;
 	/** How far from one end of its way to the other, from 0 to 1. */
 	swayShare(sway: SwayMotion): number;
+	/** In degrees. */
+	pendulumAngle(pendulum: PendulumMotion): number;
 	/** In degrees; undefined before the first event, while the lamp is as the stage has it. */
 	lampTurn(group: number, lamp: number, axis: Axis): number | undefined;
 	lampMove(group: number, lamp: number, axis: Axis): LampMove | undefined;
@@ -224,6 +237,16 @@ export class EventMotions {
 		return Math.sin(phase) / 2 + 0.5;
 	}
 
+	pendulumAngle({ event, sign, degrees, behind }: PendulumMotion, seconds: number): number {
+		const latest = latestOf(this.eventsOf(event), seconds);
+		if (latest === undefined || latest.value === 0) {
+			return 0;
+		}
+		const from = chance(latest.seconds, sharedSalt) * fullTurn;
+		const swung = latest.value * degreesPerValue * (seconds - latest.seconds);
+		return sign * degrees * Math.sin(((from + swung - behind) * Math.PI) / (fullTurn / 2));
+	}
+
 	/** Undefined while the lasers turn by chance. */
 	private alignedOffset(laser: LaserMotion, seconds: number): number | undefined {
 		if (laser.alignedBy !== undefined) {
@@ -269,6 +292,10 @@ export class IdleMotions implements StageMotions {
 
 	swayShare(sway: SwayMotion): number {
 		return this.motions.swayShare(sway, this.clock.seconds);
+	}
+
+	pendulumAngle(pendulum: PendulumMotion): number {
+		return this.motions.pendulumAngle(pendulum, this.clock.seconds);
 	}
 
 	lampTurn(): undefined {

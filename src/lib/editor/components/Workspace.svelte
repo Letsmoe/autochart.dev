@@ -365,6 +365,7 @@
 				bind:this={preview}
 				highlighted={highlightOf(editor.hoveredTrack)}
 				content={editor.content}
+				{song}
 				seconds={editor.playback.seconds}
 				playing={editor.playback.playing}
 				cameraMode={cameraMode as CameraMode}
