@@ -57,8 +57,11 @@ export interface StageNode {
 
 /** How a solid part takes light. */
 export interface StageLook {
-	/** `glow` is only light, `lit` is solid with a light on it, `bars` follow the music in the game. */
-	kind: 'solid' | 'lit' | 'glow' | 'mirror' | 'bars';
+	/**
+	 * `glow` is only light, `lit` is solid with a light on it, `bars` follow the music in the game. `water` flows
+	 * towards the player and down where it is below the floor.
+	 */
+	kind: 'solid' | 'lit' | 'glow' | 'mirror' | 'bars' | 'water' | 'cloud';
 	color: Triple;
 	matt: number;
 	gloss: number;
@@ -94,6 +97,13 @@ export interface StageAir {
 	skyLights?: [number, number][];
 }
 
+/** Still enough to mirror the lamps, at the height of the floor. */
+export interface StageWater {
+	halfWidth: number;
+	from: number;
+	to: number;
+}
+
 export interface StageTable {
 	environment: string;
 	air: StageAir;
@@ -117,6 +127,7 @@ export interface StageTable {
 	/** [node, source, name of the picture, place (3), turn (4), width, height, strength, 1 if it faces the viewer] */
 	glows: [number, number, string, ...number[]][];
 	directional: DirectionalLamp[];
+	water?: StageWater;
 }
 
 const tables = import.meta.glob<StageTable>('./measured/*.json', { import: 'default' });
