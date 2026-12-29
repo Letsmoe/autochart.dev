@@ -134,7 +134,7 @@ export const tourSteps: TourStep[] = [
 	{
 		id: 'tabs',
 		title: 'Difficulties and stage',
-		targets: ['panels'],
+		targets: ['panels', 'panel-bar'],
 		text: [
 			'Open Difficulties to generate easier and harder versions, then Stage to choose where it is played.'
 		],

@@ -97,12 +97,15 @@ async function dropOutdated(cache: Cache | undefined, files: ListedFile[]): Prom
 	await Promise.all(outdated.map((request) => cache.delete(request)));
 }
 
+/** Those `isWanted` turns down stay in the cache if they are there. */
 export async function loadFiles(
-	files: ListedFile[],
+	listed: ListedFile[],
+	isWanted: (name: string) => boolean,
 	onProgress: (fraction: number) => void
 ): Promise<Map<string, ArrayBuffer>> {
 	const cache = await openCache();
-	await dropOutdated(cache, files);
+	await dropOutdated(cache, listed);
+	const files = listed.filter(({ name }) => isWanted(name));
 	const loaded = new Map<string, ArrayBuffer>();
 	const totalBytes = files.reduce((sum, file) => sum + file.bytes, 0);
 	let doneBytes = 0;

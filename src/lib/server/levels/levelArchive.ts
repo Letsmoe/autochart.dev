@@ -1,12 +1,14 @@
 /** Turns an uploaded zip, which is untrusted, into what gets stored. A refused upload throws `RequestError`. */
+import { showOf } from '#lib/elements/showFiles.ts';
 import {
+	chartsOf,
 	isAiGenerated,
 	LevelError,
 	readLevel,
 	summarizeLevel,
 	writeLevel
 } from '#lib/level/index.ts';
-import type { Level, LevelSummary } from '#lib/level/index.ts';
+import type { GeneratedObject, Level, LevelSummary } from '#lib/level/index.ts';
 import { withoutSongTags } from '#lib/level/oggTags.ts';
 import { unzip } from '#lib/level/zip.ts';
 import { RequestError } from '#lib/server/requestError.ts';
@@ -15,10 +17,15 @@ import { ToolFailure } from '#lib/server/songs/runTool.ts';
 import type { NewSong } from '#lib/server/songs/songLibrary.ts';
 import { hashContent } from '#lib/server/storage/blobStorage.ts';
 import { levelLimits } from '#lib/shared/catalogue.ts';
+import { stageIdsIn } from '#lib/stages/stageIds.ts';
 
 export interface LevelArchive {
 	summary: LevelSummary;
 	aiGenerated: boolean;
+	/** The notes, bombs and walls of each difficulty. */
+	charts: GeneratedObject[][];
+	/** Of the saved stages whose elements the level holds. */
+	stageIds: string[];
 	/** Written anew from what was read, so nothing hidden in the upload is kept. */
 	archive: Uint8Array;
 	song: NewSong;
@@ -53,10 +60,12 @@ function assertLength(seconds: number) {
 	if (seconds > levelLimits.songSeconds) refuse('The song may be up to 60 minutes long.');
 }
 
-async function inspectSong(file: Uint8Array, summary: LevelSummary): Promise<NewSong> {
+type SongNames = Pick<LevelSummary, 'songName' | 'songAuthorName'>;
+
+async function inspectSong(file: Uint8Array, names: SongNames): Promise<NewSong> {
 	const sound = await listenTo(file);
 	assertLength(sound.durationSeconds);
-	const { songName: name, songAuthorName: artist } = summary;
+	const { songName: name, songAuthorName: artist } = names;
 	return { hash: hashContent(file), name, artist, ...sound };
 }
 
@@ -71,6 +80,8 @@ async function inspectLevel(upload: Uint8Array): Promise<LevelArchive> {
 	return {
 		summary,
 		aiGenerated: isAiGenerated(level),
+		charts: chartsOf(level),
+		stageIds: stageIdsIn(level.difficulties.map(showOf)),
 		archive: await writeLevel(level),
 		song: await inspectSong(songFile, summary),
 		thumbnail: cover && (await thumbnailOf(cover))
@@ -81,6 +92,16 @@ async function inspectLevel(upload: Uint8Array): Promise<LevelArchive> {
 export async function chartsOnly(archive: Uint8Array): Promise<Uint8Array> {
 	const level = await readLevel(archive);
 	return writeLevel({ ...level, files: new Map() });
+}
+
+/** For a song that others get to hear before its level is published. */
+export async function inspectSongFile(file: Uint8Array, names: SongNames): Promise<NewSong> {
+	try {
+		return await inspectSong(file, names);
+	} catch (error) {
+		if (error instanceof ToolFailure) refuse('The song of the level is broken.');
+		throw error;
+	}
 }
 
 export async function inspectArchive(upload: Uint8Array): Promise<LevelArchive> {

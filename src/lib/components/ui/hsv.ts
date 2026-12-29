@@ -11,18 +11,22 @@ export interface Hsv {
 /** How far red, green and blue lie behind the hue, in sixths of the circle. */
 const partOffsets = [5, 3, 1];
 
-/** The CSS colour, such as `#c81414`. */
-export function hexOfHsv({ hue, saturation, value }: Hsv): string {
-	const parts = partOffsets.map((offset) => {
+/** Red, green and blue, from 0 to 255. */
+export function rgbOfHsv({ hue, saturation, value }: Hsv): number[] {
+	return partOffsets.map((offset) => {
 		const position = (offset + hue / 60) % 6;
 		const missing = Math.max(0, Math.min(position, 4 - position, 1));
-		return value * (1 - saturation * missing);
+		return Math.round(value * (1 - saturation * missing) * 255);
 	});
-	return `#${parts.map((part) => byteHex(part * 255)).join('')}`;
+}
+
+/** The CSS colour, such as `#c81414`. */
+export function hexOfHsv(color: Hsv): string {
+	return `#${rgbOfHsv(color).map(byteHex).join('')}`;
 }
 
 function byteHex(byte: number): string {
-	return Math.round(byte).toString(16).padStart(2, '0');
+	return byte.toString(16).padStart(2, '0');
 }
 
 /** A grey has no hue of its own and gets 0. */

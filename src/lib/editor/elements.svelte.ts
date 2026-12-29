@@ -22,7 +22,7 @@ import {
 } from '#lib/elements/model.ts';
 import { LaneCheck } from '#lib/elements/playLane.ts';
 import { sharesShow, showOf, withShow } from '#lib/elements/showFiles.ts';
-import type { Difficulty, Level } from '#lib/level/index.ts';
+import type { Difficulty, Level, LevelObject } from '#lib/level/index.ts';
 import type { ElementHandles, ElementPlace } from '#lib/preview/elementGizmo.ts';
 import {
 	beatTolerance,
@@ -79,6 +79,8 @@ interface LevelHolder {
 	readonly beat: number;
 	readonly cursorBeat: number;
 	setLevel(level: Level, joinKey?: string): void;
+	setLevelFrom(from: Level, level: Level, joinKey?: string): void;
+	inLevel<Item extends LevelObject>(items: ReadonlySet<Item>): ReadonlySet<Item>;
 	seekBeat(beat: number): void;
 }
 
@@ -229,11 +231,15 @@ export class ElementEditing {
 		if (problem !== undefined) {
 			return problem;
 		}
-		const targets = [this.holder.difficulty];
+		this.holder.setLevel(withShow(this.holder.level, this.edited, show), joinKey);
+	}
+
+	/** The difficulties whose show is edited. */
+	private get edited(): Difficulty[] {
 		if (this.editsAllSharing) {
-			targets.push(...this.sharedWith);
+			return [this.holder.difficulty, ...this.sharedWith];
 		}
-		this.holder.setLevel(withShow(this.holder.level, targets, show), joinKey);
+		return [this.holder.difficulty];
 	}
 
 	private setAdded({ show, ids }: Added): string | void {
@@ -725,12 +731,18 @@ export class ElementEditing {
 
 	/** For a drag: moves the chosen cues by beats from where they are now, however often it is called. */
 	startMovingCues(joinKey: string): (beats: number) => void {
-		const { show, chosenCues } = this;
+		const { show, chosenCues, edited } = this;
+		const { level } = this.holder;
 		const first = Math.min(...[...chosenCues].map((cue) => cue.beat));
+		let latest = level;
 		return (beats) => {
 			const by = Math.max(-first, beats);
 			const later = <Timed extends AnyCue>(cue: Timed): Timed => ({ ...cue, beat: cue.beat + by });
-			this.setCues(withReplacedCues(show, chosenCues, later), joinKey);
+			const moved = withReplacedCues(show, chosenCues, later);
+			const next = withShow(level, edited, moved.show);
+			this.holder.setLevelFrom(latest, next, joinKey);
+			this.chosenCues = this.holder.inLevel(moved.chosen);
+			latest = next;
 		};
 	}
 

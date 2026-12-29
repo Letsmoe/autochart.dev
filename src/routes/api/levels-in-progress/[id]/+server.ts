@@ -34,6 +34,9 @@ export const PUT: RequestHandler = ({ locals, params, request }) =>
 export const DELETE: RequestHandler = ({ locals, params }) =>
 	answer(async () => {
 		const user = requireConfirmedUser(locals);
-		await services().levelsInProgress.remove(user, params.id);
+		const { levelsInProgress, sharedLevels, openLevels } = services();
+		await openLevels.closeDeleted(user, params.id);
+		await levelsInProgress.remove(user, params.id);
+		await sharedLevels.endDeleted(params.id);
 		return new Response(null, { status: 204 });
 	});

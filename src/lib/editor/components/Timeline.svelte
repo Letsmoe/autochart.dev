@@ -4,7 +4,10 @@
 	import { Select, showToast } from '#lib/components/ui/index.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
 	import { snapChoices, type EditorState, type TimelineMode } from '../editorState.svelte';
+	import { commentAt, drawCommentMarks } from '../commentMarks';
+	import type { CommentThread } from '../commentThreads';
 	import type { Section } from '../media';
+	import { neighboursOf } from '../presence';
 	import type { Rewriting } from '../rewriting.svelte';
 	import { SongSpectrogram } from '../spectrogram/songSpectrogram.svelte';
 	import {
@@ -18,7 +21,15 @@
 		type View
 	} from '../timelineDrawing';
 	import { cueModel, lightModel, noteModel } from '../timelineModel';
-	import { middleButton, pressTimeline, type Drag, type Point } from '../timelinePointer';
+	import { ghostOf, patternOver, placePattern, type PatternGhost } from '../patternDrag';
+	import {
+		middleButton,
+		pressTimeline,
+		pressToLook,
+		type Drag,
+		type Point
+	} from '../timelinePointer';
+	import type { TimelineMarks } from '../versions/changeMarks';
 	import CueMenu from './CueMenu.svelte';
 	import IconButton from './IconButton.svelte';
 	import Kbd from './Kbd.svelte';
@@ -28,12 +39,35 @@
 		editor: EditorState;
 		peaks: Float32Array | undefined;
 		sections: Section[];
-		rewriting: Rewriting;
+		/** Missing for those who only look. */
+		rewriting?: Rewriting;
+		/** For those who only look. */
+		isReadOnly?: boolean;
 		/** Called when the visitor wants to work on something else. */
 		onmode: (mode: TimelineMode) => void;
+		/** Those on the shown difficulty. */
+		comments?: CommentThread[];
+		chosenCommentId?: string;
+		oncomment?: (thread: CommentThread) => void;
+		/** Called when the visitor goes somewhere else in the song. */
+		onmove?: () => void;
+		/** Those of a comparison of two versions. */
+		changeMarks?: TimelineMarks;
 	}
 
-	let { editor, peaks, sections, rewriting, onmode }: Props = $props();
+	let {
+		editor,
+		peaks,
+		sections,
+		rewriting,
+		isReadOnly = false,
+		onmode,
+		comments = [],
+		chosenCommentId = '',
+		oncomment,
+		onmove,
+		changeMarks
+	}: Props = $props();
 
 	const smallestNoteLane = 30;
 	const smallestLightLane = 20;
@@ -45,6 +79,9 @@
 	const zoomLimits = [20, 800];
 	const snapOptions = snapChoices.map((snap) => ({ value: String(snap), label: `1/${snap}` }));
 	const dragThreshold = 4;
+	/** So near to an end of the view a dragged pattern moves the song on. */
+	const edgePixels = 32;
+	const edgeStepMilliseconds = 90;
 	const modes = [
 		{ id: 'notes', label: 'Notes' },
 		{ id: 'lights', label: 'Lights' },
@@ -62,6 +99,9 @@
 	let drag: Drag | undefined;
 	let pressedAt: Point = { x: 0, y: 0 };
 	let moved = false;
+	let isOnComment = $state(false);
+	let ghost = $state.raw<PatternGhost>();
+	let lastEdgeStep = 0;
 	/** Undefined while the pointer is not on the canvas. */
 	let pointedX: number | undefined;
 
@@ -112,7 +152,10 @@
 		editor.selection.size > 1 || (editor.selection.size === 1 && editor.selectedByHand)
 	);
 	let menu = $derived.by(() => {
-		if (rewriting.running) {
+		if (isReadOnly) {
+			return undefined;
+		}
+		if (rewriting?.running) {
 			return 'selection';
 		}
 		if (shownMode === 'elements' && isSettled && editor.elements.hasChosenCues) {
@@ -199,7 +242,14 @@
 			sections,
 			span: editor.span,
 			area,
-			hoveredLane
+			hoveredLane,
+			neighbours: neighboursOf(editor),
+			drawMarks: (target) => {
+				drawCommentMarks(target, view(), comments, chosenCommentId);
+				changeMarks?.(target, view());
+			},
+			missed: editor.missedSpots,
+			ghost
 		});
 	});
 
@@ -258,13 +308,23 @@
 	function press(event: PointerEvent): void {
 		pressedAt = pointOf(event);
 		moved = false;
+		onmove?.();
+		const comment = commentAt(view(), comments, pressedAt);
+		if (comment !== undefined && event.button === 0) {
+			oncomment?.(comment);
+			return;
+		}
 		const surroundings = {
 			editor,
 			view: view(),
 			model,
 			showArea: (next: Box | undefined) => (area = next)
 		};
-		drag = pressTimeline(surroundings, pressedAt, event);
+		let pressOn = pressTimeline;
+		if (isReadOnly) {
+			pressOn = pressToLook;
+		}
+		drag = pressOn(surroundings, pressedAt, event);
 		canvas.setPointerCapture(event.pointerId);
 	}
 
@@ -273,6 +333,7 @@
 		pointedX = point.x;
 		if (drag === undefined) {
 			pointAtLabel(point);
+			isOnComment = commentAt(view(), comments, point) !== undefined;
 			return;
 		}
 		moved = moved || Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) > dragThreshold;
@@ -284,6 +345,53 @@
 	function release(event: PointerEvent): void {
 		drag?.release(pointOf(event), moved);
 		drag = undefined;
+	}
+
+	function beatUnder(event: DragEvent): number | undefined {
+		const x = event.clientX - canvas.getBoundingClientRect().left;
+		if (isReadOnly || shownMode !== 'notes' || x < labelWidth) {
+			return undefined;
+		}
+		return Math.max(0, editor.snapped(editor.tempo.beat(secondsAtX(view(), x))));
+	}
+
+	/** The events keep coming while the pointer rests. */
+	function moveOnAtEdge(event: DragEvent): void {
+		const x = event.clientX - canvas.getBoundingClientRect().left;
+		const now = performance.now();
+		if (now - lastEdgeStep < edgeStepMilliseconds) {
+			return;
+		}
+		if (x > width - edgePixels) {
+			lastEdgeStep = now;
+			editor.stepCursor(1);
+		}
+		if (x >= labelWidth && x < labelWidth + edgePixels && editor.cursorBeat > 0) {
+			lastEdgeStep = now;
+			editor.stepCursor(-1);
+		}
+	}
+
+	function dragPatternOver(event: DragEvent): void {
+		const dragged = patternOver(event);
+		const beat = beatUnder(event);
+		if (dragged === undefined || beat === undefined) {
+			ghost = undefined;
+			return;
+		}
+		if (ghost?.beat !== beat) {
+			ghost = ghostOf(editor, dragged, beat);
+		}
+		moveOnAtEdge(event);
+	}
+
+	function dropPattern(event: DragEvent): void {
+		const dragged = patternOver(event);
+		const beat = beatUnder(event);
+		ghost = undefined;
+		if (dragged !== undefined && beat !== undefined) {
+			placePattern(editor, dragged, beat);
+		}
 	}
 
 	/** Browsers scroll by themselves after a press of the middle button. */
@@ -314,6 +422,7 @@
 			zoomBy(Math.exp(-event.deltaY / 300));
 			return;
 		}
+		onmove?.();
 		const steps = Math.sign(event.deltaY + event.deltaX);
 		editor.stepCursor(steps * Math.max(1, Math.round(editor.snap / 2)));
 	}
@@ -352,7 +461,9 @@
 					{label}
 				</button>
 			{/each}
-			<Kbd action="switchMode" plain class="self-center px-2" />
+			{#if !isReadOnly}
+				<Kbd action="switchMode" plain class="self-center px-2" />
+			{/if}
 		</div>
 		<div class="flex items-center gap-1.5">
 			<Select
@@ -382,19 +493,23 @@
 			aria-pressed={spectrogram.isShown}
 			onclick={() => spectrogram.toggle()}
 		/>
-		<IconButton icon="paste" label="Paste at the cursor" action="paste" onclick={pasteCopied} />
-		<span class="ml-auto hidden text-muted xl:inline">
-			Drag to select, Shift-drag the ruler to mark a span
-		</span>
-		<span
-			class={[
-				'rounded-full px-3 py-0.5 tabular-nums max-xl:ml-auto',
-				editor.timelineSelection.size > 0 ? 'bg-hand-right/20 text-ink' : 'text-muted'
-			]}
-			data-testid="selection-count"
-		>
-			{editor.timelineSelection.size} selected
-		</span>
+		{#if !isReadOnly}
+			<IconButton icon="paste" label="Paste at the cursor" action="paste" onclick={pasteCopied} />
+			<span class="ml-auto hidden text-muted xl:inline">
+				Drag to select, Shift-drag the ruler to mark a span
+			</span>
+			<span
+				class={[
+					'rounded-full px-3 py-0.5 tabular-nums max-xl:ml-auto',
+					editor.timelineSelection.size > 0 ? 'bg-hand-right/20 text-ink' : 'text-muted'
+				]}
+				data-testid="selection-count"
+			>
+				{editor.timelineSelection.size} selected
+			</span>
+		{:else}
+			<span class="ml-auto hidden text-muted md:inline">Drag to mark a span</span>
+		{/if}
 	</div>
 	<div
 		class="min-h-0 grow overflow-x-hidden overflow-y-auto bg-night"
@@ -407,13 +522,16 @@
 				bind:this={canvas}
 				style:width="{width}px"
 				style:height="{availableHeight}px"
-				class="sticky top-0 block touch-none select-none"
+				class={['sticky top-0 block touch-none select-none', isOnComment && 'cursor-pointer']}
 				aria-label="Timeline of the level"
 				onpointerdown={press}
 				onmousedown={preventAutoscroll}
 				onpointermove={movePointer}
 				onpointerup={release}
 				onpointerleave={leavePointer}
+				ondragover={dragPatternOver}
+				ondragleave={() => (ghost = undefined)}
+				ondrop={dropPattern}
 				oncontextmenu={(event) => event.preventDefault()}
 			></canvas>
 		</div>

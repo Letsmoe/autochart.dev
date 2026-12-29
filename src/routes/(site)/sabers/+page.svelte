@@ -153,6 +153,8 @@
 		{/if}
 		<section class="panel flex shrink-0 flex-wrap items-center gap-4" aria-label="Your own saber">
 			<Button variant="ghost" href="/shapes">Shapes for light shows</Button>
+			<Button variant="ghost" href="/stages">Stages</Button>
+			<Button variant="ghost" href="/patterns">Patterns</Button>
 			<Button href="/sabers/publish">Publish a saber</Button>
 		</section>
 	</div>

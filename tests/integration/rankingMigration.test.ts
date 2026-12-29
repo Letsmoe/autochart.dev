@@ -85,7 +85,21 @@ it('keeps what a used database holds, and rates the levels that were there', asy
 		'0017_activity',
 		'0018_ranking_numbers',
 		'0019_movement_training',
-		'0020_bulk_uploads'
+		'0020_bulk_uploads',
+		'0021_remix',
+		'0022_fix_it_hints',
+		'0023_weekly_challenges',
+		'0024_shared_editing',
+		'0025_playlists',
+		'0026_following',
+		'0030_open_levels',
+		'0031_patterns',
+		'0032_badges',
+		'0033_difficulty_advice',
+		'0035_level_versions',
+		'0036_your_progress',
+		'0038_score_links',
+		'0039_stages'
 	]);
 	expect(await readAll()).toEqual(known);
 

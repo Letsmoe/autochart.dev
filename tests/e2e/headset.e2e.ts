@@ -43,6 +43,16 @@ test('links a headset, which then gets the songs of the account', async ({ page,
 	const file = await request.get(`/api/v1/headset/songs/${listed.songs[0].id}`, { headers });
 	expect(new Uint8Array(await file.body())).toEqual(song);
 
+	const friends = await request.get('/api/v1/headset/friends', { headers });
+	expect(await friends.json()).toEqual({ friends: [], requests: [] });
+	const found = await request.get('/api/v1/headset/players?name=nobody', { headers });
+	expect(await found.json()).toEqual({ players: [] });
+	const act = (action: string) =>
+		request.post('/api/v1/headset/friends/nobody', { headers, data: { action } });
+	expect((await act('block')).status()).toBe(400);
+	expect((await act('add')).status()).toBe(404);
+	expect((await request.get('/api/v1/headset/friends')).status()).toBe(401);
+
 	await page.reload();
 	await page.getByRole('button', { name: 'Unlink' }).click();
 	await expect(page.getByText('Headset 1')).toBeHidden();

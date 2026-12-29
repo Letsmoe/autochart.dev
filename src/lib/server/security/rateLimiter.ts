@@ -7,15 +7,15 @@ export class RateLimiter {
 		private readonly windowMilliseconds: number
 	) {}
 
-	/** Counts one attempt and says whether it is within the limit. */
-	allow(key: string, now: number = Date.now()): boolean {
+	/** Counts one attempt, or as many as `amount` says, and tells whether that is within the limit. */
+	allow(key: string, now: number = Date.now(), amount = 1): boolean {
 		this.forgetExpired(now);
 		const current = this.windows.get(key);
 		if (!current || current.endsAt <= now) {
-			this.windows.set(key, { count: 1, endsAt: now + this.windowMilliseconds });
-			return true;
+			this.windows.set(key, { count: amount, endsAt: now + this.windowMilliseconds });
+			return amount <= this.maximum;
 		}
-		current.count += 1;
+		current.count += amount;
 		return current.count <= this.maximum;
 	}
 

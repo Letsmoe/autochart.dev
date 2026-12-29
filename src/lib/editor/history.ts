@@ -2,7 +2,22 @@
 
 const maxSteps = 500;
 
-export class History<State> {
+/** What the editor needs of a history, whether somebody edits alone or with others. */
+export interface LevelHistory<State> {
+	readonly canUndo: boolean;
+	readonly canRedo: boolean;
+	/**
+	 * Changes with the same non-empty key in a row, as of one drag, are undone in one step. Returns the state to
+	 * go on with.
+	 */
+	push(next: State, joinKey?: string): State;
+	undo(): State;
+	redo(): State;
+	/** What was done between two earlier states, done to the current one. */
+	carriedOver(from: State, next: State): State;
+}
+
+export class History<State> implements LevelHistory<State> {
 	private past: State[] = [];
 	private future: State[] = [];
 	private joinKey = '';
@@ -21,10 +36,9 @@ export class History<State> {
 		return this.future.length > 0;
 	}
 
-	/** Changes with the same non-empty key in a row, as of one drag, are undone in one step. */
-	push(next: State, joinKey = ''): void {
+	push(next: State, joinKey = ''): State {
 		if (next === this.present) {
-			return;
+			return next;
 		}
 		if (joinKey === '' || joinKey !== this.joinKey) {
 			this.past.push(this.present);
@@ -35,6 +49,12 @@ export class History<State> {
 		this.joinKey = joinKey;
 		this.present = next;
 		this.future = [];
+		return next;
+	}
+
+	/** Nobody else changes anything, so there is nothing that `next` lacks. */
+	carriedOver(_from: State, next: State): State {
+		return next;
 	}
 
 	undo(): State {

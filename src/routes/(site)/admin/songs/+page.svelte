@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import SongCard from '#lib/components/admin/SongCard.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
-	import { Button, Field } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Field } from '#lib/components/ui/index.ts';
 	import { holdsPermission } from '#lib/shared/permissions.ts';
 	import type { PageProps } from './$types';
 
@@ -58,7 +58,7 @@
 				<Field label="Reason" name="note" maxlength={1000} />
 				{#if holdsPermission(data.user, 'levels')}
 					<label class="flex items-start gap-3 text-sm">
-						<input type="checkbox" name="removeLevels" value="yes" class="mt-0.5 size-4 shrink-0" />
+						<Checkbox name="removeLevels" value="yes" />
 						<span>Also remove every level with it and mail the owners</span>
 					</label>
 				{/if}

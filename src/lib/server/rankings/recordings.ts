@@ -1,5 +1,5 @@
 /** Which recordings stay. Every one holds a ticket of its own, so no two plays share a file. */
-import { surql, type RecordId, type Surreal } from 'surrealdb';
+import { BoundQuery, surql, type RecordId, type Surreal } from 'surrealdb';
 import { queryRows } from '#lib/server/db/client.ts';
 import type { BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { recordingRules } from '#lib/shared/rankings/rankingRules.ts';
@@ -11,6 +11,9 @@ interface RecordedPlay {
 
 const day = 86_400_000;
 const playsPerRun = 1000;
+/** A link keeps the recording to race, unless a moderator removed the play. */
+const hasNoLink = `(verification = 'rejected'
+	OR count(SELECT id FROM scoreLink WHERE play = $parent.id LIMIT 1) = 0)`;
 
 export class Recordings {
 	constructor(
@@ -44,8 +47,9 @@ export class Recordings {
 				AND verification NOT IN ['waiting', 'postponed', 'rejected']
 				AND isBest != true AND isCounting != true
 				AND count(SELECT id FROM play WHERE chart = $parent.chart AND user = $parent.user
-					AND isBest = true LIMIT 1) > 0
-				LIMIT ${playsPerRun}`
+					AND isBest = true LIMIT 1) > 0 AND `
+				.append(new BoundQuery(hasNoLink))
+				.append(surql` LIMIT ${playsPerRun}`)
 		);
 	}
 
@@ -56,8 +60,9 @@ export class Recordings {
 				AND verification NOT IN ['waiting', 'postponed']
 				AND isBest != true AND isCounting != true
 				AND count(SELECT id FROM verificationEntry WHERE subject = $parent.id
-					AND decidedAt > ${oldest} LIMIT 1) = 0
-				LIMIT ${playsPerRun}`
+					AND decidedAt > ${oldest} LIMIT 1) = 0 AND `
+				.append(new BoundQuery(hasNoLink))
+				.append(surql` LIMIT ${playsPerRun}`)
 		);
 	}
 
@@ -73,8 +78,9 @@ export class Recordings {
 					>= ${recordingRules.placesKept}
 				AND count(SELECT id FROM play WHERE user = $parent.user AND isBest = true
 					AND groove >= $parent.groove AND id != $parent.id
-					LIMIT ${recordingRules.bestPlaysKept}) >= ${recordingRules.bestPlaysKept}
-				LIMIT ${playsPerRun}`
+					LIMIT ${recordingRules.bestPlaysKept}) >= ${recordingRules.bestPlaysKept} AND `
+				.append(new BoundQuery(hasNoLink))
+				.append(surql` LIMIT ${playsPerRun}`)
 		);
 	}
 }

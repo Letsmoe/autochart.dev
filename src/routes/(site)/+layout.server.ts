@@ -6,15 +6,20 @@ import { socialProviders } from '#lib/shared/socialProviders.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
-	const { surreal, settings } = services();
+	const { surreal, settings, notifications } = services();
 	const { turnstile, social, donationUrl } = settings;
 	const signInProviders = socialProviders.filter((provider) => social[provider] !== undefined);
 	const user = visitorOf(locals);
 	let userBadge = emptyBadge;
-	if (user) userBadge = await readBadge(surreal, user.id);
+	let unreadCount = 0;
+	if (user) {
+		userBadge = await readBadge(surreal, user.id);
+		unreadCount = await notifications.unreadCount(user.id);
+	}
 	return {
 		user,
 		userBadge,
+		unreadCount,
 		turnstileSiteKey: turnstile?.siteKey,
 		signInProviders,
 		googleClientId: social.google?.clientId,

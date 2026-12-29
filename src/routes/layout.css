@@ -6,6 +6,19 @@
 /* A window with room for a whole page: its panels scroll, not the page, see `PageFrame.svelte` */
 @custom-variant fit (@media (min-width: 64rem) and (min-height: 38rem));
 
+/* A window too narrow for the header's links on one line; a signed-in account has more of them */
+@custom-variant folded {
+	@media (width < 48rem) {
+		@slot;
+	}
+
+	@media (width < 64rem) {
+		[data-signed-in] & {
+			@slot;
+		}
+	}
+}
+
 @theme {
 	--font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
 	--font-display: 'Teko Variable', 'Arial Narrow', ui-sans-serif, sans-serif;
@@ -83,20 +96,6 @@
 
 	a {
 		text-underline-offset: 0.2em;
-	}
-
-	[type='checkbox'] {
-		border: 1px solid rgb(255 255 255 / 0.3);
-		border-radius: 0.3rem;
-		background-color: rgb(4 8 20 / 0.75);
-		cursor: pointer;
-		transition: box-shadow 150ms;
-	}
-
-	[type='checkbox']:is(:checked, :checked:hover, :checked:focus) {
-		border-color: transparent;
-		background-color: var(--color-hand-right-strong);
-		box-shadow: 0 0 10px -1px var(--neon-cyan);
 	}
 
 	::file-selector-button {

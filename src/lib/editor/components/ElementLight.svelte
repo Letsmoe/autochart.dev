@@ -1,6 +1,6 @@
 <!-- @component How bright everything chosen is at the cursor, and the colours and the look of the main element. -->
 <script lang="ts">
-	import { Select, Slider } from '#lib/components/ui/index.ts';
+	import { Checkbox, Select, Slider } from '#lib/components/ui/index.ts';
 	import { channelNames, channelsOf } from '#lib/elements/kinds.ts';
 	import { isPiece, type Look } from '#lib/elements/model.ts';
 	import type { EditorState } from '../editorState.svelte';
@@ -56,10 +56,9 @@
 			}
 		/>
 		<label class="flex items-center gap-2 text-sm">
-			<input
-				type="checkbox"
+			<Checkbox
 				checked={channelsOf(element).length > 1}
-				onchange={(event) => elements.setGradient(event.currentTarget.checked)}
+				oncheckedchange={(isBlended: boolean) => elements.setGradient(isBlended)}
 			/>
 			Two colours that blend
 		</label>

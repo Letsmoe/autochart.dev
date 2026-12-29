@@ -3,18 +3,19 @@
 	import SparkleIcon from 'phosphor-svelte/lib/SparkleIcon';
 	import SquareIcon from 'phosphor-svelte/lib/SquareIcon';
 	import SwapIcon from 'phosphor-svelte/lib/SwapIcon';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import AiLabel from '#lib/components/site/AiLabel.svelte';
 	import CoverArt from '#lib/components/site/CoverArt.svelte';
-	import { difficultyLabel } from '#lib/components/site/formatting.ts';
 	import { Toggle } from '#lib/components/ui/index.ts';
-	import { difficultyNames, handmadeShareNeeded, type Level } from '#lib/level/index.ts';
+	import { handmadeShareNeeded, type Level } from '#lib/level/index.ts';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
 	import { stages } from '#lib/preview/stages/catalog.ts';
 	import { wholePercent } from '#lib/shared/percent.ts';
-	import { emptied } from '../difficulties';
-	import { extrasFor, generateFromSong, usualAmounts } from '../generate';
+	import { densityOf, difficultiesIn } from '#lib/generation/density.ts';
+	import { coverOfSong } from '../songCover';
+	import { emptyFromSong, extrasFor, generateFromSong, usualAmounts } from '../generate';
 	import type { GenerationTask } from '../task.svelte';
+	import DifficultyChoice from './DifficultyChoice.svelte';
 	import ExtraSliders from './ExtraSliders.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
 	import StagePicker from './StagePicker.svelte';
@@ -60,36 +61,52 @@
 
 	let cover = $state.raw<File>();
 	let coverAddress = $state('');
-	let chosen = $state(
-		Object.fromEntries(difficultyNames.map((name) => [name, name === emptyDifficulty]))
-	);
+	let densities = $state.raw<Record<string, number>>({
+		[emptyDifficulty]: densityOf(emptyDifficulty)
+	});
 	let stage = $state('');
 	let lights = $state(true);
 	let obstacles = $state({ bombs: true, walls: true });
 	let amounts = $state({ ...usualAmounts });
-	let error = $state('');
 
 	let songName = $derived(song.name.replace(/\.[^.]+$/, ''));
-	let difficulties = $derived(difficultyNames.filter((name) => chosen[name]));
 
 	onDestroy(() => URL.revokeObjectURL(coverAddress));
 
+	onMount(() => void takeCoverOfSong());
+
+	function setCover(picture: File): void {
+		URL.revokeObjectURL(coverAddress);
+		cover = picture;
+		coverAddress = URL.createObjectURL(picture);
+	}
+
+	async function takeCoverOfSong(): Promise<void> {
+		const found = await coverOfSong(song);
+		if (found === undefined || !(await isReadable(found))) return;
+		// Meanwhile the visitor may have chosen one
+		if (cover === undefined) setCover(found);
+	}
+
+	/** A broken picture in a song file must not keep the level from being made. */
+	async function isReadable(picture: File): Promise<boolean> {
+		try {
+			(await createImageBitmap(picture)).close();
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
 	function chooseCover(event: Event): void {
 		const file = (event.currentTarget as HTMLInputElement).files?.[0];
-		if (file === undefined) return;
-		URL.revokeObjectURL(coverAddress);
-		cover = file;
-		coverAddress = URL.createObjectURL(file);
+		if (file !== undefined) setCover(file);
 	}
 
 	async function generate(): Promise<void> {
-		if (difficulties.length === 0) {
-			error = 'Choose at least one difficulty.';
-			return;
-		}
-		error = '';
 		const options = {
-			difficulties,
+			difficulties: difficultiesIn(densities),
+			densities,
 			stage: stage || undefined,
 			lights,
 			...extrasFor(amounts, obstacles),
@@ -99,23 +116,15 @@
 		if (level !== undefined) onopen(level);
 	}
 
-	/** Also runs the generator, which finds the song's beat. */
 	async function startEmpty(): Promise<void> {
-		error = '';
-		const options = {
-			difficulties: [emptyDifficulty],
-			stage: stage || undefined,
-			lights: false,
-			...extrasFor(amounts, obstacles),
-			cover
-		};
-		const level = await task.run((hooks) => generateFromSong(song, options, hooks));
-		if (level !== undefined) onopen(emptied(level));
+		const options = { difficulties: [emptyDifficulty], stage: stage || undefined, cover };
+		const level = await task.run((hooks) => emptyFromSong(song, options, hooks));
+		if (level !== undefined) onopen(level);
 	}
 </script>
 
 <div
-	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:13deg] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] fit:pb-6"
+	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:13deg] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,17rem)] fit:pb-6"
 >
 	<section
 		class={['lean-left panel scroll-box flex flex-col gap-4', task.running && 'waits']}
@@ -123,7 +132,7 @@
 		inert={task.running}
 	>
 		<h2 id="song-heading" class="text-2xl">Your song</h2>
-		<label class="cover glow press">
+		<label class="cover glow press w-full max-lg:max-w-sm">
 			<CoverArt level={{ id: song.name, coverAddress }} class="aspect-[3/2]! w-full rounded-xl" />
 			<span class="cover-hint menu-text">
 				{coverAddress ? 'Another cover' : 'Add a cover'}
@@ -155,50 +164,41 @@
 			<GenerationProgress large progress={task.progress} oncancel={() => task.cancel()} />
 		</section>
 	{:else}
-		<div class="scroll-box flex flex-col gap-4 max-lg:order-last">
-			<fieldset>
-				<legend class="sr-only">Difficulties</legend>
-				<div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
-					{#each difficultyNames as name (name)}
-						<Toggle
-							label={difficultyLabel(name)}
-							bind:checked={chosen[name]}
-							data-difficulty={name}
-						/>
-					{/each}
-				</div>
-			</fieldset>
-			<MenuTile
-				icon={SparkleIcon}
-				label="Generate level"
-				color="red"
-				class="generate-tile"
-				onclick={generate}
-			/>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				<MenuTile icon={SquareIcon} label="Start empty" color="blue" small onclick={startEmpty} />
-				<MenuTile icon={SwapIcon} label="Another song" color="blue" small onclick={onchange} />
+		<div class="scroll-box flex flex-col gap-4">
+			<div class="panel shrink-0">
+				<DifficultyChoice bind:densities />
 			</div>
-			{#if error || task.error}
-				<p class="panel text-hand-left" role="alert">{error || task.error}</p>
-			{/if}
-			<p class="panel text-sm text-muted">
-				Published as it is, a generated level carries the label <AiLabel />. Once you have edited
-				{wholePercent(handmadeShareNeeded)}% of it by hand, it counts as yours.
-			</p>
+			<section
+				class="panel flex min-h-72 shrink! flex-col [--list-height:45vh] fit:[--list-height:none]"
+				aria-label="Stage"
+			>
+				<StagePicker label="Stage" choices={stageChoices} bind:value={stage} />
+			</section>
 		</div>
 	{/if}
 
-	<section
-		class={[
-			'lean-right panel flex flex-col [--list-height:56vh] fit:[--list-height:none]',
-			task.running && 'waits'
-		]}
-		aria-label="Stage"
+	<div
+		class={['lean-right scroll-box flex flex-col gap-3', task.running && 'waits']}
 		inert={task.running}
 	>
-		<StagePicker label="Stage" choices={stageChoices} bind:value={stage} />
-	</section>
+		<MenuTile
+			icon={SparkleIcon}
+			label="Generate level"
+			color="red"
+			small
+			disabled={difficultiesIn(densities).length === 0}
+			onclick={generate}
+		/>
+		<MenuTile icon={SquareIcon} label="Start empty" color="blue" small onclick={startEmpty} />
+		<MenuTile icon={SwapIcon} label="Another song" color="blue" small onclick={onchange} />
+		{#if task.error}
+			<p class="panel text-hand-left" role="alert">{task.error}</p>
+		{/if}
+		<p class="panel text-sm text-muted">
+			Published as it is, a generated level carries the label <AiLabel />. Once you have edited
+			{wholePercent(handmadeShareNeeded)}% of it by hand, it counts as yours.
+		</p>
+	</div>
 </div>
 
 <style>
@@ -220,10 +220,6 @@
 		background: linear-gradient(transparent, rgb(4 8 20 / 0.9));
 		padding: 2rem 0.9rem 0.6rem;
 		font-size: 1.3rem;
-	}
-
-	div > :global(.generate-tile.generate-tile) {
-		height: clamp(8rem, 100vh - 33rem, 17rem);
 	}
 
 	/* Only what is on the panel: a translucent panel would not blur what is behind it */

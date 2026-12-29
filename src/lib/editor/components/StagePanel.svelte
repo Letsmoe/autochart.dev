@@ -14,6 +14,7 @@
 	import CutSoundControls from './CutSoundControls.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
 	import RecommendedSaber from './RecommendedSaber.svelte';
+	import SavedStages from './SavedStages.svelte';
 	import StagePicker from './StagePicker.svelte';
 
 	interface Props {
@@ -48,7 +49,8 @@
 
 	async function takeCoverColors(): Promise<void> {
 		try {
-			editor.setLevel(await withCoverColors(editor.level, editor.content.colors));
+			const { level } = editor;
+			editor.setLevelFrom(level, await withCoverColors(level, editor.content.colors));
 		} catch (failure) {
 			showToast((failure as Error).message, 'error');
 		}
@@ -104,4 +106,5 @@
 	</div>
 	<RecommendedSaber {editor} />
 	<CutSoundControls />
+	<SavedStages {editor} />
 </div>

@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+	changedShare,
+	chartsOf,
 	handmadeShare,
 	isAiGenerated,
 	recordGenerated,
+	requestedDensity,
 	recordIfGenerated,
-	seedKey
+	seedKey,
+	sourceOf,
+	withSource,
+	objectsOf,
+	type ObjectSource
 } from './authorship';
 import { emptyBeatmap, readLevel, writeLevel, type Beatmap, type Level, type Note } from './index';
 
@@ -113,5 +120,99 @@ describe('what a person made of a level', () => {
 		const recorded = recordIfGenerated(fromMod);
 		expect(handmadeShare(recorded)).toBe(0);
 		expect(recordIfGenerated(recorded)).toBe(recorded);
+	});
+});
+
+describe('what came out of a pattern', () => {
+	const inserted = Array.from({ length: 20 }, (_, index) => noteAt(200 + index, 2));
+	const byHandmade = levelWith({ notes: hundredNotes });
+
+	function withInserted(level: Level, source: ObjectSource): Level {
+		const [difficulty] = level.difficulties;
+		const notes = [...difficulty.beatmap.notes, ...inserted];
+		const entries = objectsOf({ ...emptyBeatmap(), notes: inserted }, 120);
+		const beatmap = withSource({ ...difficulty.beatmap, notes }, source, entries);
+		return { ...level, difficulties: [{ ...difficulty, beatmap }] };
+	}
+
+	it('does not take the label off a generated level if it was generated', () => {
+		expect(handmadeShare(withInserted(generated, 'generated'))).toBe(0);
+	});
+
+	it('does not take the label off a generated level if somebody else made it', () => {
+		expect(handmadeShare(withInserted(generated, 'borrowed'))).toBe(0);
+	});
+
+	it('counts generated patterns against a handmade level', () => {
+		expect(handmadeShare(withInserted(byHandmade, 'generated'))).toBeCloseTo(100 / 120);
+		expect(handmadeShare(withInserted(levelWith({}), 'generated'))).toBe(0);
+	});
+
+	it('leaves a handmade level handmade with what somebody else made', () => {
+		expect(handmadeShare(withInserted(byHandmade, 'borrowed'))).toBe(1);
+		expect(handmadeShare(withInserted(levelWith({}), 'borrowed'))).toBe(1);
+	});
+
+	it('counts for nothing once it is removed again', () => {
+		const level = withInserted(generated, 'generated');
+		const [difficulty] = level.difficulties;
+		const beatmap = { ...difficulty.beatmap, notes: hundredNotes };
+		const removed = { ...level, difficulties: [{ ...difficulty, beatmap }] };
+		expect(handmadeShare(removed)).toBe(0);
+	});
+
+	it('counts as made by hand once it is changed', () => {
+		const level = withInserted(generated, 'generated');
+		const [difficulty] = level.difficulties;
+		const moved = inserted.map((note) => ({ ...note, x: 3 }));
+		const beatmap = { ...difficulty.beatmap, notes: [...hundredNotes, ...moved] };
+		const changed = { ...level, difficulties: [{ ...difficulty, beatmap }] };
+		expect(handmadeShare(changed)).toBeCloseTo(20 / 120);
+	});
+
+	it('is told apart when it is saved again', () => {
+		const level = withInserted(generated, 'borrowed');
+		const { beatmap } = level.difficulties[0];
+		expect(sourceOf(beatmap, 120, { notes: [inserted[0]] })).toBe('borrowed');
+		expect(sourceOf(beatmap, 120, { notes: [hundredNotes[0]] })).toBe('generated');
+		expect(sourceOf(beatmap, 120, { notes: [noteAt(500)] })).toBeUndefined();
+	});
+
+	it('survives being written to a file', async () => {
+		const read = await readLevel(await writeLevel(withInserted(generated, 'generated')));
+		expect(handmadeShare(read)).toBe(0);
+	});
+});
+
+describe('what differs from what a chart was copied from', () => {
+	const source = chartsOf(levelWith({ notes: hundredNotes }));
+
+	it('is nothing in a copy, however it was recorded', () => {
+		expect(changedShare(chartsOf(levelWith({ notes: hundredNotes })), source)).toBe(0);
+		expect(changedShare(chartsOf(generated), source)).toBe(0);
+	});
+
+	it('is the share of the changed objects', () => {
+		const notes = hundredNotes.slice(10);
+		expect(changedShare(chartsOf(levelWith({ notes })), source)).toBeCloseTo(0.1);
+	});
+
+	it('takes the closest source for each chart', () => {
+		const other = chartsOf(levelWith({ notes: [noteAt(0, 3)] }));
+		const copy = chartsOf(levelWith({ notes: hundredNotes }));
+		expect(changedShare(copy, [...other, ...source])).toBe(0);
+	});
+
+	it('is everything without a source', () => {
+		expect(changedShare(source, [])).toBe(1);
+	});
+});
+
+describe('the requested density', () => {
+	it('is read from the difficulty, if the generator was given one', () => {
+		const [difficulty] = levelWith({}).difficulties;
+		const dense = { ...difficulty, unknown: { _customData: { _autoChartDensity: 8.5 } } };
+		expect(requestedDensity(dense)).toBe(8.5);
+		expect(requestedDensity(difficulty)).toBeUndefined();
 	});
 });

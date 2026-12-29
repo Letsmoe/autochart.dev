@@ -12,6 +12,8 @@
 
 	/** Searching or turning a page of results is not another visit. */
 	afterNavigate(({ from, to }) => {
+		// Frames on other websites are not counted
+		if (to?.route.id?.startsWith('/embed/')) return;
 		startAnalytics(data.posthogKey);
 		if (to !== null && from?.url.pathname !== to.url.pathname) {
 			trackPage(to.route.id);

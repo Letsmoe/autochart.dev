@@ -6,6 +6,7 @@ import { summarizeLevel, type Level } from '#lib/level/index.ts';
 import type { LevelInProgress } from '#lib/shared/levelsInProgress.ts';
 import type { SongState } from './progressSong';
 import { smallCoverOf } from './smallCover';
+import { removeLocalVersionsOf } from './versions/localVersions';
 
 /** What a list shows of a draft, and how far the account knows it. */
 export interface DraftSummary extends Omit<LevelInProgress, 'coverAddress' | 'hasSong'> {
@@ -91,8 +92,11 @@ export async function putDraft(draft: Draft): Promise<void> {
 	storedFiles.set(draft.id, draft.level.files);
 }
 
-/** Takes over what was edited. */
-export async function saveDraft({ id, level, publishedId }: DraftContent): Promise<void> {
+/** Takes over what was edited. `changed` is false for what the account has already. */
+export async function saveDraft(
+	{ id, level, publishedId }: DraftContent,
+	changed = true
+): Promise<void> {
 	const { songName, songAuthorName, difficulties } = summarizeLevel(level);
 	const cover = await smallCoverOf(level);
 	await inTransaction('readwrite', async (stores) => {
@@ -114,7 +118,7 @@ export async function saveDraft({ id, level, publishedId }: DraftContent): Promi
 			})),
 			cover,
 			editedAt: Date.now(),
-			changed: true
+			changed
 		});
 	});
 	storedFiles.set(id, level.files);
@@ -184,4 +188,5 @@ export async function removeDraft(id: string): Promise<void> {
 	await inTransaction('readwrite', (stores) =>
 		Promise.all(storeNames.map((name) => settled(stores[name].delete(id))))
 	);
+	await removeLocalVersionsOf(id);
 }

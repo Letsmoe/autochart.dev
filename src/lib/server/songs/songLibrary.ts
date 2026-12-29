@@ -76,7 +76,7 @@ export class SongLibrary {
 		await this.surreal.query(surql`UPDATE ${sameAs.map(songRecord)} SET sameAs += ${hash}`);
 	}
 
-	/** Forgets a song no level, notice or block refers to. */
+	/** Forgets a song no level, open level, notice or block refers to. */
 	async removeIfUnused(hash: string): Promise<void> {
 		if (await this.isUsed(hash)) return;
 		await this.surreal.query(surql`DELETE ${songRecord(hash)}`);
@@ -91,6 +91,7 @@ export class SongLibrary {
 	private async isUsed(hash: string): Promise<boolean> {
 		const uses = [
 			surql`SELECT id FROM levelVersion WHERE songHash = ${hash} LIMIT 1`,
+			surql`SELECT id FROM openLevel WHERE songHash = ${hash} LIMIT 1`,
 			surql`SELECT id FROM takedownNotice WHERE songHashes CONTAINS ${hash} LIMIT 1`,
 			surql`SELECT id FROM ${songRecord(hash)} WHERE blockedAt != NONE`
 		];

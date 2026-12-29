@@ -16,11 +16,30 @@ export const reportReasons = {
 };
 export type ReportReason = keyof typeof reportReasons;
 
-/** What is published as files: copyright notices are about one of these. */
-export type PublishedKind = 'level' | ModelKind;
+/** What others get as files: copyright notices are about one of these. */
+export type PublishedKind = 'level' | 'openLevel' | ModelKind;
 
 /** What can be reported. */
-export type ReportKind = PublishedKind | 'profile';
+export type ReportKind = PublishedKind | 'profile' | 'playlist' | 'pattern' | 'stage';
+
+/** How texts name them. */
+export const kindNames: Record<ReportKind, string> = {
+	level: 'level',
+	openLevel: 'unfinished level',
+	saber: 'saber',
+	shape: 'shape',
+	profile: 'profile',
+	playlist: 'playlist',
+	pattern: 'pattern',
+	stage: 'stage'
+};
+
+/** The page of something that was reported, below the site's address. */
+export function kindPath(kind: ReportKind, id: string) {
+	if (kind === 'profile') return `users/${id}` as const;
+	if (kind === 'openLevel') return `watch/${id}` as const;
+	return `${kind}s/${id}` as const;
+}
 
 /**
  * `deleted` if the owner deleted what was reported; the others are what a moderator did: the states of

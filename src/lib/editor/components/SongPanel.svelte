@@ -4,7 +4,7 @@
 	import { Button, Field, showToast } from '#lib/components/ui/index.ts';
 	import type { LevelInfo } from '#lib/level/index.ts';
 	import type { EditorState } from '../editorState.svelte';
-	import { coverFile, sectionsOfSound, type Section } from '../media';
+	import { sectionsOfSound, withCover, type Section } from '../media';
 	import { sectionsOf, withSections } from '../sections';
 
 	interface Props {
@@ -51,12 +51,7 @@
 			return;
 		}
 		try {
-			const { name, bytes } = await coverFile(file);
-			const replaced = [editor.level.info.coverFileName, name];
-			const kept = [...editor.level.files].filter(([other]) => !replaced.includes(other));
-			const files = new Map([...kept, [name, bytes]]);
-			const info = { ...editor.level.info, coverFileName: name };
-			editor.setLevel({ ...editor.level, info, files });
+			editor.setLevel(await withCover(editor.level, file));
 		} catch {
 			showToast('This picture could not be read.', 'error');
 		}

@@ -1,7 +1,7 @@
 <!-- @component Chooses one of a level's difficulties, shown side by side. -->
 <script lang="ts">
 	import type { DifficultySummary } from '#lib/shared/catalogue.ts';
-	import { difficultyLabel } from './formatting';
+	import { difficultyChoiceLabel } from './formatting';
 
 	interface Props {
 		difficulties: DifficultySummary[];
@@ -9,12 +9,6 @@
 	}
 
 	let { difficulties, index = $bindable() }: Props = $props();
-
-	/** The characteristic only where it is not the usual one. */
-	function labelOf({ characteristic, name }: DifficultySummary): string {
-		if (characteristic === 'Standard') return difficultyLabel(name);
-		return `${difficultyLabel(name)} · ${characteristic}`;
-	}
 </script>
 
 <div role="group" aria-label="Difficulty" class="flex flex-wrap gap-1">
@@ -25,7 +19,7 @@
 			aria-pressed={position === index}
 			onclick={() => (index = position)}
 		>
-			{labelOf(difficulty)}
+			{difficultyChoiceLabel(difficulty)}
 		</button>
 	{/each}
 </div>

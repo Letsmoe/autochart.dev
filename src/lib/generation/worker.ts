@@ -6,13 +6,19 @@ import {
 	clipAround,
 	clippedSong,
 	continuationInFrames,
+	onlyListening,
 	songSeconds,
 	type Clip,
 	type ContinuationInFrames
 } from './clip';
 import { makeCover } from './cover';
 import { levelZip } from './levelZip';
-import type { DecodedSong, GenerationJob, WorkerMessage } from './messages';
+import {
+	onlyBeatWorker,
+	type DecodedSong,
+	type GenerationJob,
+	type WorkerMessage
+} from './messages';
 import { addressOf, listFiles, loadFiles, type ListedFile } from './modelFiles';
 import { SongEncoding } from './songEncoding';
 import type { GeneratedLevel, GenerationOptions } from './types';
@@ -55,6 +61,9 @@ interface Answer {
 }
 
 const modelFolder = '/models';
+/** What finds the beat, see `GenerationOptions.onlyBeat`. */
+const beatModels = ['features.onnx', 'encoder_int8.onnx'];
+const isOnlyBeat = self.name === onlyBeatWorker;
 const inputFolder = '/input';
 const levelFolder = '/level';
 
@@ -64,6 +73,19 @@ function send(message: WorkerMessage, transfer: Transferable[] = []): void {
 
 function reportProgress(stage: string, fraction: number): void {
 	send({ kind: 'progress', progress: { stage, fraction } });
+}
+
+/** What the module says about its steps, which are about notes. */
+function reportStep(stage: string, fraction: number): void {
+	if (isOnlyBeat) {
+		reportProgress('Finding the beat', fraction);
+		return;
+	}
+	reportProgress(stage, fraction);
+}
+
+function isWanted(fileName: string): boolean {
+	return !isOnlyBeat || !fileName.endsWith('.onnx') || beatModels.includes(fileName);
 }
 
 function scriptAddress(files: ListedFile[], fileName: string): string {
@@ -99,6 +121,12 @@ async function loadSessions(
 	}
 }
 
+function leaveOutUnwanted(files: ListedFile[], bridge: GraphBridge): void {
+	for (const { name } of files) {
+		if (!isWanted(name)) bridge.leaveOut(name);
+	}
+}
+
 async function prepareRuntime(
 	files: ListedFile[],
 	contents: Map<string, ArrayBuffer>
@@ -107,8 +135,9 @@ async function prepareRuntime(
 	runtime.env.wasm.wasmPaths = `${location.origin}/generation/`;
 	runtime.env.wasm.wasmBinary = contents.get('ort-wasm-simd-threaded.wasm');
 	runtime.env.wasm.numThreads = 1;
-	// Threads need shared memory, which only cross-origin isolated pages have.
-	if (crossOriginIsolated) {
+	// Threads need shared memory, which only cross-origin isolated pages have. Firefox often never starts them
+	// when only the few models for the beat are loaded.
+	if (crossOriginIsolated && !isOnlyBeat) {
 		runtime.env.wasm.numThreads = Math.min(4, Math.ceil(navigator.hardwareConcurrency / 2));
 	}
 	return runtime;
@@ -117,7 +146,7 @@ async function prepareRuntime(
 async function loadGenerator(): Promise<Generator> {
 	reportProgress('Downloading the model', 0);
 	const files = await listFiles();
-	const contents = await loadFiles(files, (fraction) =>
+	const contents = await loadFiles(files, isWanted, (fraction) =>
 		reportProgress('Downloading the model', fraction)
 	);
 	reportProgress('Starting the model', 0);
@@ -132,14 +161,15 @@ async function loadGenerator(): Promise<Generator> {
 		wasmBinary: encoderBinary
 	});
 	const runtime = await prepareRuntime(files, contents);
-	const bridge = new GraphBridge(runtime.Tensor, reportProgress);
+	const bridge = new GraphBridge(runtime.Tensor, reportStep);
 	await loadSessions(runtime, contents, bridge);
+	leaveOutUnwanted(files, bridge);
 
 	const factory = await importScript<GeneratorFactory>(files, 'generator.mjs');
 	const module = await factory.default({ wasmBinary, bridge });
+	await songEncoding.ready;
 	module.FS.mkdir(modelFolder);
 	module.FS.writeFile(`${modelFolder}/manifest.json`, new Uint8Array(manifest));
-	await songEncoding.ready;
 	return { module, songEncoding };
 }
 
@@ -170,8 +200,12 @@ async function prepareRequest(
 	if (options.continuation) {
 		continuation = continuationInFrames(options.continuation, clip);
 	}
+	if (isOnlyBeat) {
+		continuation = onlyListening;
+	}
 	return JSON.stringify({
 		difficulties: options.difficulties,
+		densities: options.densities,
 		extras: options.extras,
 		amounts: options.amounts,
 		lights: options.lights,

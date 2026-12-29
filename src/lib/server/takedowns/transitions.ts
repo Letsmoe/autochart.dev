@@ -35,7 +35,8 @@ export async function takeDown(
 }
 
 function automatedMeansFor(notice: Notice): keyof TakedownTexts {
-	if (subjectOf(notice).kind === 'level') return 'automatedMeans';
+	const { kind } = subjectOf(notice);
+	if (kind === 'level' || kind === 'openLevel') return 'automatedMeans';
 	return 'automatedMeansSaber';
 }
 

@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { formatAge } from '#lib/components/site/formatting.ts';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
-	import { Button, Field } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Field } from '#lib/components/ui/index.ts';
 	import { holdsPermission } from '#lib/shared/permissions.ts';
 	import type { PageProps } from './$types';
 
@@ -27,7 +27,7 @@
 				class="min-w-64 flex-1"
 			/>
 			<label class="flex h-11 items-center gap-2 text-sm">
-				<input type="checkbox" name="suspended" checked={data.onlySuspended} class="size-4" />
+				<Checkbox name="suspended" checked={data.onlySuspended} />
 				Only suspended
 			</label>
 			<Button type="submit" variant="secondary">Find</Button>

@@ -4,8 +4,12 @@ import type { ReportKind } from './catalogue';
 export const permissions = {
 	reports: { label: 'Reports', hint: 'Read reports, dismiss and reopen them' },
 	levels: { label: 'Levels', hint: 'Find all levels; hide, remove and restore them' },
-	models: { label: 'Sabers and shapes', hint: 'Hide, remove and restore them' },
+	models: {
+		label: 'Sabers and shapes',
+		hint: 'Hide, remove and restore them, patterns and stages'
+	},
 	comments: { label: 'Comments', hint: 'Delete the comments of others' },
+	playlists: { label: 'Playlists', hint: 'Hide, remove and restore them' },
 	profiles: {
 		label: 'Profiles',
 		hint: 'Remove pictures and bios, stop featuring players'
@@ -40,9 +44,13 @@ export const aboutAccounts: Permission[] = ['addresses', 'statistics', 'strikes'
 /** The right to act on what a report is about. */
 export const reportDecisionRights: Record<ReportKind, Permission> = {
 	level: 'levels',
+	openLevel: 'levels',
 	saber: 'models',
 	shape: 'models',
-	profile: 'profiles'
+	profile: 'profiles',
+	playlist: 'playlists',
+	pattern: 'models',
+	stage: 'models'
 };
 
 /** The known ones among `names`, once each and in the usual order, with those they need. */

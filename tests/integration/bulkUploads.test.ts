@@ -31,6 +31,7 @@ beforeEach(async () => {
 	running.services = {
 		surreal: world.surreal,
 		levels: world.levels,
+		openLevels: world.sharing.open,
 		headsets,
 		activity: new ActivityLog(world.surreal, () => new Date()),
 		settings: { uploadsEnabled: true },

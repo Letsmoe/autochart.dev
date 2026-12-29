@@ -22,15 +22,28 @@ export const speedOptions = [0.25, 0.5, 0.75, 1, 1.5, 2].map((speed) => ({
 
 const qualityKey = 'preview-quality';
 
+/** A browser may forbid storage, such as to a page in a frame of another website. */
+function storedValue(key: string): string | null {
+	try {
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
 /** What this browser was set to last. */
 export function storedQuality(): Quality {
-	const stored = localStorage.getItem(qualityKey);
+	const stored = storedValue(qualityKey);
 	if (qualityOptions.some((option) => option.value === stored)) return stored as Quality;
 	return 'medium';
 }
 
 export function storeQuality(quality: string): void {
-	localStorage.setItem(qualityKey, quality);
+	try {
+		localStorage.setItem(qualityKey, quality);
+	} catch {
+		// Without storage the choice lasts as long as the page
+	}
 }
 
 const workLightKey = 'editor-work-light';

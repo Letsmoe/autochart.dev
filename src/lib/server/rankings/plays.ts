@@ -6,8 +6,10 @@ import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { consentVersion } from '#lib/shared/rankings/consent.ts';
-import { mirroredObjects } from './chartObjects';
+import { mirroredObjects, type ChartObject } from './chartObjects';
 import type { Charts } from './charts';
+import { handResultsOf, type HandResults } from './handResults';
+import { noteResultsOf } from './noteResults';
 import { checkPlay, isNearCopy, type CheckedPlay } from './playChecks';
 import {
 	newRankingId,
@@ -50,6 +52,7 @@ interface JudgedPlay {
 	scored: ScoredPlay;
 	checked: CheckedPlay;
 	accuracy: number;
+	objects: ChartObject[];
 }
 
 function ticketRecord(ticket: string): RecordId {
@@ -105,7 +108,7 @@ export class Plays {
 		await this.flagNearCopies(userId, judged);
 		await this.surreal.query(surql`DELETE ${ticket.id}`);
 		await this.surreal.query(surql`UPDATE ${player.id} SET playedUntil = ${playedUntil}`);
-		return this.store(userId, judged, file);
+		return this.store(player, judged, file);
 	}
 
 	private async requirePlayer(userId: string): Promise<PlayerRow> {
@@ -141,7 +144,8 @@ export class Plays {
 			throw new RequestError(422, 'The score does not follow from the recorded cuts.');
 		}
 		const accuracy = Math.min(1, scored.score / Math.max(1, chart.maxScore));
-		return { chart, scored, accuracy, checked: checkPlay(recording, scored, accuracy) };
+		const checked = checkPlay(recording, scored, accuracy);
+		return { chart, objects, scored, accuracy, checked };
 	}
 
 	/** Nobody can report more minutes of play than have passed. */
@@ -172,8 +176,26 @@ export class Plays {
 		if (isNearCopy(checked.signature, others)) checked.flags.push('resemblesOther');
 	}
 
-	private async store(userId: string, judged: JudgedPlay, file: Uint8Array): Promise<AcceptedPlay> {
+	/** Only for players who allow their progress. */
+	private handResultsFor(player: PlayerRow, { scored }: JudgedPlay): HandResults | undefined {
+		if (!player.progressAllowedAt) return undefined;
+		return handResultsOf(scored.hits);
+	}
+
+	/** Only for players who allow hints, and for the maker of the level. */
+	private noteResultsFor(player: PlayerRow, judged: JudgedPlay): Uint8Array | undefined {
+		const isOwnLevel = idOf(judged.chart.author) === idOf(player.user);
+		if (!player.hintsAllowedAt && !isOwnLevel) return undefined;
+		return noteResultsOf(judged.objects, judged.scored.hits);
+	}
+
+	private async store(
+		player: PlayerRow,
+		judged: JudgedPlay,
+		file: Uint8Array
+	): Promise<AcceptedPlay> {
 		const { chart, scored, checked, accuracy } = judged;
+		const userId = idOf(player.user);
 		const user = userRecord(userId);
 		const record = playRecord(newRankingId());
 		const recording = await this.storage.put(file);
@@ -187,6 +209,8 @@ export class Plays {
 			missCount,
 			maxCombo,
 			...checked,
+			handResults: this.handResultsFor(player, judged),
+			noteResults: this.noteResultsFor(player, judged),
 			recording,
 			recordingBytes: file.length
 		};

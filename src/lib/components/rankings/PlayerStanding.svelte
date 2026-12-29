@@ -32,15 +32,18 @@
 			<FriendButton {playerId} {playerName} {relation} />
 		{/if}
 		{#if isOwn}
-			<p>
-				<a href={resolve('friends')} class="text-link">Your friends</a>
-				{#if requestCount > 0}
-					<span
-						class="menu-text ml-1 rounded-full bg-hand-left-strong px-2 pt-0.5 text-base text-white tabular-nums"
-					>
-						{requestCount}<span class="sr-only"> open requests</span>
-					</span>
-				{/if}
+			<p class="flex flex-wrap items-center gap-x-4 gap-y-1">
+				<a href={resolve('progress')} class="text-link">Your progress</a>
+				<span class="flex items-center gap-1.5 whitespace-nowrap">
+					<a href={resolve('friends')} class="text-link">Your friends</a>
+					{#if requestCount > 0}
+						<span
+							class="menu-text rounded-full bg-hand-left-strong px-2 pt-0.5 text-base text-white tabular-nums"
+						>
+							{requestCount}<span class="sr-only"> open requests</span>
+						</span>
+					{/if}
+				</span>
 			</p>
 		{/if}
 	</div>

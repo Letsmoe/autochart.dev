@@ -6,6 +6,7 @@
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import { noticeStatusName } from '#lib/components/site/takedownNames.ts';
 	import { Button, Field } from '#lib/components/ui/index.ts';
+	import { kindNames } from '#lib/shared/catalogue.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -13,7 +14,7 @@
 
 <PageTitle
 	title="Takedown notice"
-	intro="About the {data.notice.kind} “{data.notice.levelTitle}”."
+	intro="About the {kindNames[data.notice.kind]} “{data.notice.levelTitle}”."
 />
 
 <div class="fills grid grid-cols-1">
@@ -56,8 +57,9 @@
 					label="Court, file number and date"
 					name="court"
 					multiline
-					hint="Only an action seeking a court order to restrain the uploader keeps the {data.notice
-						.kind} down."
+					hint="Only an action seeking a court order to restrain the uploader keeps the {kindNames[
+						data.notice.kind
+					]} down."
 					maxlength={2000}
 					required
 				/>

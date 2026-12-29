@@ -20,6 +20,8 @@ export interface LevelDetails extends SongRights {
 	description: string;
 	tags: string[];
 	visibility: Visibility;
+	/** Whether others may remix it. Without it, a stored choice stays. */
+	remixAllowed?: boolean;
 }
 
 function text(form: FormData, name: string): string {
@@ -78,11 +80,16 @@ function parseVisibility(form: FormData): Visibility {
 	return visibility;
 }
 
+/** The forms send `no` besides the checkbox, so that an unticked one is told from a missing one. */
+function parseRemixAllowed(form: FormData): boolean {
+	return form.getAll('remixAllowed').includes('yes');
+}
+
 function isWebAddress(address: string): boolean {
 	return /^https?:\/\//i.test(address) && URL.canParse(address);
 }
 
-function parseSongRights(form: FormData): SongRights {
+export function parseSongRights(form: FormData): SongRights {
 	const songLicence = text(form, 'songLicence');
 	const songSource = text(form, 'songSource');
 	if (!isSongLicence(songLicence)) {
@@ -105,6 +112,7 @@ export function parseLevelDetails(form: FormData, current?: LevelDetails): Level
 			description: parseDescription(form),
 			tags: parseTags(form),
 			visibility: parseVisibility(form),
+			remixAllowed: parseRemixAllowed(form),
 			...parseSongRights(form)
 		};
 	}
@@ -114,14 +122,18 @@ export function parseLevelDetails(form: FormData, current?: LevelDetails): Level
 	if (form.has('description')) details.description = parseDescription(form);
 	if (form.has('tags')) details.tags = parseTags(form);
 	if (form.has('visibility')) details.visibility = parseVisibility(form);
+	if (form.has('remixAllowed')) details.remixAllowed = parseRemixAllowed(form);
 	return details;
+}
+
+export function assertMayShare(form: FormData): void {
+	if (form.get('mayShare') === 'yes') return;
+	throw new RequestError(400, 'Confirm that you may share this song and these charts.');
 }
 
 /** The uploaded zip. The uploader has to state that they may share the song and the charts in it. */
 export async function readLevelUpload(form: FormData): Promise<Uint8Array> {
-	if (form.get('mayShare') !== 'yes') {
-		throw new RequestError(400, 'Confirm that you may share this song and these charts.');
-	}
+	assertMayShare(form);
 	const archive = form.get('archive');
 	if (!(archive instanceof File) || archive.size === 0) {
 		throw new RequestError(400, 'Attach the level as a zip file.');

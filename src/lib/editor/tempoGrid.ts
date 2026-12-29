@@ -165,32 +165,41 @@ export function offsetAtTempo(
 function retimedDifficulty(
 	level: Level,
 	difficulty: Difficulty,
-	grid: Grid,
+	beatsPerMinute: number,
 	events: BpmEvent[]
 ): Difficulty {
 	const before = new TempoMap(level.info.beatsPerMinute, difficulty.beatmap.bpmEvents);
-	const after = new TempoMap(grid.beatsPerMinute, events);
+	const after = new TempoMap(beatsPerMinute, events);
 	const convert = (beat: number) => rounded(after.beat(before.seconds(beat)));
 	const beatmap = { ...difficulty.beatmap, bpmEvents: events };
 	for (const name of listNames) {
 		const items: Timed[] = beatmap[name];
 		Object.assign(beatmap, { [name]: items.map((item) => retimed(item, convert)) });
 	}
-	const noteJumpOffset = offsetAtTempo(difficulty, level.info.beatsPerMinute, grid.beatsPerMinute);
+	const noteJumpOffset = offsetAtTempo(difficulty, level.info.beatsPerMinute, beatsPerMinute);
 	return { ...difficulty, noteJumpOffset, beatmap };
 }
 
+/** The tempo events that a difficulty gets. */
+type EventsFor = (difficulty: Difficulty) => BpmEvent[];
+
 /** The light shows of the difficulties. Those that share one still do, unless their tempos differ. */
-function retimedShows(level: Level, grid: Grid, events: BpmEvent[]): (ElementShow | undefined)[] {
-	const after = new TempoMap(grid.beatsPerMinute, events);
+function retimedShows(
+	level: Level,
+	beatsPerMinute: number,
+	eventsFor: EventsFor
+): (ElementShow | undefined)[] {
 	const known = new Map<ElementShow, Map<string, ElementShow>>();
-	return level.difficulties.map(({ elements, beatmap }) => {
+	return level.difficulties.map((difficulty) => {
+		const { elements, beatmap } = difficulty;
 		if (elements === undefined) {
 			return undefined;
 		}
+		const events = eventsFor(difficulty);
+		const after = new TempoMap(beatsPerMinute, events);
 		const byTempo = known.get(elements) || new Map<string, ElementShow>();
 		known.set(elements, byTempo);
-		const tempo = JSON.stringify(beatmap.bpmEvents);
+		const tempo = JSON.stringify([beatmap.bpmEvents, events]);
 		const before = new TempoMap(level.info.beatsPerMinute, beatmap.bpmEvents);
 		const convert = (beat: number) => showBeat(after.beat(before.seconds(beat)));
 		const show = byTempo.get(tempo) || retimedShow(elements, convert);
@@ -199,15 +208,14 @@ function retimedShows(level: Level, grid: Grid, events: BpmEvent[]): (ElementSho
 	});
 }
 
-/** Another grid for the level. Everything keeps its moment in the song. */
-export function retime(level: Level, grid: Grid): Level {
-	const events = gridEvents(grid);
-	const shows = retimedShows(level, grid, events);
+/** Other tempos for the level. Everything keeps its moment in the song. */
+export function retimeTo(level: Level, beatsPerMinute: number, eventsFor: EventsFor): Level {
+	const shows = retimedShows(level, beatsPerMinute, eventsFor);
 	return {
 		...level,
-		info: { ...level.info, beatsPerMinute: grid.beatsPerMinute },
+		info: { ...level.info, beatsPerMinute },
 		difficulties: level.difficulties.map((difficulty, index) => {
-			const next = retimedDifficulty(level, difficulty, grid, events);
+			const next = retimedDifficulty(level, difficulty, beatsPerMinute, eventsFor(difficulty));
 			const elements = shows[index];
 			if (elements === undefined) {
 				return next;
@@ -215,6 +223,30 @@ export function retime(level: Level, grid: Grid): Level {
 			return { ...next, elements };
 		})
 	};
+}
+
+/** Another grid for the level. Everything keeps its moment in the song. */
+export function retime(level: Level, grid: Grid): Level {
+	const events = gridEvents(grid);
+	return retimeTo(level, grid.beatsPerMinute, () => events);
+}
+
+export interface LevelTempo {
+	beatsPerMinute: number;
+	events: BpmEvent[];
+	/** The events of the difficulties that have others than the first one. */
+	others: Map<Difficulty, BpmEvent[]>;
+}
+
+export function tempoOf({ info, difficulties }: Level): LevelTempo {
+	const [{ beatmap }] = difficulties;
+	const usual = JSON.stringify(beatmap.bpmEvents);
+	const others = new Map(
+		difficulties
+			.filter((difficulty) => JSON.stringify(difficulty.beatmap.bpmEvents) !== usual)
+			.map((difficulty) => [difficulty, difficulty.beatmap.bpmEvents])
+	);
+	return { beatsPerMinute: info.beatsPerMinute, events: beatmap.bpmEvents, others };
 }
 
 /** The generator's own tolerance for calling a note on the beat. */

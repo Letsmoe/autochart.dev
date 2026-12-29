@@ -1,14 +1,16 @@
-<!-- @component Friends, open requests, people to get to know, and blocked players. -->
+<!-- @component Friends, with open requests above them, and people to get to know beside them. -->
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
+	import PersonRow, { type PersonAction } from '#lib/components/site/PersonRow.svelte';
 	import { send } from '#lib/components/site/siteRequest.ts';
-	import { Button } from '#lib/components/ui/index.ts';
 	import type { FriendAction, Person } from '#lib/shared/friends.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const block: PersonAction = { action: 'block', label: 'Block' };
 
 	async function act(person: Person, action: FriendAction) {
 		const response = await send('POST', `/api/friends/${person.id}`, { action });
@@ -16,96 +18,88 @@
 	}
 </script>
 
-{#snippet personRow(person: Person, actions: [FriendAction, string][], note = '')}
-	<li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
-		<span class="min-w-0">
-			<a href={resolve(`users/${person.id}`)} class="block truncate no-underline">{person.name}</a>
-			{#if note}<span class="block text-sm text-muted">{note}</span>{/if}
-		</span>
-		<span class="flex gap-1">
-			{#each actions as [action, label], index (action)}
-				<Button
-					size="small"
-					variant={index === 0 ? 'secondary' : 'ghost'}
-					aria-label="{label}: {person.name}"
-					onclick={() => act(person, action)}
-				>
-					{label}
-				</Button>
-			{/each}
-		</span>
-	</li>
+{#snippet row(person: Person, main?: PersonAction, more: PersonAction[] = [], note = '')}
+	<PersonRow {person} badge={data.badges.get(person.id)} {note} {main} {more} onact={act} />
 {/snippet}
 
 <PageTitle title="Friends" back={`/users/${data.user?.id}`} />
 <div
-	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:42%] [--lean:8deg] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] fit:pb-6"
+	class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:42%] [--lean:8deg] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] fit:pb-6"
 >
 	<div class="scroll-box flex flex-col gap-5">
 		{#if data.lists.received.length > 0}
-			<section class="panel" aria-labelledby="received-heading">
-				<h2 id="received-heading" class="mb-2 text-2xl">Want to be your friend</h2>
+			<section class="panel requests p-3!" aria-labelledby="received-heading">
+				<h2 id="received-heading" class="mb-1 px-2 text-2xl">Want to be your friend</h2>
 				<ul>
 					{#each data.lists.received as person (person.id)}
-						{@render personRow(person, [
-							['accept', 'Accept'],
-							['refuse', 'Refuse'],
-							['block', 'Block']
+						{@render row(person, { action: 'accept', label: 'Accept' }, [
+							{ action: 'refuse', label: 'Refuse' },
+							block
 						])}
 					{/each}
 				</ul>
 			</section>
 		{/if}
-		<section class="panel" aria-labelledby="friends-heading">
-			<h2 id="friends-heading" class="mb-2 text-2xl">Your friends</h2>
-			<ul>
+		<section class="panel p-3!" aria-labelledby="friends-heading">
+			<div class="mb-1 flex items-baseline justify-between gap-3 px-2">
+				<h2 id="friends-heading" class="text-2xl">Your friends</h2>
+				{#if data.lists.friends.length > 0}
+					<a href="{resolve('rankings')}?scope=friends" class="text-link text-sm">Rankings</a>
+				{/if}
+			</div>
+			<ul class="grid gap-x-3 sm:grid-cols-2">
 				{#each data.lists.friends as person (person.id)}
-					{@render personRow(person, [['remove', 'Remove']])}
+					{@render row(person, undefined, [{ action: 'remove', label: 'Remove' }, block])}
 				{:else}
-					<li class="text-muted">Nobody yet. Add players from their profile.</li>
+					<li class="col-span-full px-2 py-1 text-muted">
+						Nobody yet. Add players from their profile.
+					</li>
+				{/each}
+				{#each data.lists.sent as person (person.id)}
+					{@render row(
+						person,
+						undefined,
+						[{ action: 'cancel', label: 'Take request back' }],
+						'Not answered yet'
+					)}
 				{/each}
 			</ul>
-			{#if data.lists.friends.length > 0}
-				<Button variant="ghost" size="small" href="/rankings?scope=friends" class="mt-3">
-					Rankings among friends
-				</Button>
-			{/if}
 		</section>
+		{#if data.lists.blocked.length > 0}
+			<section class="panel px-5! py-3!" aria-label="Blocked">
+				<details>
+					<summary class="cursor-pointer text-sm font-semibold text-muted">
+						Blocked ({data.lists.blocked.length})
+					</summary>
+					<ul class="mt-2">
+						{#each data.lists.blocked as person (person.id)}
+							{@render row(person, { action: 'unblock', label: 'Unblock' })}
+						{/each}
+					</ul>
+				</details>
+			</section>
+		{/if}
 	</div>
 
-	<div class="lean-right scroll-box flex flex-col gap-5">
-		<section class="panel" aria-labelledby="suggested-heading">
-			<h2 id="suggested-heading" class="mb-2 text-2xl">You may get along with</h2>
-			<ul>
-				{#each data.suggested as person (person.id)}
-					{@render personRow(person, [['request', 'Add']], person.reason)}
-				{:else}
-					<li class="text-sm text-muted">Nobody yet. Rate and play some levels.</li>
-				{/each}
-			</ul>
-			<p class="mt-3 text-sm">
-				<a href={resolve('settings/rankings')} class="text-link">Do not suggest me to others</a>
-			</p>
-		</section>
-		{#if data.lists.sent.length > 0}
-			<section class="panel" aria-labelledby="sent-heading">
-				<h2 id="sent-heading" class="mb-2 text-2xl">You have asked</h2>
-				<ul>
-					{#each data.lists.sent as person (person.id)}
-						{@render personRow(person, [['cancel', 'Take back']])}
-					{/each}
-				</ul>
-			</section>
-		{/if}
-		{#if data.lists.blocked.length > 0}
-			<section class="panel" aria-labelledby="blocked-heading">
-				<h2 id="blocked-heading" class="mb-2 text-2xl">Blocked</h2>
-				<ul>
-					{#each data.lists.blocked as person (person.id)}
-						{@render personRow(person, [['unblock', 'Unblock']])}
-					{/each}
-				</ul>
-			</section>
-		{/if}
-	</div>
+	<section class="lean-right panel scroll-box p-3!" aria-labelledby="suggested-heading">
+		<h2 id="suggested-heading" class="mb-1 px-2 text-2xl">You may get along with</h2>
+		<ul>
+			{#each data.suggested as person (person.id)}
+				{@render row(person, { action: 'request', label: 'Add' }, [], person.reason)}
+			{:else}
+				<li class="px-2 text-muted">Nobody yet. Rate and play some levels.</li>
+			{/each}
+		</ul>
+		<p class="mt-3 px-2 text-sm">
+			<a href={resolve('settings/rankings')} class="text-link">Do not suggest me to others</a>
+		</p>
+	</section>
 </div>
+
+<style>
+	.requests {
+		box-shadow:
+			inset 3px 0 0 var(--color-hand-right),
+			0 0 30px -18px var(--neon-cyan);
+	}
+</style>

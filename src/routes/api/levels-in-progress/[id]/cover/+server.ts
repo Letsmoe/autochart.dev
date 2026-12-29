@@ -7,5 +7,8 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = ({ locals, params }) =>
 	answer(async () => {
 		const user = requireConfirmedUser(locals);
-		return fileResponse(await services().levelsInProgress.cover(user, params.id), 'image/jpeg', {});
+		const { levelsInProgress, sharedLevels } = services();
+		const { ownerId } = await sharedLevels.access(user, params.id);
+		const cover = await levelsInProgress.cover({ id: ownerId }, params.id);
+		return fileResponse(cover, 'image/jpeg', {});
 	});

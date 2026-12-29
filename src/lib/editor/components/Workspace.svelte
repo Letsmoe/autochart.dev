@@ -4,7 +4,15 @@
 	import { resolve } from '$app/paths';
 	import { track } from '#lib/analytics/analytics.ts';
 	import { reportActivity } from '#lib/components/site/reportActivity.ts';
-	import { showToast, Tabs } from '#lib/components/ui/index.ts';
+	import { showToast } from '#lib/components/ui/index.ts';
+	import ChartBarIcon from 'phosphor-svelte/lib/ChartBarIcon';
+	import ChatCircleIcon from 'phosphor-svelte/lib/ChatCircleIcon';
+	import ClockCounterClockwiseIcon from 'phosphor-svelte/lib/ClockCounterClockwiseIcon';
+	import DiscoBallIcon from 'phosphor-svelte/lib/DiscoBallIcon';
+	import LightbulbIcon from 'phosphor-svelte/lib/LightbulbIcon';
+	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
+	import PencilSimpleIcon from 'phosphor-svelte/lib/PencilSimpleIcon';
+	import ShapesIcon from 'phosphor-svelte/lib/ShapesIcon';
 	import { handmadeShare, writeLevel } from '#lib/level/index.ts';
 	import { wholePercent } from '#lib/shared/percent.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
@@ -17,11 +25,16 @@
 	import type { CameraMode, Quality } from '#lib/preview/scene.ts';
 	import { timedNotes } from '#lib/preview/timeline.ts';
 	import { storedQuality, storedWorkLight } from '#lib/preview/viewOptions.ts';
+	import { threadsOn, type CommentThread } from '../commentThreads';
 	import type { EditorState, TimelineMode } from '../editorState.svelte';
 	import { waveformOf } from '../media';
+	import { loadMissedNotes } from '../missedSpots';
+	import { presenceOf } from '../presence';
 	import { PaneSizes } from '../paneSizes.svelte';
 	import { ProgressSaver } from '../progressSaver.svelte';
 	import { sectionsOf } from '../sections';
+	import { showThread } from '../sectionView';
+	import { SidePanel } from '../sidePanel.svelte';
 	import { Hotkeys, provideHotkeys } from '../hotkeys/hotkeys.svelte';
 	import { BasicShows } from '../basicShows.svelte';
 	import { Rewriting } from '../rewriting.svelte';
@@ -32,6 +45,9 @@
 	import type { Tour } from '../tutorial/tour.svelte';
 	import { createTours } from '../tutorial/tours';
 	import TutorialOverlay from '../tutorial/TutorialOverlay.svelte';
+	import type { Activity } from '../activity';
+	import ActivityBar from './ActivityBar.svelte';
+	import CommentPanel from './CommentPanel.svelte';
 	import DifficultyPanel from './DifficultyPanel.svelte';
 	import EditorHeader from './EditorHeader.svelte';
 	import ElementBar from './ElementBar.svelte';
@@ -45,16 +61,25 @@
 	import ResizeHandle from './ResizeHandle.svelte';
 	import SongPanel from './SongPanel.svelte';
 	import StagePanel from './StagePanel.svelte';
+	import SharingDialog from './SharingDialog.svelte';
+	import SharingEnd from './SharingEnd.svelte';
 	import Timeline from './Timeline.svelte';
+	import VersionsPanel from './VersionsPanel.svelte';
 	import ViewMenu from './ViewMenu.svelte';
+	import type { TimelineMarks } from '../versions/changeMarks';
+	import { VersionKeeper } from '../versions/versionKeeper';
 
 	interface Props {
 		editor: EditorState;
+		/** Undefined without an account. */
+		userId: string | undefined;
 		offersBasicShows: boolean;
 		onclose: () => void;
+		/** Of a version to compare as the level opens, or empty. */
+		comparedKey: string;
 	}
 
-	let { editor, offersBasicShows, onclose }: Props = $props();
+	let { editor, userId, offersBasicShows, onclose, comparedKey }: Props = $props();
 
 	/** Pixels of the wheel for one line of the grid. */
 	const scrollPerStep = 60;
@@ -71,6 +96,10 @@
 	});
 	const stageLights = untrack(() => new StageLights(editor));
 	const saver = untrack(() => new ProgressSaver(editor));
+	const versionKeeper = untrack(() => new VersionKeeper(editor, userId !== undefined));
+	let changeMarks = $state.raw<TimelineMarks>();
+	/** A mapper gets none of the owner's versions. */
+	let mayShowVersions = $derived(!editor.sharing || editor.sharing.isOwner);
 
 	let cutVolume = $state('0.25');
 	let peaks = $state.raw<Float32Array>();
@@ -78,17 +107,53 @@
 	let preview: { showChosen: () => void };
 	let quality = $state('medium');
 	let workLight = $state(true);
-	let tab = $state('edit');
+	const sidePanel = new SidePanel();
+	const panelId = $props.id();
 	let helping = $state(false);
+	let choosingPeople = $state(false);
 
-	let tabs = $derived([
-		{ id: 'edit', label: 'Edit' },
-		{ id: 'elements', label: 'Elements' },
-		{ id: 'song', label: 'Song' },
-		{ id: 'difficulty', label: 'Difficulties' },
-		{ id: 'stage', label: 'Stage' },
-		{ id: 'hints', label: `Hints (${editor.hints.length})` }
-	]);
+	let comments = $derived(editor.sharing?.comments);
+	let editingActivities: Activity[] = [
+		{ id: 'edit', label: 'Edit', icon: PencilSimpleIcon },
+		{ id: 'elements', label: 'Elements', icon: ShapesIcon },
+		{ id: 'song', label: 'Song', icon: MusicNotesIcon },
+		{ id: 'difficulty', label: 'Difficulties', icon: ChartBarIcon },
+		{ id: 'stage', label: 'Stage', icon: DiscoBallIcon }
+	];
+	let checkingActivities = $derived.by(() => {
+		const hintCount = editor.hints.length + editor.missedSpots.length;
+		const activities: Activity[] = [
+			{ id: 'hints', label: `Hints (${hintCount})`, icon: LightbulbIcon, count: hintCount }
+		];
+		if (mayShowVersions) {
+			activities.push({ id: 'versions', label: 'Versions', icon: ClockCounterClockwiseIcon });
+		}
+		if (comments !== undefined) activities.push(commentActivity(comments.threads));
+		return activities;
+	});
+	let activityGroups = $derived([editingActivities, checkingActivities]);
+	/** The remembered tab may be missing for this level. */
+	let tab = $derived.by(() => {
+		const known = activityGroups.flat().some(({ id }) => id === sidePanel.tab);
+		if (known) return sidePanel.tab;
+		return 'edit';
+	});
+	let title = $derived.by(() => {
+		if (tab === 'edit' && editor.mode === 'lights') return 'Lights';
+		if (tab === 'edit') return 'Edit';
+		if (tab === 'elements') return 'Elements';
+		if (tab === 'song') return 'Song';
+		if (tab === 'difficulty') return 'Difficulties';
+		if (tab === 'stage') return 'Stage';
+		if (tab === 'hints') return 'Hints';
+		if (tab === 'versions') return 'Versions';
+		return 'Comments';
+	});
+
+	function commentActivity(threads: CommentThread[]): Activity {
+		const open = threads.filter(({ first }) => !first.isDone && !first.isHidden).length;
+		return { id: 'comments', label: `Comments (${open})`, icon: ChatCircleIcon, count: open };
+	}
 	let cells = $state.raw<CellBox[]>([]);
 	let addingElement = $state(false);
 	let chosenBox = $state.raw<ScreenBox>();
@@ -139,10 +204,19 @@
 		quality = storedQuality();
 		workLight = storedWorkLight();
 		paneSizes.restore();
+		sidePanel.restore();
+		if (comparedKey !== '') sidePanel.show('versions');
 		cutVolume = localStorage.getItem('cut-volume') || '0.25';
 		tours.workspace.tour.startOnFirstVisit(localStorage);
+		showWhereMissed();
 		return () => cutSounds.dispose();
 	});
+
+	function showWhereMissed(): void {
+		const edited = editor;
+		if (edited.publishedId === '') return;
+		void loadMissedNotes(edited.publishedId).then((missed) => (edited.missed = missed));
+	}
 
 	$effect(() => {
 		editor.elements.active = tab === 'elements';
@@ -185,11 +259,11 @@
 
 	function showMode(mode: TimelineMode): void {
 		if (mode === 'elements') {
-			tab = 'elements';
+			sidePanel.choose('elements');
 			return;
 		}
 		if (tab === 'elements') {
-			tab = 'edit';
+			sidePanel.choose('edit');
 		}
 		editor.mode = mode;
 		editor.selection = new Set();
@@ -197,7 +271,7 @@
 
 	function prepareForTour(preparation: Preparation): void {
 		if (preparation.tab !== undefined) {
-			tab = preparation.tab;
+			sidePanel.show(preparation.tab);
 		}
 		if (preparation.mode !== undefined && preparation.mode !== editor.mode) {
 			editor.mode = preparation.mode;
@@ -262,7 +336,17 @@
 
 	$effect(() => {
 		const { level } = editor;
-		untrack(() => saver.noticeChange(level));
+		untrack(() => {
+			saver.noticeChange(level);
+			versionKeeper.notice(level);
+		});
+	});
+
+	$effect(() => {
+		const { sharing } = editor;
+		if (sharing === undefined) return;
+		const presence = presenceOf(editor);
+		untrack(() => sharing.showPresence(presence));
 	});
 
 	async function close(): Promise<void> {
@@ -302,10 +386,11 @@
 			);
 			return;
 		}
-		const { progressId, publishedId } = editor;
-		window.location.assign(
-			`${resolve('/(site)/publish')}?draft=${progressId}&level=${encodeURIComponent(publishedId)}`
-		);
+		const { progressId, sharing } = editor;
+		const publishedId = sharing?.details.publishedId || editor.publishedId;
+		let address = `${resolve('/(site)/publish')}?draft=${progressId}&level=${encodeURIComponent(publishedId)}`;
+		if (sharing !== undefined) address += '&shared';
+		window.location.assign(address);
 	}
 
 	function keydown(event: KeyboardEvent): void {
@@ -321,8 +406,14 @@
 		});
 	}
 
+	function openComment(thread: CommentThread): void {
+		if (comments === undefined) return;
+		sidePanel.show('comments');
+		showThread(editor, comments, thread);
+	}
+
 	function showPalette(): void {
-		tab = 'elements';
+		sidePanel.show('elements');
 		addingElement = true;
 	}
 
@@ -341,104 +432,169 @@
 	}
 </script>
 
-<svelte:window onkeydown={keydown} />
+<svelte:window
+	onkeydown={keydown}
+	onpagehide={() => editor.sharing?.leave()}
+	ononline={() => editor.sharing?.hurry()}
+/>
+
+<SharingDialog bind:open={choosingPeople} {editor} {userId} {saver} />
+{#if editor.sharing}
+	<SharingEnd message={editor.sharing.endedMessage} {onclose} />
+{/if}
 
 <div class="flex h-screen min-h-160 flex-col">
 	<EditorHeader
 		{editor}
-		status={saver.status}
+		status={editor.sharing ? editor.sharing.status : saver.status}
 		onclose={close}
 		onhelp={() => (helping = true)}
+		onpeople={() => (choosingPeople = true)}
 		ondownload={download}
 		onpublish={publish}
 	/>
 
 	<div class="flex min-h-0 grow flex-col md:flex-row">
-		<div
-			class="relative min-h-60 grow"
-			bind:clientWidth={viewWidth}
-			bind:clientHeight={viewHeight}
-			onwheel={scroll}
-			data-tour="view"
-		>
-			<PreviewCanvas
-				bind:this={preview}
-				highlighted={highlightOf(editor.hoveredTrack)}
-				content={editor.content}
-				{song}
-				seconds={editor.playback.seconds}
-				playing={editor.playback.playing}
-				cameraMode={cameraMode as CameraMode}
-				quality={quality as Quality}
-				editing={placing || (editor.elements.active && !editor.playback.playing)}
-				workLight={workLight && !editor.playback.playing}
-				{elementTool}
-				oncells={(next: CellBox[]) => (cells = next)}
-				onchosenbox={(next: ScreenBox | undefined) => (chosenBox = next)}
-			/>
-			{#if placing}
-				<NoteGrid {editor} {cells} />
-			{/if}
-			{#if editor.elements.active}
-				<ElementTools {editor} bind:adding={addingElement} />
-			{/if}
-			<ViewMenu bind:cutVolume bind:cameraMode bind:quality bind:workLight />
-			{#if hasElementBar}
-				<ElementBar {editor} box={chosenBox} width={viewWidth} height={viewHeight} />
-			{/if}
-		</div>
-		<div
-			class="relative w-full shrink-0 md:w-[clamp(22.5rem,var(--sidebar-width),60vw)]"
-			style:--sidebar-width={paneSizes.lengthOf('sidebar', '24rem')}
-		>
-			<ResizeHandle
-				label="Width of the side panel"
-				edge="left"
-				class="max-md:hidden"
-				onresize={(width: number | undefined) => paneSizes.set('sidebar', width)}
-			/>
-			<aside class="h-full overflow-y-auto border-l border-line bg-surface" data-tour="panels">
-				<Tabs {tabs} bind:selected={tab} label="Panels" class="p-3 pt-1" tight>
-					{#snippet panel(selected)}
-						{#if selected === 'edit' && editor.mode === 'notes'}
-							<NotePanel {editor} {rewriting} />
-						{:else if selected === 'edit'}
-							<LightPanel {editor} onlearn={() => startTour(tours.lights.tour)} />
-						{:else if selected === 'elements'}
-							<ElementPanel
-								{editor}
-								{shows}
-								onadd={showPalette}
-								onlearn={() => startTour(tours.elements.tour)}
-							/>
-						{:else if selected === 'song'}
-							<SongPanel {editor} {peaks} />
-						{:else if selected === 'difficulty'}
-							<DifficultyPanel {editor} {rewriting} adding={addingDifficulties} />
-						{:else if selected === 'stage'}
-							<StagePanel {editor} {stageLights} />
-						{:else}
-							<HintsPanel {editor} />
-						{/if}
-					{/snippet}
-				</Tabs>
-			</aside>
-		</div>
-	</div>
+		<div class="flex min-h-0 min-w-0 grow flex-col">
+			<div
+				class="relative min-h-40 grow md:min-h-60"
+				bind:clientWidth={viewWidth}
+				bind:clientHeight={viewHeight}
+				onwheel={scroll}
+				data-tour="view"
+			>
+				<PreviewCanvas
+					bind:this={preview}
+					highlighted={highlightOf(editor.hoveredTrack)}
+					content={editor.content}
+					{song}
+					seconds={editor.playback.seconds}
+					playing={editor.playback.playing}
+					cameraMode={cameraMode as CameraMode}
+					quality={quality as Quality}
+					editing={placing || (editor.elements.active && !editor.playback.playing)}
+					workLight={workLight && !editor.playback.playing}
+					{elementTool}
+					oncells={(next: CellBox[]) => (cells = next)}
+					onchosenbox={(next: ScreenBox | undefined) => (chosenBox = next)}
+				/>
+				{#if placing}
+					<NoteGrid {editor} {cells} />
+				{/if}
+				{#if editor.elements.active}
+					<ElementTools {editor} bind:adding={addingElement} />
+				{/if}
+				<ViewMenu bind:cutVolume bind:cameraMode bind:quality bind:workLight />
+				{#if hasElementBar}
+					<ElementBar {editor} box={chosenBox} width={viewWidth} height={viewHeight} />
+				{/if}
+			</div>
 
-	<!-- Leaves the header and enough of the 3D view to work in -->
-	<div
-		class="relative h-[clamp(9rem,var(--timeline-height),max(9rem,100vh-20rem))] shrink-0"
-		style:--timeline-height={paneSizes.lengthOf('timeline', 'max(34vh, 13rem)')}
-	>
-		<ResizeHandle
-			label="Height of the timeline"
-			edge="top"
-			onresize={(height: number | undefined) => paneSizes.set('timeline', height)}
-		/>
-		<Timeline {editor} {peaks} {sections} {rewriting} onmode={showMode} />
+			<!-- Leaves the header and enough of the 3D view to work in -->
+			<div
+				class="relative h-[clamp(9rem,var(--timeline-height),max(9rem,100vh-20rem))] shrink-0 max-md:min-h-36 max-md:shrink"
+				style:--timeline-height={paneSizes.lengthOf('timeline', 'max(34vh, 13rem)')}
+			>
+				<ResizeHandle
+					label="Height of the timeline"
+					edge="top"
+					onresize={(height: number | undefined) => paneSizes.set('timeline', height)}
+				/>
+				<Timeline
+					{editor}
+					{peaks}
+					{sections}
+					{rewriting}
+					onmode={showMode}
+					comments={threadsOn(editor.difficulty, comments?.threads)}
+					chosenCommentId={comments?.chosenId}
+					oncomment={openComment}
+					{changeMarks}
+				/>
+			</div>
+		</div>
+
+		<div class="flex shrink-0 flex-col md:flex-row">
+			<!-- Stays in place while closed, so that it keeps what was chosen in it -->
+			<div
+				class={[
+					'relative w-full shrink-0 max-md:h-[min(18rem,32vh)] md:w-[clamp(20rem,var(--sidebar-width),50vw)]',
+					!sidePanel.isOpen && 'hidden'
+				]}
+				style:--sidebar-width={paneSizes.lengthOf('sidebar', '24rem')}
+			>
+				<ResizeHandle
+					label="Width of the side panel"
+					edge="left"
+					class="max-md:hidden"
+					onresize={(width: number | undefined) => paneSizes.set('sidebar', width)}
+				/>
+				<aside
+					class="h-full overflow-y-auto border-line bg-surface max-md:border-t md:border-l"
+					data-tour="panels"
+				>
+					<div
+						id={panelId}
+						role="tabpanel"
+						aria-labelledby="{panelId}-{tab}-tab"
+						class="flex flex-col gap-3 p-3"
+					>
+						<h2 class="text-2xl">{title}</h2>
+						{@render panel()}
+					</div>
+				</aside>
+			</div>
+			<ActivityBar
+				groups={activityGroups}
+				selected={tab}
+				isOpen={sidePanel.isOpen}
+				{panelId}
+				onshow={(id: string) => sidePanel.show(id)}
+				onclose={() => sidePanel.close()}
+			/>
+		</div>
 	</div>
 </div>
+
+{#snippet panel()}
+	{#if tab === 'edit' && editor.mode === 'notes'}
+		<NotePanel {editor} {rewriting} />
+	{:else if tab === 'edit'}
+		<LightPanel {editor} onlearn={() => startTour(tours.lights.tour)} />
+	{:else if tab === 'elements'}
+		<ElementPanel
+			{editor}
+			{shows}
+			onadd={showPalette}
+			onlearn={() => startTour(tours.elements.tour)}
+		/>
+	{:else if tab === 'song'}
+		<SongPanel {editor} {peaks} />
+	{:else if tab === 'difficulty'}
+		<DifficultyPanel {editor} {rewriting} adding={addingDifficulties} />
+	{:else if tab === 'stage'}
+		<StagePanel {editor} {stageLights} />
+	{:else if tab === 'versions'}
+		<VersionsPanel
+			{editor}
+			{userId}
+			keeper={versionKeeper}
+			initialKey={comparedKey}
+			isShown={sidePanel.isOpen}
+			onmarks={(marks: TimelineMarks | undefined) => (changeMarks = marks)}
+		/>
+	{:else if tab === 'comments' && comments}
+		<CommentPanel
+			{editor}
+			{comments}
+			{userId}
+			isMapper
+			openLevelId={editor.sharing?.details.viewing?.openLevelId || ''}
+		/>
+	{:else}
+		<HintsPanel {editor} />
+	{/if}
+{/snippet}
 
 <HotkeyDialog bind:open={helping} ontour={restartTour} />
 {#each Object.values(tours) as { tour, steps } (steps)}

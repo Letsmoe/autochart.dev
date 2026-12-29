@@ -11,11 +11,17 @@ import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts
 import { RequestError } from '#lib/server/requestError.ts';
 import type { BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { createLock } from '#lib/server/storage/lock.ts';
+import type { RaceChoices } from '#lib/shared/rankings/boards.ts';
+import type { MissedDifficulty } from '#lib/shared/rankings/missedNotes.ts';
+import type { ProgressRange, ProgressReport } from '#lib/shared/rankings/progress.ts';
 import type { VerificationState } from '#lib/shared/rankings/rankingRules.ts';
 import { Boards } from './boards';
 import { Charts } from './charts';
+import { isRaceable, raceChoices, type RaceRequest } from './ghosts';
+import { MissedNotes } from './missedNotes';
 import { takePlaces } from './placeHistory';
 import { Players, type ExcludedPlayer, type Participation } from './players';
+import { PlayProgress } from './playProgress';
 import { Plays, type AcceptedPlay } from './plays';
 import { chartRecord, playRecord, type PlayRow } from './rankingRecords';
 import { Recordings } from './recordings';
@@ -35,6 +41,8 @@ export class Rankings {
 	private readonly recordings: Recordings;
 	private readonly players: Players;
 	private readonly plays: Plays;
+	private readonly progress: PlayProgress;
+	private readonly missed: MissedNotes;
 
 	constructor(
 		private readonly surreal: Surreal,
@@ -49,6 +57,8 @@ export class Rankings {
 		this.players = new Players(surreal, this.recordings, this.standings);
 		this.verification = new Verification(surreal, this.queue, this.standings);
 		this.plays = new Plays(surreal, storage, this.charts, this.standings, this.queue, now);
+		this.progress = new PlayProgress(surreal, now);
+		this.missed = new MissedNotes(surreal, this.charts);
 	}
 
 	/** Rates new and changed levels, and follows levels that were hidden, published or taken down. */
@@ -79,6 +89,28 @@ export class Rankings {
 
 	setTraining(userId: string, isAllowed: boolean): Promise<void> {
 		return this.withLock(() => this.players.setTraining(userId, isAllowed));
+	}
+
+	setDifficultyAdvice(userId: string, isAllowed: boolean): Promise<void> {
+		return this.withLock(() => this.players.setDifficultyAdvice(userId, isAllowed));
+	}
+
+	setProgress(userId: string, isAllowed: boolean): Promise<void> {
+		return this.withLock(() => this.players.setProgress(userId, isAllowed));
+	}
+
+	/** For the player themselves only. Reads only, so plays do not wait for it. */
+	progressOf(userId: string, range: ProgressRange): Promise<ProgressReport | undefined> {
+		return this.progress.of(userId, range);
+	}
+
+	setHints(userId: string, isAllowed: boolean): Promise<void> {
+		return this.withLock(() => this.players.setHints(userId, isAllowed));
+	}
+
+	/** Where the level's maker sees players miss. Reads only, so plays do not wait for it. */
+	missedNotes(userId: string, levelId: string): Promise<MissedDifficulty[]> {
+		return this.missed.of(userId, levelId);
 	}
 
 	withdraw(userId: string): Promise<void> {
@@ -187,9 +219,20 @@ export class Rankings {
 
 	/** The file of a play that everybody may watch. */
 	async replayOf(playId: string): Promise<Uint8Array | undefined> {
-		const recording = await this.boards.watchableRecording(playId);
-		if (recording === undefined) return undefined;
-		return this.storage.get(recording);
+		const play = await this.boards.watchableRecording(playId);
+		if (!play) return undefined;
+		return this.storage.get(play.recording);
+	}
+
+	raceChoices(request: RaceRequest): Promise<RaceChoices | undefined> {
+		return raceChoices(this.surreal, this.boards, request);
+	}
+
+	/** Like `replayOf`, but nothing of players whom the viewer blocks. */
+	async raceReplayOf(playId: string, viewerId?: string): Promise<Uint8Array | undefined> {
+		const play = await this.boards.watchableRecording(playId);
+		if (!play || !(await isRaceable(this.surreal, play.playerId, viewerId))) return undefined;
+		return this.storage.get(play.recording);
 	}
 
 	private async rateLevel(levelId: string): Promise<void> {

@@ -41,7 +41,7 @@ test('take a level down with a notice, answer it and reject it', async ({ newCon
 
 	await test.step('the author can go on editing, but not publish the song', async () => {
 		await author.goto('/editor');
-		await author.getByRole('link', { name: 'Edit the charts' }).click();
+		await author.getByRole('link', { name: `Edit ${title}` }).click();
 		await expect(author.getByRole('heading', { name: 'Add the song' })).toBeVisible();
 
 		await author.goto('/publish');

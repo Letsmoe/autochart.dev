@@ -1,6 +1,6 @@
 <!-- @component The brush for light events and the effects over a span. -->
 <script lang="ts">
-	import { Button, Field, Select, showToast } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Field, Select, showToast } from '#lib/components/ui/index.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import { applyEffect, strobeStepBeats, type EffectName } from '../lightEffects';
 	import LightColors from './LightColors.svelte';
@@ -94,10 +94,9 @@
 					onpointerenter={() => (editor.hoveredTrack = track)}
 					onpointerleave={() => (editor.hoveredTrack = undefined)}
 				>
-					<input
-						type="checkbox"
+					<Checkbox
 						checked={!unchosen.includes(track.name)}
-						onchange={() => toggleTrack(track.name)}
+						oncheckedchange={() => toggleTrack(track.name)}
 					/>
 					{track.name}
 				</label>

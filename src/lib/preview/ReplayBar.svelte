@@ -1,5 +1,6 @@
 <!-- @component Whose recorded play the 3D view shows, and how it is going at the moment. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Recording } from '#lib/shared/rankings/recording.ts';
 	import PlayerButton from './PlayerButton.svelte';
 	import { talliesOf } from './replay';
@@ -13,9 +14,11 @@
 		/** Says why there is nothing to watch. */
 		message: string;
 		onclose: () => void;
+		/** What can be done with the play. */
+		children?: Snippet;
 	}
 
-	let { playerName, recording, seconds, message, onclose }: Props = $props();
+	let { playerName, recording, seconds, message, onclose, children }: Props = $props();
 
 	let tallies = $derived.by(() => {
 		if (recording === undefined) return [];
@@ -40,5 +43,6 @@
 			· {tally?.missCount || 0} <span class="text-white/60">missed</span>
 		</span>
 	{/if}
+	{@render children?.()}
 	<PlayerButton icon="close" label="Close the replay" onclick={onclose} />
 </div>

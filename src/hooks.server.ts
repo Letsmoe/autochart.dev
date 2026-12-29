@@ -15,12 +15,12 @@ import {
 	resolveClientAddress,
 	withClientAddress
 } from '#lib/server/security/clientAddress.ts';
-import { applySecurityHeaders } from '#lib/server/security/headers.ts';
+import { applySecurityHeaders, isFramable } from '#lib/server/security/headers.ts';
 
-/** Everything is small but levels, sabers, shapes, songs and pictures. */
+/** Everything is small but levels and changes to them, sabers, shapes, songs and pictures. */
 const ordinaryBodyBytes = 200_000;
 const uploadPath =
-	/^(\/api\/levels(-in-progress)?(\/[^/]+(\/song)?)?|\/api\/sabers|\/api\/shapes|\/api\/headset-songs|\/api\/v1\/headset\/(songs|plays|published|levels\/[^/]+)|\/api\/profile\/picture|\/admin\/songs)$/;
+	/^(\/api\/levels(-in-progress)?(\/[^/]+(\/song|\/live)?)?|\/api\/sabers|\/api\/shapes|\/api\/stages|\/api\/headset-songs|\/api\/v1\/headset\/(songs|plays|published|levels\/[^/]+)|\/api\/profile\/picture|\/admin\/songs|\/admin\/challenges)$/;
 
 export const init: ServerInit = async () => {
 	if (building) return;
@@ -49,7 +49,10 @@ async function respond(event: RequestEvent, resolve: Parameters<Handle>[0]['reso
 	if (event.url.pathname.startsWith('/api/auth/')) {
 		return auth.handler(withClientAddress(event.request, event.locals.clientAddress));
 	}
-	await loadSession(event);
+	// A framed page knows no visitor, so that there is nothing to act for
+	if (!isFramable(event.url)) {
+		await loadSession(event);
+	}
 	return resolve(event);
 }
 

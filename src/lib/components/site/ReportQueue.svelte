@@ -6,7 +6,13 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { reportReasons, type ReportEntry, type ReportOutcome } from '#lib/shared/catalogue.ts';
+	import {
+		kindNames,
+		kindPath,
+		reportReasons,
+		type ReportEntry,
+		type ReportOutcome
+	} from '#lib/shared/catalogue.ts';
 	import {
 		concernsThemselves,
 		holdsPermission,
@@ -41,8 +47,7 @@
 	};
 
 	function addressOf({ kind, subjectId }: ReportEntry): string {
-		if (kind === 'profile') return resolve(`users/${subjectId}`);
-		return resolve(`${kind}s/${subjectId}`);
+		return resolve(kindPath(kind, subjectId));
 	}
 
 	function outcomeOf({ outcome, decidedBy }: ReportEntry): string {
@@ -83,7 +88,7 @@
 				{:else}
 					{report.subjectTitle}
 				{/if}
-				{#if report.kind !== 'level'}<span class="text-muted">· {report.kind}</span>{/if}
+				{#if report.kind !== 'level'}<span class="text-muted">· {kindNames[report.kind]}</span>{/if}
 			</h3>
 			<p class="font-semibold">{reportReasons[report.reason]}</p>
 			{#if report.details}
@@ -101,7 +106,7 @@
 				</p>
 			{/if}
 			{#if !report.subjectState}
-				<p class="text-sm text-muted">This {report.kind} does not exist any more.</p>
+				<p class="text-sm text-muted">This {kindNames[report.kind]} does not exist any more.</p>
 			{/if}
 			{#if concernsThemselves(viewer, report.subjectOwnerId)}
 				<p class="text-sm text-muted">This is about you, so somebody else has to decide.</p>

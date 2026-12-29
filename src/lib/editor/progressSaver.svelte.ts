@@ -27,7 +27,7 @@ export class ProgressSaver {
 
 	/** To be called with every new state of the level. */
 	noticeChange(level: Level): void {
-		if (level === this.savedLevel) return;
+		if (level === this.savedLevel || this.editor.sharing !== undefined) return;
 		this.status = 'saving';
 		clearTimeout(this.saveTimer);
 		this.saveTimer = setTimeout(() => {
@@ -40,8 +40,9 @@ export class ProgressSaver {
 	/** Saves in the browser at once; the account follows. */
 	async save(): Promise<void> {
 		clearTimeout(this.saveTimer);
-		const { level, progressId, publishedId } = this.editor;
-		await saveDraft({ id: progressId, level, publishedId });
+		const { level, progressId, publishedId, sharing } = this.editor;
+		await saveDraft({ id: progressId, level, publishedId }, sharing === undefined);
+		if (sharing !== undefined) return;
 		this.savedLevel = level;
 		if (this.editor.level !== level) return;
 		this.status = 'browser';
@@ -50,6 +51,10 @@ export class ProgressSaver {
 
 	/** Leaves nothing unsaved behind. */
 	async finish(): Promise<void> {
+		if (this.editor.sharing !== undefined) {
+			await this.editor.sharing.finish();
+			return;
+		}
 		const isSaving = this.status === 'saving';
 		if (isSaving) await this.save();
 		if (this.pushTimer === undefined) {
@@ -57,6 +62,15 @@ export class ProgressSaver {
 			return;
 		}
 		await this.push();
+	}
+
+	/** Everything, also what was not changed yet, so that others can edit it as well. */
+	async saveInAccount(): Promise<void> {
+		await this.save();
+		await this.finish();
+		if (this.status !== 'account') {
+			throw new Error('The level could not be saved in your account.');
+		}
 	}
 
 	private schedulePush(): void {

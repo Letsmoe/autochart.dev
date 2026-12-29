@@ -6,13 +6,16 @@
 	import { resolve } from '$app/paths';
 	import { track } from '#lib/analytics/analytics.ts';
 	import AuthorshipNotice from '#lib/components/site/AuthorshipNotice.svelte';
+	import CoverPicker from '#lib/components/site/CoverPicker.svelte';
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
+	import RemixChoice from '#lib/components/site/RemixChoice.svelte';
 	import ScriptForm from '#lib/components/site/ScriptForm.svelte';
 	import SongRightsFields from '#lib/components/site/SongRightsFields.svelte';
 	import Statement from '#lib/components/site/Statement.svelte';
-	import { Field, Select } from '#lib/components/ui/index.ts';
-	import { loadDraft } from '#lib/editor/draftStore.ts';
+	import TagField from '#lib/components/site/TagField.svelte';
+	import { Checkbox, Field, Select } from '#lib/components/ui/index.ts';
+	import { loadDraft, removeDraft } from '#lib/editor/draftStore.ts';
 	import { deleteProgress } from '#lib/editor/draftSync.ts';
 	import { readLevel, type Level } from '#lib/level/index.ts';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
@@ -32,25 +35,33 @@
 		{ value: 'public', label: 'Public: listed for everyone' }
 	];
 	const targetOptions = [
-		{ value: 'replace', label: 'New version of the published level' },
+		{ value: 'replace', label: 'Update of the published level' },
 		{ value: 'new', label: 'A new level' }
 	];
 	// The form starts from the level as it was when the page opened
-	const { progressId, published } = untrack(() => data);
+	const { progressId, published, isShared } = untrack(() => data);
 	const fromEditor = progressId !== '';
 
 	let picker = $state.raw<HTMLInputElement>();
 	let level = $state.raw<Level>();
+	/** As it was chosen: another cover does not have to start the preview again. */
+	let previewed = $state.raw<Level>();
 	let message = $state('');
 	let songBlocked = $state(false);
 	let title = $state(published?.title || '');
 	let target = $state('replace');
+	let isUpdate = $derived(published !== undefined && target === 'replace');
+	let submitLabel = $derived.by(() => {
+		if (isUpdate) return 'Publish update';
+		return 'Publish';
+	});
 
 	function take(next: Level): void {
 		if (songOf(next) === undefined) {
 			throw new Error('This level comes without its song. Open it in the editor to add one.');
 		}
 		level = next;
+		previewed = next;
 		message = '';
 		songBlocked = false;
 		if (title === '') title = next.info.songName.slice(0, levelLimits.titleLength);
@@ -98,9 +109,13 @@
 		if (published !== undefined) takePublished(published.id).catch(showFailure);
 	});
 
-	/** The published level is what to go on with from now on. */
+	/** The published level is what to go on with from now on, unless others edit the unfinished one too. */
 	async function finishProgress(): Promise<void> {
 		try {
+			if (isShared) {
+				await removeDraft(progressId);
+				return;
+			}
 			await deleteProgress(progressId);
 		} catch (failure) {
 			console.warn('The level is published, but still among those in progress', failure);
@@ -110,7 +125,8 @@
 	async function publish(form: FormData) {
 		if (level === undefined) return { error: 'Choose a level file first.' };
 		let replacedId = '';
-		if (published !== undefined && target === 'replace') replacedId = published.id;
+		if (published !== undefined && isUpdate) replacedId = published.id;
+		if (fromEditor) form.set('progressId', progressId);
 		const outcome = await publishLevel(level, form, replacedId);
 		if (outcome.kind === 'refused') return { error: outcome.message };
 		if (outcome.kind === 'songBlocked') {
@@ -123,7 +139,10 @@
 	}
 </script>
 
-<PageTitle title="Publish a level" back={fromEditor ? `/editor?draft=${progressId}` : '/editor'} />
+<PageTitle
+	title={isUpdate ? 'Publish an update' : 'Publish a level'}
+	back={fromEditor ? `/editor?draft=${progressId}` : '/editor'}
+/>
 
 <div
 	class="room fills grid items-start gap-6 [--eye-height:45%] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] fit:pb-6"
@@ -150,17 +169,19 @@
 				onclick={() => picker?.click()}
 			/>
 		{/if}
-		{#if level !== undefined}
+		{#if level !== undefined && previewed !== undefined}
 			<div class="aspect-video overflow-hidden rounded-xl">
-				<LevelPreview source={level} />
+				<LevelPreview source={previewed} />
 			</div>
 			<AuthorshipNotice {level} />
 		{/if}
 	</div>
 
 	<div class="lean-right panel scroll-box [--lean:7deg]">
-		<ScriptForm submitLabel="Publish" submit={publish} disabled={songBlocked}>
-			<h2 class="text-2xl">Details</h2>
+		<ScriptForm {submitLabel} submit={publish} disabled={songBlocked}>
+			{#if level !== undefined}
+				<CoverPicker bind:level />
+			{/if}
 			{#if published !== undefined}
 				<Select label="Publish as" options={targetOptions} bind:value={target} />
 			{/if}
@@ -178,12 +199,7 @@
 				maxlength={levelLimits.descriptionLength}
 				value={published?.description}
 			/>
-			<Field
-				label="Tags"
-				name="tags"
-				hint="Up to five, separated by commas."
-				value={published?.tags.join(', ')}
-			/>
+			<TagField tags={published?.tags} />
 			<Select
 				label="Visibility"
 				name="visibility"
@@ -191,6 +207,13 @@
 				value={published?.visibility || 'public'}
 			/>
 			<SongRightsFields licence={published?.songLicence} source={published?.songSource} />
+			{#if data.challenge}
+				<label class="flex items-start gap-3 text-sm">
+					<Checkbox name="challengeId" value={data.challenge.id} />
+					<span>Enter the weekly challenge “{data.challenge.title}”</span>
+				</label>
+			{/if}
+			<RemixChoice isAllowed={published?.remixAllowed !== false} />
 			<Statement
 				name="mayShare"
 				text="I made the charts and may share this song, or have the permission of those who did and may."

@@ -3,6 +3,7 @@
  * together with the change they report.
  */
 import type { BoundQuery } from 'surrealdb';
+import { kindNames } from '#lib/shared/catalogue.ts';
 import type { TakedownContext } from './context';
 import { composeMail, type MailParts } from './mails';
 import { queueMail } from './outbox';
@@ -34,7 +35,7 @@ function mail(
 }
 
 function subjectValues(notice: Notice): Values {
-	return { levelTitle: notice.levelTitle, kind: subjectOf(notice).kind };
+	return { levelTitle: notice.levelTitle, kind: kindNames[subjectOf(notice).kind] };
 }
 
 /** Nothing once the notice is so old that its sender's details are deleted. */

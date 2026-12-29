@@ -126,6 +126,8 @@ export class MusicBars {
 	private song: Uint8Array | undefined;
 	private bars: SongBars | undefined;
 	private work: AbortController | undefined;
+	/** Done once the bars of the song are worked out. */
+	loading: Promise<void> = Promise.resolve();
 	private readonly levels = new Float32Array(barCount);
 
 	/** `onready` is told once there is more to see. */
@@ -143,7 +145,7 @@ export class MusicBars {
 		}
 		const work = new AbortController();
 		this.work = work;
-		barsOf(song, work.signal).then(
+		this.loading = barsOf(song, work.signal).then(
 			(bars) => {
 				if (work.signal.aborted) {
 					return;

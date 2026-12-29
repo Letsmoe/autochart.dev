@@ -1,18 +1,20 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { surql, type Surreal } from 'surrealdb';
+import { RecordId, surql, type Surreal } from 'surrealdb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readLevel } from '#lib/level/index.ts';
 import { readAccountStatistics } from '#lib/server/activity/accountStatistics.ts';
 import type { SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
+import { Friends } from '#lib/server/friends/friends.ts';
 import { levelRecord, userRecord } from '#lib/server/levels/levelRecords.ts';
 import { LevelService } from '#lib/server/levels/levelService.ts';
 import { chartObjects, type ChartObject } from '#lib/server/rankings/chartObjects.ts';
 import { playerRecord } from '#lib/server/rankings/rankingRecords.ts';
 import { Rankings } from '#lib/server/rankings/rankings.ts';
+import { ScoreLinks } from '#lib/server/rankings/scoreLinks.ts';
 import { createFileStorage, type BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { Staydown } from '#lib/server/takedowns/staydown.ts';
 import { consentVersion } from '#lib/shared/rankings/consent.ts';
@@ -515,6 +517,45 @@ describe('players', () => {
 		expect(await rankings.replayOf(best)).toBeUndefined();
 	});
 
+	it('can be raced by friends and others, but not by who blocked them', async () => {
+		const chart = await publish('Raced');
+		const [racer, friend, stranger] = await createPlayers('racer', 'friend', 'stranger');
+		await submit(racer, chart, { missed: [7, 8, 9] });
+		await submit(friend, chart, { missed: [3] });
+		await submit(stranger, chart);
+		const friends = new Friends(surreal);
+		await friends.request(racer.id, friend.id);
+		await friends.accept(friend.id, racer.id);
+		const choicesFor = async (viewerId?: string) => {
+			const request = { levelId: chart.id, characteristic: 'Standard', difficulty: 'Expert' };
+			const found = await rankings.raceChoices({ ...request, viewerId });
+			const names = (places: { playerName: string }[] = []) =>
+				places.map(({ playerName }) => playerName);
+			return { friends: names(found?.friends), others: names(found?.others), own: found?.own };
+		};
+
+		const seen = await choicesFor(racer.id);
+		expect(seen).toMatchObject({ friends: ['friend'], others: ['stranger'] });
+		expect(seen.own).toMatchObject({ playerName: 'racer' });
+		const anonymous = await choicesFor();
+		expect(anonymous.friends).toEqual([]);
+		expect(anonymous.others).toEqual(['stranger', 'friend', 'racer']);
+		expect(anonymous.own).toBeUndefined();
+
+		const ofStranger = String((await board(chart, stranger))?.own?.playId);
+		expect(await rankings.raceReplayOf(ofStranger, racer.id)).toBeDefined();
+		await friends.block(stranger.id, racer.id);
+		expect((await choicesFor(racer.id)).others).toEqual(['stranger']);
+		expect((await choicesFor(stranger.id)).others).toEqual(['friend']);
+		expect(await rankings.raceReplayOf(ofStranger, racer.id)).toBeDefined();
+		const ofRacer = String((await board(chart, racer))?.own?.playId);
+		expect(await rankings.raceReplayOf(ofRacer, stranger.id)).toBeUndefined();
+		expect(await rankings.raceReplayOf(ofStranger)).toBeDefined();
+
+		await rankings.withdraw(friend.id);
+		expect((await choicesFor(racer.id)).friends).toEqual([]);
+	});
+
 	it('allow training on their recordings only on their own, until they stop it or withdraw', async () => {
 		const [player] = await createPlayers('teacher');
 		const allowsTraining = async () => (await rankings.participation(player.id)).allowsTraining;
@@ -575,6 +616,92 @@ describe('players', () => {
 		const request = { scope: 'country' as const, page: 0, viewerId: german.id };
 		const shown = await rankings.boards.chartBoard(chart.id, 'Standard', 'Expert', request);
 		expect(shown?.places.map(({ playerName }) => playerName)).toEqual(['german']);
+	});
+});
+
+describe('dare links', () => {
+	/** A player with a play that is not a full combo, and the link to it. */
+	async function dare(title: string) {
+		const chart = await publish(title);
+		const player = await createPlayer('darer');
+		const play = await submit(player, chart, { missed: [7, 8, 9] });
+		const links = new ScoreLinks(surreal, storage, () => new Date(now));
+		const code = await links.create(player.id, play.id);
+		return { chart, player, play, links, code };
+	}
+
+	it('are made of one’s own plays only, once each', async () => {
+		const { player, play, links, code } = await dare('Own Plays');
+		const stranger = await createPlayer('stranger');
+		await expect(links.create(stranger.id, play.id)).rejects.toMatchObject({ status: 404 });
+		expect(await links.create(player.id, play.id)).toBe(code);
+		expect(code).toMatch(/^[a-z2-9]{12}$/);
+		expect(await links.find(code)).toMatchObject({ playId: play.id, score: play.score });
+		expect(await links.find('aaaaaaaaaaaa')).toBeUndefined();
+		await expect(links.remove(stranger.id, code)).rejects.toMatchObject({ status: 404 });
+		await links.remove(player.id, code);
+		expect(await links.find(code)).toBeUndefined();
+	});
+
+	it('keep their ghost after a better play, and name who played better since', async () => {
+		const { chart, player, play, links, code } = await dare('Beaten');
+		const [better, worse] = await createPlayers('better', 'worse');
+		expect(await links.beatenBy(code)).toEqual([]);
+		await submit(better, chart);
+		await submit(worse, chart, { missed: [10, 20, 30, 40, 50, 60, 70, 80] });
+		await submit(player, chart);
+		await confirmAll('Beaten');
+		await rankings.removeOldRecordings();
+		expect(await links.replay(code)).toBeDefined();
+		expect(await links.find(code)).toMatchObject({ playId: play.id });
+		const beaters = await links.beatenBy(code);
+		expect(beaters.map(({ playerName }) => playerName)).toEqual(['better']);
+		await links.remove(player.id, code);
+		await rankings.removeOldRecordings();
+		expect(await rankings.recordingOf(play.id)).toBeUndefined();
+	});
+
+	it('do not exist between players of whom one blocks the other', async () => {
+		const { chart, player, links, code } = await dare('Blocked Dare');
+		const [blocked, blocker] = await createPlayers('blocked', 'blocker');
+		await submit(blocked, chart);
+		const friends = new Friends(surreal);
+		await friends.block(player.id, blocked.id);
+		await friends.block(blocker.id, player.id);
+		for (const viewer of [blocked, blocker]) {
+			expect(await links.find(code, viewer.id)).toBeUndefined();
+			expect(await links.replay(code, viewer.id)).toBeUndefined();
+			await expect(links.send(viewer.id, code)).rejects.toMatchObject({ status: 404 });
+		}
+		expect(await links.find(code)).toBeDefined();
+		expect(await links.beatenBy(code)).toEqual([]);
+	});
+
+	it('are offered to the headsets of who sent them, for a week', async () => {
+		const { player, links, code } = await dare('Sent');
+		const friend = await createPlayer('friend');
+		expect(await links.sentTo(friend.id)).toBeUndefined();
+		await links.send(friend.id, code);
+		expect(await links.sentTo(friend.id)).toMatchObject({ dare: { code } });
+		now += 8 * 24 * 60 * minute;
+		expect(await links.sentTo(friend.id)).toBeUndefined();
+		await links.send(friend.id, code);
+		await links.remove(player.id, code);
+		expect(await links.sentTo(friend.id)).toBeUndefined();
+	});
+
+	it('end with the level leaving the site, and with the player leaving the leaderboards', async () => {
+		const { chart, player, links, code } = await dare('Ended');
+		const level = levelRecord(chart.id);
+		await surreal.query(surql`UPDATE ${level} SET visibility = 'draft'`);
+		expect(await links.find(code)).toBeUndefined();
+		await surreal.query(surql`UPDATE ${level} SET visibility = 'public'`);
+		expect(await links.find(code)).toBeDefined();
+		await rankings.withdraw(player.id);
+		expect(await links.find(code)).toBeUndefined();
+		expect(
+			await queryRows(surreal, surql`SELECT id FROM ${new RecordId('scoreLink', code)}`)
+		).toHaveLength(0);
 	});
 });
 

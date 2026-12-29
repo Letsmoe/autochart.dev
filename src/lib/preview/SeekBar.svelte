@@ -1,5 +1,6 @@
 <!-- @component Where the song is, over bars that show how busy the level gets. Drag or use the arrow keys. -->
 <script lang="ts">
+	import { NoteRange } from '#lib/components/ui/index.ts';
 	import { densityPath, noteDensity } from './density';
 	import { timeText } from './levelChoice';
 
@@ -38,7 +39,6 @@
 		</defs>
 		<path d={bars} fill="url(#{gradientId})" />
 	</svg>
-	<span class="cursor" style:left="{playedShare * 100}%"></span>
 	{#if hoverShare !== undefined}
 		<span
 			class="pointer-events-none absolute -top-6 -translate-x-1/2 rounded bg-night/85 px-1.5 text-xs tabular-nums"
@@ -47,25 +47,26 @@
 			{timeText(hoverShare * durationSeconds)}
 		</span>
 	{/if}
-	<input
-		type="range"
+	<NoteRange
+		edgeToEdge
 		aria-label="Position"
 		aria-valuetext="{timeText(seconds)} of {timeText(durationSeconds)}"
-		class="absolute inset-0 size-full cursor-pointer opacity-0"
-		min={0}
+		class="seek"
 		max={durationSeconds}
 		step={0.1}
-		value={seconds}
-		oninput={(event) => onseek(event.currentTarget.valueAsNumber)}
+		bind:value={() => seconds, onseek}
 		onpointermove={followPointer}
 		onpointerleave={() => (hoverShare = undefined)}
-	/>
+	>
+		<span class="cursor" style:left="{playedShare * 100}%"></span>
+	</NoteRange>
 </div>
 
 <style>
-	.bar:has(:focus-visible) {
-		outline: 2px solid var(--color-hand-right);
-		outline-offset: 2px;
+	.bar > :global(.seek) {
+		position: absolute;
+		inset: 0;
+		height: 100%;
 	}
 
 	.cursor {

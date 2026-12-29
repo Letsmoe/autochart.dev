@@ -10,9 +10,13 @@ import {
 	type Note
 } from '#lib/level/index.ts';
 import { previewContent, songOf } from '#lib/preview/levelChoice.ts';
+import type { MissedDifficulty } from '#lib/shared/rankings/missedNotes.ts';
 import { Playback } from '#lib/preview/playback.svelte.ts';
+import { idIfShared, present } from '#lib/sharing/chosen.ts';
 import { ElementEditing } from './elements.svelte';
-import { History } from './history';
+import { History, type LevelHistory } from './history';
+import type { SharedEditing } from './sharedEditing.svelte';
+import type { Watching } from './watching.svelte';
 import {
 	painted,
 	trackEvents,
@@ -39,6 +43,7 @@ import {
 	type ListName,
 	type Selection
 } from './operations';
+import { missedSpots } from './missedSpots';
 import { playabilityHints } from './playability';
 import { gridOf, retime, type Grid } from './tempoGrid';
 import { listsOfPart } from './difficulties';
@@ -77,6 +82,16 @@ function inTimeOrder(level: Level): Level {
 	return level;
 }
 
+function withBeatmap(level: Level, target: Difficulty, { beatmap }: Edit): Level {
+	const difficulties = level.difficulties.map((difficulty) => {
+		if (difficulty !== target) {
+			return difficulty;
+		}
+		return { ...difficulty, beatmap };
+	});
+	return { ...level, difficulties };
+}
+
 export class EditorState {
 	level = $state.raw<Level>() as Level;
 	difficultyIndex = $state(0);
@@ -93,6 +108,8 @@ export class EditorState {
 	hoveredTrack = $state.raw<Track>();
 	/** The moment of the song under the pointer, set by the timeline. */
 	pointedSeconds: () => number | undefined = () => undefined;
+	/** Where players of the published level miss; loaded for its maker. */
+	missed = $state.raw<MissedDifficulty[]>([]);
 	/** Of the level among those in progress. */
 	progressId = $state('');
 	/** Of the published level this one came from. */
@@ -103,7 +120,11 @@ export class EditorState {
 	canRedo = $state(false);
 	readonly playback = new Playback();
 	readonly elements = new ElementEditing(this);
-	private history: History<Level>;
+	/** While others edit the level too. */
+	sharing = $state.raw<SharedEditing>();
+	/** While others edit the level and this person only looks on. */
+	watching = $state.raw<Watching>();
+	private history: LevelHistory<Level>;
 	private clipping: Clipping | undefined;
 
 	difficulty: Difficulty = $derived.by(() => {
@@ -118,6 +139,16 @@ export class EditorState {
 	content = $derived(previewContent(this.level, this.difficulty));
 	tracks = $derived(tracksOf(this.content.environmentName));
 	hints = $derived(playabilityHints(this.difficulty.beatmap, this.tempo));
+	/** Of the chosen difficulty. */
+	missedHere = $derived(
+		this.missed.find(
+			({ characteristic, difficulty }) =>
+				characteristic === this.difficulty.characteristic && difficulty === this.difficulty.name
+		)
+	);
+	missedSpots = $derived(
+		missedSpots(this.difficulty.beatmap.notes, this.tempo, this.missedHere?.notes || [])
+	);
 
 	constructor(level: Level, origin: LevelOrigin) {
 		this.level = inTimeOrder(level);
@@ -172,8 +203,57 @@ export class EditorState {
 	}
 
 	setLevel(level: Level, joinKey = ''): void {
-		this.history.push(level, joinKey);
+		this.show(this.history.push(level, joinKey));
+	}
+
+	/** Like `setLevel`, for a level that was made from an earlier one, as at the start of a drag. */
+	setLevelFrom(from: Level, level: Level, joinKey = ''): void {
+		if (from === this.level) {
+			this.setLevel(level, joinKey);
+			return;
+		}
+		this.setLevel(this.history.carriedOver(from, level), joinKey);
+	}
+
+	/** From now on, changes also go to others and theirs come here. */
+	startSharing(sharing: SharedEditing): void {
+		this.sharing = sharing;
+		this.history = sharing;
+		this.showOthers(sharing.level);
+		sharing.follow((level) => this.showOthers(level));
+	}
+
+	/** From now on, only what others do changes the level. */
+	startWatching(watching: Watching): void {
+		this.watching = watching;
+		this.history = watching;
+		this.showOthers(watching.level);
+		watching.follow((level) => this.showOthers(level));
+	}
+
+	/** Takes over what others have changed. What is chosen stays chosen as far as it is there. */
+	showOthers(level: Level): void {
+		if (level === this.level) {
+			return;
+		}
+		const difficultyId = idIfShared(this.difficulty);
+		const selection = present(this.selection, level);
+		const chosenCues = present(this.elements.chosenCues, level);
 		this.show(level);
+		const index = level.difficulties.findIndex((other) => idIfShared(other) === difficultyId);
+		if (index >= 0) {
+			this.difficultyIndex = index;
+		}
+		this.selection = selection;
+		this.elements.chosenCues = chosenCues;
+	}
+
+	/** The same objects as they are in the level now. */
+	inLevel<Item extends LevelObject>(items: ReadonlySet<Item>): ReadonlySet<Item> {
+		if (this.sharing === undefined) {
+			return items;
+		}
+		return present(items, this.level) as ReadonlySet<Item>;
 	}
 
 	private show(level: Level): void {
@@ -199,15 +279,7 @@ export class EditorState {
 
 	/** Takes over an edit of the current difficulty. */
 	apply(edit: Edit, joinKey = ''): void {
-		const current = this.difficulty;
-		const changed = { ...current, beatmap: edit.beatmap };
-		const difficulties = this.level.difficulties.map((difficulty) => {
-			if (difficulty !== current) {
-				return difficulty;
-			}
-			return changed;
-		});
-		this.setLevel({ ...this.level, difficulties }, joinKey);
+		this.setLevel(withBeatmap(this.level, this.difficulty, edit), joinKey);
 		this.selection = edit.selection;
 	}
 
@@ -241,9 +313,15 @@ export class EditorState {
 		if (this.elements.active) {
 			return this.elements.startMovingCues(joinKey);
 		}
-		const { beatmap } = this.difficulty;
-		const { selection } = this;
-		return (beats, columns) => this.apply(move(beatmap, selection, beats, columns, 0), joinKey);
+		const { difficulty, selection, level } = this;
+		let latest = level;
+		return (beats, columns) => {
+			const edit = move(difficulty.beatmap, selection, beats, columns, 0);
+			const next = withBeatmap(level, difficulty, edit);
+			this.setLevelFrom(latest, next, joinKey);
+			this.selection = this.inLevel(edit.selection);
+			latest = next;
+		};
 	}
 
 	mirrorSelection(): void {
@@ -462,10 +540,16 @@ export class EditorState {
 
 	setGrid(grid: Grid): void {
 		this.selection = new Set();
+		if (this.sharing !== undefined) {
+			this.show(this.sharing.setGrid(grid));
+			return;
+		}
 		this.setLevel(retime(this.level, grid), 'grid');
 	}
 
 	dispose(): void {
+		this.sharing?.stop();
+		this.watching?.stop();
 		this.playback.clear();
 	}
 }

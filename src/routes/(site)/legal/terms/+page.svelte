@@ -58,11 +58,34 @@
 		permission. What the song's own licence allows stays allowed.
 	</p>
 	<p>
+		Public and unlisted levels, with their song and cover, can also be played on other websites
+		through our embedded preview.
+	</p>
+	<p>
+		You can allow remixes of a level, and switch that off again. While it is allowed, others may
+		open a copy of the level in the editor, change it and publish it on this site. As long as your
+		level is public, the remix names it and you. Remixes that were started before you switched this
+		off stay, also after you delete your level. Whoever publishes a remix needs the right to share
+		its song, as for any level.
+	</p>
+	<p>
 		You also allow us to train and improve AutoChart's level generator with the charts of your
 		public levels: their notes, their lights and the other objects in them. The training compares
 		them with the sound of the song, as far as the song's licence and the law allow that. Drafts,
 		unlisted levels, covers and your name are not used. If you delete a level or make it unlisted,
 		later trainings go without it; a generator that already learned from it stays as it is.
+	</p>
+	<p>
+		You can invite others to edit an unfinished level with you. They get its song, so only invite
+		people to whom you may give it. If you work on somebody else's level, you allow its owner to
+		use, change and publish what you add to it, as part of the level and under these terms. The
+		owner is responsible for what is published.
+	</p>
+	<p>
+		You can also let others watch how you make a level, by a link or listed for everybody. They hear
+		its song, so the same rules apply as for publishing: you need the permission to share it, and
+		you say why you may. We may end this for a level that breaks these terms or the law. Those who
+		edit a level can hide comments on it.
 	</p>
 	<p>
 		You may publish sabers, and shapes for light shows, that you made or hold the rights to. The
@@ -114,8 +137,8 @@
 {#snippet moderation()}
 	<ul>
 		<li>
-			Moderators may hide or remove levels, block songs, give strikes, and suspend accounts that
-			break these terms or the law. You learn the reason by mail.
+			Moderators may hide or remove levels and playlists, block songs, give strikes, and suspend
+			accounts that break these terms or the law. You learn the reason by mail.
 		</li>
 		<li>
 			Copyright notices take a level down automatically. Every uploaded song is compared by its
@@ -128,7 +151,8 @@
 	</ul>
 	<p>
 		The <a href={resolve('legal/copyright')} class="text-link">copyright page</a> says how, and how to
-		object. Other illegal content can be reported with “Report” on the page of a level or a profile.
+		object. Other illegal content can be reported with “Report” on the page of a level, finished or not,
+		a profile or a playlist.
 	</p>
 	<p>You can object to a moderator's decision by writing to {data.operator.email}.</p>
 {/snippet}

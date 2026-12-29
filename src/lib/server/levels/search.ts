@@ -21,6 +21,8 @@ export interface SearchFilters {
 	maximumNotesPerSecond: number | undefined;
 	tags: string[];
 	stage: string;
+	/** Only levels without the label for generated ones. */
+	handmade: boolean;
 	sort: SearchSort;
 	page: number;
 }
@@ -64,6 +66,7 @@ export function parseSearchFilters(parameters: URLSearchParams): SearchFilters {
 		maximumNotesPerSecond: optionalNumber(parameters.get('maximumSpeed')),
 		tags: parameter(parameters, 'tags').split(',').map(normalizeTag).filter(Boolean),
 		stage: parameter(parameters, 'stage'),
+		handmade: parameter(parameters, 'handmade') === '1',
 		sort: parseSort(parameters.get('sort')),
 		page: Math.min(1000, Math.max(1, Math.floor(Number(parameters.get('page')) || 1)))
 	};
@@ -99,7 +102,7 @@ async function ownersNamed(database: Queryable, word: string): Promise<RecordId[
 }
 
 /** Every word has to be in what is known about the level or in the name of who published it. */
-async function textCondition(database: Queryable, text: string): Promise<BoundQuery> {
+export async function textCondition(database: Queryable, text: string): Promise<BoundQuery> {
 	const words = text.split(/\s+/).filter(Boolean);
 	const owners = await Promise.all(words.map((word) => ownersNamed(database, word)));
 	const condition = new BoundQuery('');
@@ -117,6 +120,7 @@ export async function matchingLevels(
 	const query = new BoundQuery(` WHERE ${listable}`);
 	if (filters.text) query.append(await textCondition(database, filters.text));
 	if (filters.stage) query.append(surql` AND environmentName = ${filters.stage}`);
+	if (filters.handmade) query.append(new BoundQuery(' AND aiGenerated = false'));
 	if (filters.tags.length > 0) query.append(surql` AND tags CONTAINSALL ${filters.tags}`);
 	const difficulties = difficultyCondition(filters);
 	if (difficulties) query.append(difficulties);

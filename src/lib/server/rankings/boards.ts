@@ -42,11 +42,16 @@ export interface ChartStars {
 	isRanked: boolean;
 }
 
+export interface WatchablePlay {
+	recording: string;
+	playerId: string;
+}
+
 type NamedPlay = PlayRow & { playerName: string; hasReplay: boolean; country?: string };
 type NamedPlayer = PlayerRow & { playerName: string };
 
 /** Only players who agreed to the current text know that others can watch them. */
-const isWatchable = `(recording != NONE
+export const isWatchable = `(recording != NONE
 	AND type::record('rankingPlayer', record::id(user)).consentVersion = ${consentVersion})`;
 const playFields = `*, user.name AS playerName, ${isWatchable} AS hasReplay,
 	type::record('rankingPlayer', record::id(user)).country AS country`;
@@ -157,11 +162,11 @@ export class Boards {
 		return this.ownTotal({ scope: 'everyone', page: 0, viewerId: userId });
 	}
 
-	/** Where the recording of a play is stored, if it is on a board and may be watched. */
-	async watchableRecording(playId: string): Promise<string | undefined> {
-		const play = await queryFirst<Pick<PlayRow, 'chart' | 'recording'>>(
+	/** The recording of a play and who played it, if it is on a board and may be watched. */
+	async watchableRecording(playId: string): Promise<WatchablePlay | undefined> {
+		const play = await queryFirst<Pick<PlayRow, 'chart' | 'recording' | 'user'>>(
 			this.surreal,
-			surql`SELECT chart, recording FROM ${playRecord(playId)} WHERE `.append(
+			surql`SELECT chart, recording, user FROM ${playRecord(playId)} WHERE `.append(
 				new BoundQuery(`${shownPlay} AND ${isWatchable}`)
 			)
 		);
@@ -170,8 +175,8 @@ export class Boards {
 			this.surreal,
 			surql`SELECT id FROM ${play.chart} WHERE `.append(new BoundQuery(isOnSite))
 		);
-		if (!chart) return undefined;
-		return play.recording;
+		if (!chart || play.recording === undefined) return undefined;
+		return { recording: play.recording, playerId: idOf(play.user) };
 	}
 
 	private async playsOf(chart: ChartRow, request: BoardRequest): Promise<NamedPlay[]> {

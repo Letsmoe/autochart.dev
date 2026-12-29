@@ -8,5 +8,13 @@ export const GET: RequestHandler = ({ locals }) =>
 	answer(async () => {
 		if (!locals.user?.emailVerified) return json({ accountId: '', levels: [] });
 		const { id } = locals.user;
-		return json({ accountId: id, levels: await services().levelsInProgress.list(id) });
+		const { levelsInProgress, sharedLevels } = services();
+		await sharedLevels.saveOpen(id);
+		const shared = await sharedLevels.listOf(id);
+		const owners = new Map(shared.map((level) => [level.id, level.ownerName]));
+		const [own, others] = await Promise.all([
+			levelsInProgress.list(id),
+			levelsInProgress.listShared(owners)
+		]);
+		return json({ accountId: id, levels: [...own, ...others] });
 	});

@@ -30,7 +30,9 @@ export class AccountSongFiles {
 			surql`SELECT id FROM levelInProgress
 				WHERE songHash = ${hash} AND id NOT IN ${records} LIMIT 1`,
 			surql`SELECT id FROM headsetSong
-				WHERE fileHash = ${hash} AND id NOT IN ${records} LIMIT 1`
+				WHERE fileHash = ${hash} AND id NOT IN ${records} LIMIT 1`,
+			surql`SELECT id FROM challenge
+				WHERE songHash = ${hash} AND id NOT IN ${records} LIMIT 1`
 		];
 		for (const reference of references) {
 			if (await queryFirst(this.surreal, reference)) return;

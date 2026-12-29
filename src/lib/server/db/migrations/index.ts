@@ -18,6 +18,20 @@ import activity from './0017_activity.surql?raw';
 import rankingNumbers from './0018_ranking_numbers.surql?raw';
 import movementTraining from './0019_movement_training.surql?raw';
 import bulkUploads from './0020_bulk_uploads.surql?raw';
+import remix from './0021_remix.surql?raw';
+import fixItHints from './0022_fix_it_hints.surql?raw';
+import weeklyChallenges from './0023_weekly_challenges.surql?raw';
+import sharedEditing from './0024_shared_editing.surql?raw';
+import playlists from './0025_playlists.surql?raw';
+import following from './0026_following.surql?raw';
+import openLevels from './0030_open_levels.surql?raw';
+import patterns from './0031_patterns.surql?raw';
+import badges from './0032_badges.surql?raw';
+import difficultyAdvice from './0033_difficulty_advice.surql?raw';
+import levelVersions from './0035_level_versions.surql?raw';
+import yourProgress from './0036_your_progress.surql?raw';
+import scoreLinks from './0038_score_links.surql?raw';
+import stages from './0039_stages.surql?raw';
 
 export interface Migration {
 	name: string;
@@ -45,5 +59,19 @@ export const migrations: Migration[] = [
 	{ name: '0017_activity', statements: activity },
 	{ name: '0018_ranking_numbers', statements: rankingNumbers },
 	{ name: '0019_movement_training', statements: movementTraining },
-	{ name: '0020_bulk_uploads', statements: bulkUploads }
+	{ name: '0020_bulk_uploads', statements: bulkUploads },
+	{ name: '0021_remix', statements: remix },
+	{ name: '0022_fix_it_hints', statements: fixItHints },
+	{ name: '0023_weekly_challenges', statements: weeklyChallenges },
+	{ name: '0024_shared_editing', statements: sharedEditing },
+	{ name: '0025_playlists', statements: playlists },
+	{ name: '0026_following', statements: following },
+	{ name: '0030_open_levels', statements: openLevels },
+	{ name: '0031_patterns', statements: patterns },
+	{ name: '0032_badges', statements: badges },
+	{ name: '0033_difficulty_advice', statements: difficultyAdvice },
+	{ name: '0035_level_versions', statements: levelVersions },
+	{ name: '0036_your_progress', statements: yourProgress },
+	{ name: '0038_score_links', statements: scoreLinks },
+	{ name: '0039_stages', statements: stages }
 ];

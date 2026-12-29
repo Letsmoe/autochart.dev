@@ -4,7 +4,7 @@
 	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
 	import UploadSimpleIcon from 'phosphor-svelte/lib/UploadSimpleIcon';
 	import VirtualRealityIcon from 'phosphor-svelte/lib/VirtualRealityIcon';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import StepList from '#lib/components/site/StepList.svelte';
 	import { downloadSizeBytes } from '#lib/generation/index.ts';
@@ -22,15 +22,17 @@
 		isSignedIn: boolean;
 		/** What the account has on the site. */
 		published: LevelCard[];
+		/** Chosen before the screen was opened. */
+		initialSong?: File;
 		onopen: (level: Level) => void;
 	}
 
-	let { message, isSignedIn, published, onopen }: Props = $props();
+	let { message, isSignedIn, published, initialSong, onopen }: Props = $props();
 
 	const task = new GenerationTask('level');
 
 	let picker = $state.raw<HTMLInputElement>();
-	let song = $state.raw<File>();
+	let song = $state.raw(untrack(() => initialSong));
 	let error = $state('');
 	let downloadSize = $state<number>();
 	let dragging = $state(false);

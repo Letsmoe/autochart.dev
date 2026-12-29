@@ -171,6 +171,12 @@ Fast flashing can cause seizures. So the elements of a show can't make the pictu
 
 The site and the mod must do this in exactly the same way. The code is in `src/lib/elements/flashLimit.ts`. Don't change it in only one of them.
 
+## Saved stages
+
+A stage saved from the editor holds the stage of the game, the colours and the show as it is when a song begins: cues that start later and members that join later are left out. The code is in `src/lib/stages/`.
+
+When a saved stage is used, its elements and groups get ids like `stage.<stage id>.<unique>`. The site reads them to name the maker on the level's page, and to keep others from sharing the stage as their own.
+
 ## Test cases
 
 `tests/cases/elements.json` has example shows and what should come out of them. The tests of the site and the mod both use it. After changing `tests/support/elementCases.ts`, write it again with `bun tools/decoration/cases.ts`.

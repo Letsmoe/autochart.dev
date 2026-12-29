@@ -1,15 +1,16 @@
 export { default as Button } from './Button.svelte';
 export type { ButtonSize, ButtonVariant } from './variants';
+export { default as Checkbox } from './Checkbox.svelte';
 export { default as ColorField } from './ColorField.svelte';
 export { default as Dialog } from './Dialog.svelte';
 export { default as Field } from './Field.svelte';
+export { default as NoteRange } from './NoteRange.svelte';
 export { default as PageNumbers } from './PageNumbers.svelte';
 export { default as ProgressBar } from './ProgressBar.svelte';
 export { default as Select } from './Select.svelte';
 export type { SelectOption } from './Select.svelte';
 export { default as Slider } from './Slider.svelte';
-export { default as Tabs } from './Tabs.svelte';
-export type { Tab } from './Tabs.svelte';
+export { default as TagInput } from './TagInput.svelte';
 export { default as Toaster } from './Toaster.svelte';
 export { default as Toggle } from './Toggle.svelte';
 export { dismissToast, showToast, type ToastKind } from './toast.svelte';

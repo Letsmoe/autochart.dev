@@ -14,3 +14,15 @@ export const consentDetails =
 /** Agreed to on its own; taking part does not depend on it. */
 export const trainingText =
 	'Use my recordings to improve AutoChart’s automatic previews and other features.';
+
+/** Agreed to on its own, like the training. */
+export const difficultyText =
+	'Use the stars, accuracy, misses and dates of my plays to suggest levels to me. Only I see it.';
+
+/** Agreed to on its own as well. */
+export const progressText =
+	'Show me how I get better, from my scores and how each hand did in my recordings. Only I see it.';
+
+/** Agreed to on its own as well. */
+export const hintsText =
+	'Count which notes I miss, so that a level’s maker sees where players struggle.';

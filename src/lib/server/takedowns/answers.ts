@@ -2,6 +2,7 @@
 import { surql } from 'surrealdb';
 import { queryRows } from '#lib/server/db/client.ts';
 import { RequestError } from '#lib/server/requestError.ts';
+import { kindNames } from '#lib/shared/catalogue.ts';
 import { commit, logEntry, type TakedownContext } from './context';
 import { claimantMail, formatDay, operatorMail, takedownLink, uploaderMail } from './notifications';
 import { findAccount, noticeRecord } from './records';
@@ -36,7 +37,7 @@ export function canComplain(context: TakedownContext, notice: Notice): boolean {
 async function assertCanReturn(context: TakedownContext, notice: Notice) {
 	const account = await findAccount(context.surreal, notice.uploaderId);
 	if (account && (await subjectExists(context.surreal, notice))) return;
-	const { kind } = subjectOf(notice);
+	const kind = kindNames[subjectOf(notice).kind];
 	throw new RequestError(
 		409,
 		`The ${kind} or its account was deleted, there is nothing to restore.`

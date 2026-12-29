@@ -99,19 +99,18 @@ test('sign up, publish, find, watch, download, edit, report and hide a level', a
 
 	await test.step('profile, with ways to the own levels and the settings', async () => {
 		const header = author.getByRole('navigation', { name: 'Main' });
-		const menu = author.getByRole('navigation', { name: 'Menu' });
 		await header.getByRole('link', { name: 'Author' }).click();
 		await expect(author.getByRole('heading', { level: 1, name: 'Author' })).toBeVisible();
 		await expect(author.locator('dt:text-is("Downloads") + dd')).toHaveText('1');
 		const profilePath = new URL(author.url()).pathname;
 
-		await menu.getByRole('link', { name: 'Create' }).click();
+		await header.getByRole('link', { name: 'Create' }).click();
 		const own = author.getByRole('listitem').filter({ hasText: title });
 		await expect(own).toContainText('Public');
 		await expect(own).toContainText(/1\s*thumbs up/);
 
 		await author.goto(profilePath);
-		await menu.getByRole('link', { name: 'Settings' }).click();
+		await author.getByRole('main').getByRole('link', { name: 'Settings' }).click();
 		await expect(author.getByRole('textbox', { name: 'Display name' })).toHaveValue('Author');
 
 		await visitor.goto(profilePath);
@@ -134,6 +133,7 @@ test('sign up, publish, find, watch, download, edit, report and hide a level', a
 	});
 
 	await test.step('report', async () => {
+		await visitor.getByRole('button', { name: 'More' }).click();
 		await visitor.getByRole('link', { name: 'Report' }).click();
 		await visitor.getByLabel('Reason').selectOption('offensive');
 		await visitor.getByLabel('Details').fill('The cover is offensive.');

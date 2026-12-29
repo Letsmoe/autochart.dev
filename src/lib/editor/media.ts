@@ -1,4 +1,5 @@
 /** What the editor works out from the song and the cover, in the browser. */
+import type { Level } from '#lib/level/index.ts';
 
 export const peaksPerSecond = 100;
 
@@ -133,4 +134,16 @@ export async function coverFile(file: File): Promise<{ name: string; bytes: Uint
 	bitmap.close();
 	const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 });
 	return { name: 'cover.jpg', bytes: new Uint8Array(await blob.arrayBuffer()) };
+}
+
+/** The level with this picture in place of its cover. Rejects if the browser cannot read it. */
+export async function withCover(level: Level, picture: File): Promise<Level> {
+	const { name, bytes } = await coverFile(picture);
+	const replaced = [level.info.coverFileName, name];
+	const kept = [...level.files].filter(([other]) => !replaced.includes(other));
+	return {
+		...level,
+		info: { ...level.info, coverFileName: name },
+		files: new Map([...kept, [name, bytes]])
+	};
 }

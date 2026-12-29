@@ -11,10 +11,12 @@
 	import FloatingBar from './bar/FloatingBar.svelte';
 	import LightActions from './LightActions.svelte';
 	import NoteActions from './NoteActions.svelte';
+	import SavePattern from './SavePattern.svelte';
 
 	interface Props {
 		editor: EditorState;
-		rewriting: Rewriting;
+		/** Missing where nothing is generated. */
+		rewriting?: Rewriting;
 		/** The middle of the selection, in pixels from the left of the timeline. */
 		x: number;
 		/** The timeline's. */
@@ -34,7 +36,7 @@
 </script>
 
 <FloatingBar label="Actions for the selection" tourTarget="selection-menu" {x} {width}>
-	{#if rewriting.progress}
+	{#if rewriting?.progress}
 		<div class="flex min-w-72 items-center gap-3 px-2 py-1" role="status">
 			<div class="grow pb-1">
 				<ProgressBar label={rewriting.progress.stage} fraction={rewriting.progress.fraction} />
@@ -42,7 +44,7 @@
 			<BarButton label="Stop" onclick={() => rewriting.cancel()} />
 		</div>
 	{:else}
-		{#if isPart}
+		{#if isPart && rewriting}
 			<BarButton
 				label="Regenerate"
 				action="regenerate"
@@ -51,7 +53,7 @@
 				onclick={() => void rewriting.regenerateSelection()}
 			/>
 		{/if}
-		{#if editsNotes}
+		{#if editsNotes && rewriting}
 			<BarButton
 				label="Continue from here"
 				action="continue"
@@ -60,7 +62,7 @@
 				onclick={() => void rewriting.continueNotes()}
 			/>
 		{/if}
-		{#if isPart || editsNotes}
+		{#if rewriting && (isPart || editsNotes)}
 			<BarDivider />
 		{/if}
 		{#if editsNotes}
@@ -75,6 +77,9 @@
 			onclick={() => editor.mirrorSelection()}
 		/>
 		<BarButton label="Copy" icon={CopyIcon} action="copy" onclick={copySelection} />
+		{#if editsNotes && rewriting}
+			<SavePattern {editor} />
+		{/if}
 		<BarButton
 			label="Delete"
 			icon={TrashIcon}

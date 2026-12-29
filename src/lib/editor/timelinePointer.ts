@@ -5,6 +5,7 @@ import {
 	itemAt,
 	itemsInside,
 	labelWidth,
+	missedSpotAt,
 	secondsAtX,
 	type Box,
 	type View
@@ -79,6 +80,32 @@ function rulerDrag(surroundings: Surroundings, start: Point, marking: boolean): 
 		release(point, moved) {
 			if (!moved && !marking) {
 				editor.playback.seek(snappedSeconds(point.x));
+			}
+		}
+	};
+}
+
+/** For those who only look: a click goes there, dragging marks a span. */
+export function pressToLook(
+	surroundings: Surroundings,
+	point: Point,
+	event: PointerEvent
+): Drag | undefined {
+	if (event.button === middleButton) {
+		return slideDrag(surroundings, point);
+	}
+	if (point.x < labelWidth || event.button !== 0) {
+		return undefined;
+	}
+	const { editor, view } = surroundings;
+	const marking = rulerDrag(surroundings, point, true);
+	return {
+		move(next) {
+			marking.move(next);
+		},
+		release(end, moved) {
+			if (!moved) {
+				editor.playback.seek(secondsAtX(view, end.x));
 			}
 		}
 	};
@@ -177,6 +204,12 @@ export function pressTimeline(
 		return slideDrag(surroundings, point);
 	}
 	if (point.x < labelWidth) {
+		return undefined;
+	}
+	const spot = missedSpotAt(view, editor.missedSpots, point.x, point.y);
+	if (spot !== undefined) {
+		editor.seekBeat(spot.beat);
+		editor.mode = 'notes';
 		return undefined;
 	}
 	if (point.y < view.lanesTop) {

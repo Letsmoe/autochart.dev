@@ -36,6 +36,12 @@
 				shown: may('scores')
 			},
 			{ path: resolve('admin/songs'), label: 'Blocked songs', waiting: 0, shown: may('songs') },
+			{
+				path: resolve('admin/challenges'),
+				label: 'Challenges',
+				waiting: 0,
+				shown: data.user?.role === 'admin'
+			},
 			{ path: resolve('admin/accounts'), label: 'Accounts', waiting: 0, shown: may('accounts') },
 			{
 				path: resolve('admin/statistics'),

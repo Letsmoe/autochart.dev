@@ -24,6 +24,8 @@ export class SaberPair {
 		right: new SaberModel('right')
 	};
 	private shown = '';
+	/** Done once the chosen design is in place. */
+	loading: Promise<void> = Promise.resolve();
 
 	get objects() {
 		return hands.map((hand) => this.models[hand].object);
@@ -40,7 +42,7 @@ export class SaberPair {
 			return;
 		}
 		this.shown = name;
-		void meshFor(choice).then((mesh) => {
+		this.loading = meshFor(choice).then((mesh) => {
 			if (name !== this.shown) {
 				return;
 			}

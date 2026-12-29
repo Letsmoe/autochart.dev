@@ -1,5 +1,5 @@
 /** How pages name each state of a takedown notice. */
-import type { PublishedKind } from '#lib/shared/catalogue.ts';
+import { kindNames, type PublishedKind } from '#lib/shared/catalogue.ts';
 
 const noticeStatusNames = {
 	unconfirmed: 'Waiting for confirmation',
@@ -15,16 +15,16 @@ const noticeStatusNames = {
 
 export type NoticeStatusKey = keyof typeof noticeStatusNames;
 
-const modelNames = { saber: 'Saber', shape: 'Shape' };
+const otherNames = { openLevel: 'Unfinished level', saber: 'Saber', shape: 'Shape' };
 
 /** `kind` is what the notice is about. */
 export function noticeStatusName(status: NoticeStatusKey, kind: PublishedKind): string {
 	if (kind === 'level') return noticeStatusNames[status];
 	const names: Record<NoticeStatusKey, string> = {
 		...noticeStatusNames,
-		active: `${modelNames[kind]} taken down`,
-		upheld: `Upheld, ${kind} stays down`,
-		restored: `${modelNames[kind]} restored`
+		active: `${otherNames[kind]} taken down`,
+		upheld: `Upheld, ${kindNames[kind]} stays down`,
+		restored: `${otherNames[kind]} restored`
 	};
 	return names[status];
 }

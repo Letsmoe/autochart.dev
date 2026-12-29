@@ -1,6 +1,7 @@
 <!-- @component Header, footer, room backdrop and katana around every page except the editor. -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import BadgeMoment from '#lib/components/badges/BadgeMoment.svelte';
 	import GoogleBanner from '#lib/components/site/GoogleBanner.svelte';
 	import PageFrame from '#lib/components/site/PageFrame.svelte';
 	import {
@@ -33,10 +34,18 @@
 {#if !page.data.stageEnvironment}
 	<MenuBackdrop {turn} sign={section === ''} />
 {/if}
-<PageFrame user={data.user} userBadge={data.userBadge} donationUrl={data.donationUrl}>
+<PageFrame
+	user={data.user}
+	userBadge={data.userBadge}
+	unreadCount={data.unreadCount}
+	donationUrl={data.donationUrl}
+>
 	{@render children()}
 </PageFrame>
 <Katana />
+{#if data.user}
+	<BadgeMoment userId={data.user.id} />
+{/if}
 {#if data.googleClientId && !data.user}
 	<GoogleBanner clientId={data.googleClientId} />
 {/if}

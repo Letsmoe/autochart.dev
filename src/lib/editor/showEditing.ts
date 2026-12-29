@@ -13,6 +13,7 @@ import {
 } from '#lib/elements/model.ts';
 import { combinedRotation } from '#lib/elements/turning.ts';
 import { withChangedNumbers } from '#lib/elements/values.ts';
+import { copiedId } from '#lib/stages/stageIds.ts';
 import { withRest } from './cueEditing';
 import { restColors } from './shownValues';
 import {
@@ -358,7 +359,7 @@ function withMembersInstead(outer: ElementGroup, gone: ElementGroup): ElementGro
 /** The things with all that is in them, under new names. Nothing is in the show yet. */
 export function copiesOfThings(show: ElementShow, ids: Iterable<string>, makeId: MakeId) {
 	const wanted = withContents(show, ids);
-	const names = new Map([...wanted].map((id) => [id, makeId()]));
+	const names = new Map([...wanted].map((id) => [id, copiedId(id, makeId)]));
 	const renamed = (member: Member): Member => {
 		const id = names.get(memberId(member)) as string;
 		if (typeof member === 'string') {

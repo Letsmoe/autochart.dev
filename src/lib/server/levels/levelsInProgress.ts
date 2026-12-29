@@ -15,6 +15,8 @@ import {
 	progressPath,
 	type LevelInProgress
 } from '#lib/shared/levelsInProgress.ts';
+import { isShared } from '#lib/server/sharing/sharedRecords.ts';
+import { deleteRecordsOfLevel, limitVersionBytes } from '#lib/server/versions/versionRecords.ts';
 import { userRecord } from './levelRecords';
 import type { Owner, ProgressSongs } from './progressSongs';
 
@@ -68,22 +70,28 @@ function withoutSong(level: Level): Level {
 	return { ...level, files };
 }
 
+/** The level as it is stored, and what lists show of it. */
+export async function storedForm(level: Level) {
+	const { songName, songAuthorName, difficulties } = summarizeLevel(level);
+	const content = await writeLevel(withoutSong(level));
+	return {
+		songName,
+		songAuthorName,
+		difficulties: difficulties.map(({ characteristic, name, notes }) => ({
+			characteristic,
+			name,
+			notes
+		})),
+		content,
+		contentBytes: content.length
+	};
+}
+
 /** Written anew from what was read, so nothing hidden in the upload is kept. */
 async function inspect(upload: Uint8Array) {
 	try {
 		unzip(upload, zipLimits);
-		const level = withoutSong(await readLevel(upload));
-		const { songName, songAuthorName, difficulties } = summarizeLevel(level);
-		return {
-			songName,
-			songAuthorName,
-			difficulties: difficulties.map(({ characteristic, name, notes }) => ({
-				characteristic,
-				name,
-				notes
-			})),
-			content: await writeLevel(level)
-		};
+		return await storedForm(await readLevel(upload));
 	} catch (error) {
 		if (error instanceof LevelError) throw new RequestError(422, error.message);
 		throw error;
@@ -120,7 +128,9 @@ export async function readProgressUpload(form: FormData): Promise<ProgressUpload
 export class LevelsInProgress {
 	constructor(
 		private readonly surreal: Surreal,
-		private readonly songs: ProgressSongs
+		private readonly songs: ProgressSongs,
+		/** Writes down what several people are changing at the moment. */
+		private readonly bringUpToDate: (id: string) => Promise<void> = () => Promise.resolve()
 	) {}
 
 	/** Last edited first. */
@@ -135,15 +145,28 @@ export class LevelsInProgress {
 		return rows.map(toListed);
 	}
 
+	/** Those of other accounts, whose names are given. The caller has checked who may see them. */
+	async listShared(owners: ReadonlyMap<string, string>): Promise<LevelInProgress[]> {
+		if (owners.size === 0) return [];
+		const rows = await queryRows<ProgressRow>(
+			this.surreal,
+			surql`SELECT record::id(id) AS id, songName, songAuthorName, difficulties,
+				revision, songHash != NONE AS hasSong, cover != NONE AS hasCover, updatedAt
+				FROM ${[...owners.keys()].map(progressRecord)} ORDER BY updatedAt DESC`
+		);
+		return rows.map((row) => ({ ...toListed(row), ownerName: owners.get(row.id) }));
+	}
+
 	/** Resolves to the new revision. Refuses with 409 if the level has changed since `basedOn`. */
 	async save(user: Owner, id: string, upload: ProgressUpload): Promise<number> {
 		const record = progressRecord(id);
 		const { cover, publishedId, basedOn } = upload;
 		const inspected = await inspect(upload.content);
 		await this.assertRoom(user, record, inspected.content.length);
+		// Changes to a shared level come one by one, see `room.ts`
+		if (await isShared(this.surreal, id)) this.refuseOutdated();
 		const changes = {
 			...inspected,
-			contentBytes: inspected.content.length,
 			cover,
 			publishedId: publishedId || undefined,
 			revision: basedOn + 1,
@@ -163,6 +186,7 @@ export class LevelsInProgress {
 	}
 
 	async content(user: Owner, id: string): Promise<StoredContent> {
+		await this.bringUpToDate(id);
 		const found = await queryFirst<{
 			content: ArrayBuffer;
 			revision: number;
@@ -198,6 +222,15 @@ export class LevelsInProgress {
 		return this.songs.load(user, progressRecord(id));
 	}
 
+	async dropSong(id: string): Promise<void> {
+		await this.songs.drop(progressRecord(id));
+	}
+
+	/** The level stays. */
+	async dropVersions(id: string): Promise<void> {
+		await deleteRecordsOfLevel(this.surreal, id);
+	}
+
 	async remove(user: Owner, id: string): Promise<void> {
 		const record = progressRecord(id);
 		const owned = await this.recordsOf(user.id);
@@ -223,12 +256,18 @@ export class LevelsInProgress {
 				WHERE owner = ${userRecord(user.id)} AND id != ${record}`
 		);
 		const total = sizes.reduce((sum, size) => sum + size, bytes);
-		if (total <= progressLimits.contentBytesPerUser) return;
+		if (await this.fitsBesideVersions(user, progressLimits.contentBytesPerUser - total)) return;
 		const megabytes = progressLimits.contentBytesPerUser / 1_000_000;
 		throw new RequestError(
 			507,
 			`An account keeps up to ${megabytes} MB of unfinished levels. Delete one to have this one kept.`
 		);
+	}
+
+	/** Old automatic versions make way for levels. */
+	private async fitsBesideVersions(user: Owner, room: number): Promise<boolean> {
+		if (room < 0) return false;
+		return (await limitVersionBytes(this.surreal, user.id, room)) <= room;
 	}
 
 	private async create(user: Owner, record: RecordId, changes: object): Promise<void> {

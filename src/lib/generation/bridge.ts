@@ -3,7 +3,7 @@ import type { InferenceSession, Tensor, TensorConstructor } from 'onnxruntime-we
 
 /** A tensor stays alive until the module releases it by its id. */
 export class GraphBridge {
-	private sessions: InferenceSession[] = [];
+	private sessions: (InferenceSession | undefined)[] = [];
 	private sessionIds = new Map<string, number>();
 	private tensors = new Map<number, Tensor>();
 	private nextTensorId = 1;
@@ -15,6 +15,12 @@ export class GraphBridge {
 
 	addSession(fileName: string, session: InferenceSession): void {
 		this.sessions.push(session);
+		this.sessionIds.set(fileName, this.sessions.length - 1);
+	}
+
+	/** The module opens all models at its start, also those that a job does not use. */
+	leaveOut(fileName: string): void {
+		this.sessions.push(undefined);
 		this.sessionIds.set(fileName, this.sessions.length - 1);
 	}
 
@@ -46,7 +52,7 @@ export class GraphBridge {
 	}
 
 	inputShape(session: number, input: number): number[] {
-		const metadata = this.sessions[session].inputMetadata[input];
+		const metadata = this.loaded(session).inputMetadata[input];
 		if (!metadata.isTensor) {
 			throw new Error('A model has an unexpected input.');
 		}
@@ -55,8 +61,16 @@ export class GraphBridge {
 
 	async run(session: number, feeds: [string, number][], outputNames: string[]): Promise<number[]> {
 		const inputs = Object.fromEntries(feeds.map(([name, id]) => [name, this.tensor(id)]));
-		const outputs = await this.sessions[session].run(inputs, outputNames);
+		const outputs = await this.loaded(session).run(inputs, outputNames);
 		return outputNames.map((name) => this.keep(outputs[name]));
+	}
+
+	private loaded(id: number): InferenceSession {
+		const session = this.sessions[id];
+		if (!session) {
+			throw new Error('The generator needs a model that was left out.');
+		}
+		return session;
 	}
 
 	private keep(tensor: Tensor): number {

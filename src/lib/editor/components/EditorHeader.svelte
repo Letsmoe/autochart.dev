@@ -7,26 +7,31 @@
 	import { wholePercent } from '#lib/shared/percent.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import type { SaveStatus } from '../progressSaver.svelte';
+	import type { SharingStatus } from '../sharedEditing.svelte';
 	import IconButton from './IconButton.svelte';
 	import Kbd from './Kbd.svelte';
+	import PresentPeople from './PresentPeople.svelte';
 
 	interface Props {
 		editor: EditorState;
-		status: SaveStatus;
+		status: SaveStatus | SharingStatus;
 		onclose: () => void;
 		onhelp: () => void;
+		onpeople: () => void;
 		ondownload: () => void;
 		onpublish: () => void;
 	}
 
-	const statusTexts: Record<SaveStatus, string> = {
+	const statusTexts: Record<SaveStatus | SharingStatus, string> = {
 		unchanged: 'Not changed yet',
 		saving: 'Saving…',
 		browser: 'Saved in this browser',
-		account: 'Saved in your account'
+		account: 'Saved in your account',
+		saved: 'Saved',
+		offline: 'No connection, saved in this browser'
 	};
 
-	let { editor, status, onclose, onhelp, ondownload, onpublish }: Props = $props();
+	let { editor, status, onclose, onhelp, onpeople, ondownload, onpublish }: Props = $props();
 
 	let songName = $derived(editor.level.info.songName || 'Untitled');
 	let difficultyOptions = $derived(
@@ -36,6 +41,12 @@
 		}))
 	);
 	let handmade = $derived(handmadeShare(editor.level));
+	let viewerCount = $derived.by(() => {
+		const { sharing } = editor;
+		if (sharing?.details.viewing === undefined) return undefined;
+		if (sharing.details.viewing.audience === 'nobody') return undefined;
+		return sharing.viewerCount;
+	});
 	let beat = $derived(editor.tempo.beat(editor.playback.seconds).toFixed(2));
 
 	function chooseDifficulty(value: string): void {
@@ -108,6 +119,14 @@
 	</div>
 
 	<div class="ml-auto flex items-center gap-2">
+		<PresentPeople {editor} />
+		{#if viewerCount !== undefined}
+			<span class="flex items-center text-sm tabular-nums">
+				<IconButton icon="viewers" label="{viewerCount} watching" onclick={onpeople} />
+				{viewerCount}
+			</span>
+		{/if}
+		<IconButton icon="people" label="Edit together" onclick={onpeople} />
 		<IconButton
 			icon="keyboard"
 			label="Hotkeys"
@@ -118,6 +137,8 @@
 		<Button size="small" variant="secondary" onclick={ondownload} data-tour="download">
 			Download <Kbd action="download" />
 		</Button>
-		<Button size="small" onclick={onpublish} data-tour="publish">Publish</Button>
+		{#if !editor.sharing || editor.sharing.isOwner}
+			<Button size="small" onclick={onpublish} data-tour="publish">Publish</Button>
+		{/if}
 	</div>
 </header>

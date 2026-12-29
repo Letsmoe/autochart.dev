@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
 	import { Button } from '#lib/components/ui/index.ts';
+	import { kindPath } from '#lib/shared/catalogue.ts';
 	import { concernsThemselves } from '#lib/shared/permissions.ts';
 	import { formatDate } from './formatting.ts';
 	import { noticeStatusName } from './takedownNames.ts';
@@ -20,7 +21,7 @@
 
 <li class="panel flex flex-col gap-2 text-sm">
 	<p>
-		<a href={resolve(`${notice.kind}s/${notice.levelId}`)} class="text-link font-semibold">
+		<a href={resolve(kindPath(notice.kind, notice.levelId))} class="text-link font-semibold">
 			{notice.levelTitle}
 		</a>
 		<span class="text-muted">

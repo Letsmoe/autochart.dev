@@ -1,7 +1,7 @@
 /**
  * NEEDS LEGAL REVIEW. Every statement and mail of the takedown process is here and only here.
  * The operator may replace any of them with a JSON file named in TAKEDOWN_TEXTS_FILE.
- * `{name}` marks are filled in when a text is used; `{kind}` is what a notice is about, `level`, `saber` or
+ * `{name}` marks are filled in when a text is used; `{kind}` is what a notice is about, `level`, `unfinished level`, `saber` or
  * `shape`, and `{levelTitle}` its title.
  */
 export const defaultTexts = {
