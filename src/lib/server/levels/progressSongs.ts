@@ -52,6 +52,19 @@ export class ProgressSongs {
 		return this.files.get(hash);
 	}
 
+	/** Takes the song away from a level that stays. */
+	async drop(record: RecordId): Promise<void> {
+		await this.files.withLock(async () => {
+			const level = await queryFirst<{ songHash?: string }>(
+				this.surreal,
+				surql`SELECT songHash FROM ${record}`
+			);
+			if (!level?.songHash) return;
+			await this.files.removeUnlessShared(level.songHash, [record]);
+			await this.surreal.query(surql`UPDATE ${record} SET songHash = NONE, songBytes = 0`);
+		});
+	}
+
 	/** The files go first: after a failure, the levels still name what is left to delete. */
 	async deleteLevels(records: RecordId[]): Promise<void> {
 		await this.files.withLock(async () => {

@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { Button, Field } from '#lib/components/ui/index.ts';
-	import type { ModerationState, ReportKind } from '#lib/shared/catalogue.ts';
+	import { kindNames, type ModerationState, type ReportKind } from '#lib/shared/catalogue.ts';
 
 	interface Props {
 		state: ModerationState;
@@ -24,16 +24,18 @@
 	<div class="flex flex-wrap gap-2">
 		{#if state !== 'hidden'}
 			<Button type="submit" variant="secondary" size="small" name="state" value="hidden">
-				Hide {kind}
+				Hide {kindNames[kind]}
 			</Button>
 		{/if}
 		{#if state !== 'removed'}
 			<Button type="submit" variant="danger" size="small" name="state" value="removed">
-				Remove {kind}
+				Remove {kindNames[kind]}
 			</Button>
 		{/if}
 		{#if state !== 'visible'}
-			<Button type="submit" size="small" name="state" value="visible">Restore {kind}</Button>
+			<Button type="submit" size="small" name="state" value="visible">
+				Restore {kindNames[kind]}
+			</Button>
 		{/if}
 	</div>
 </form>

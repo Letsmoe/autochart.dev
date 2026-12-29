@@ -5,7 +5,7 @@
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import Turnstile from '#lib/components/site/Turnstile.svelte';
-	import { Button, Field, Select } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Field, Select } from '#lib/components/ui/index.ts';
 	import {
 		feedbackKinds,
 		feedbackLimits,
@@ -80,7 +80,7 @@
 				/>
 				{#if kind === 'problem'}
 					<label class="flex items-center gap-2 text-sm">
-						<input type="checkbox" name="tellBrowser" checked />
+						<Checkbox name="tellBrowser" checked />
 						Also tell which browser and system I use
 					</label>
 				{/if}

@@ -4,11 +4,13 @@
 	import ArrowUUpRightIcon from 'phosphor-svelte/lib/ArrowUUpRightIcon';
 	import ClipboardIcon from 'phosphor-svelte/lib/ClipboardIcon';
 	import EqualizerIcon from 'phosphor-svelte/lib/EqualizerIcon';
+	import EyeIcon from 'phosphor-svelte/lib/EyeIcon';
 	import KeyboardIcon from 'phosphor-svelte/lib/KeyboardIcon';
 	import MinusIcon from 'phosphor-svelte/lib/MinusIcon';
 	import PauseIcon from 'phosphor-svelte/lib/PauseIcon';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
+	import UsersIcon from 'phosphor-svelte/lib/UsersIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 
 	const icons = {
@@ -21,7 +23,9 @@
 		minus: MinusIcon,
 		plus: PlusIcon,
 		paste: ClipboardIcon,
-		spectrogram: EqualizerIcon
+		spectrogram: EqualizerIcon,
+		people: UsersIcon,
+		viewers: EyeIcon
 	};
 	const filledIcons = ['play', 'pause'];
 

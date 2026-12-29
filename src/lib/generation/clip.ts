@@ -25,6 +25,14 @@ export interface ContinuationInFrames {
 	instantsPerSecond?: number;
 }
 
+/** A span without any time, so the model only listens. The generator does not make levels without a note. */
+export const onlyListening: ContinuationInFrames = {
+	given: [[0, [1, 0, 1], null]],
+	firstFrame: 0,
+	endFrame: 0,
+	examples: []
+};
+
 export function songSeconds(song: DecodedSong): number {
 	return song.left.length / song.sampleRate;
 }

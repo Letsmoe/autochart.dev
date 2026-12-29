@@ -9,7 +9,7 @@
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import ScriptForm from '#lib/components/site/ScriptForm.svelte';
 	import StrikeList from '#lib/components/site/StrikeList.svelte';
-	import { Button, Dialog, Field, showToast } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Dialog, Field, showToast } from '#lib/components/ui/index.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -86,7 +86,7 @@
 				)}
 			>
 				<label class="flex items-start gap-2 text-sm">
-					<input type="checkbox" name="mayBeFeatured" checked={data.mayBeFeatured} class="mt-0.5" />
+					<Checkbox name="mayBeFeatured" checked={data.mayBeFeatured} />
 					<span> Feature me on the start page </span>
 				</label>
 				<Button type="submit" variant="secondary" size="small">Save choice</Button>

@@ -3,6 +3,7 @@ import { BoundQuery, surql, type DateTime } from 'surrealdb';
 import { may, type SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { listable } from '#lib/server/levels/search.ts';
+import { reportTableNames } from '#lib/server/moderation/reportQueue.ts';
 import { addDays } from '#lib/server/takedowns/time.ts';
 import type { DayCount } from '#lib/shared/activity.ts';
 
@@ -67,17 +68,22 @@ async function count(database: Queryable, source: BoundQuery): Promise<number> {
 	return row?.total || 0;
 }
 
+async function countOpenReports(database: Queryable): Promise<number> {
+	const totals = await Promise.all(
+		reportTableNames.map((table) =>
+			count(database, new BoundQuery(`${table} WHERE status = 'open'`))
+		)
+	);
+	return totals.reduce((sum, total) => sum + total, 0);
+}
+
 export async function countOpenWork(database: Queryable): Promise<OpenWork> {
-	const [levelReports, saberReports, profileReports, held, objections, verification] =
-		await Promise.all([
-			count(database, surql`report WHERE status = 'open'`),
-			count(database, surql`saberReport WHERE status = 'open'`),
-			count(database, surql`profileReport WHERE status = 'open'`),
-			count(database, surql`takedownNotice WHERE status = 'held'`),
-			count(database, surql`takedownComplaint WHERE answeredAt = NONE`),
-			count(database, surql`verificationEntry WHERE state = 'waiting'`)
-		]);
-	const reports = levelReports + saberReports + profileReports;
+	const [held, objections, verification] = await Promise.all([
+		count(database, surql`takedownNotice WHERE status = 'held'`),
+		count(database, surql`takedownComplaint WHERE answeredAt = NONE`),
+		count(database, surql`verificationEntry WHERE state = 'waiting'`)
+	]);
+	const reports = await countOpenReports(database);
 	return { reports, takedowns: held + objections, verification };
 }
 

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { requestedDensity } from '#lib/level/index.ts';
 import { expect, test } from '../support/browserTest';
 import { downloadedLevel, noteCount, skipIntroductions, testSong } from './editing';
 
@@ -74,16 +75,20 @@ test('have parts written again, finish a level in the own style, add difficultie
 
 	// More difficulties leave the existing one alone.
 	await page.getByRole('tab', { name: 'Difficulties' }).click();
-	await page.getByRole('checkbox', { name: 'Easy' }).check();
-	await page.getByRole('checkbox', { name: 'Hard' }).check();
 	await page.getByRole('slider', { name: 'Holds (arcs)' }).fill('-1');
+	const hard = page.getByRole('checkbox', { name: 'Hard' });
+	await hard.check({ force: true });
+	await page.getByRole('slider', { name: 'Hard' }).fill('0.5');
+	await page.getByRole('slider', { name: 'Easy' }).fill('-0.5');
+	await expect(hard).toBeChecked();
 	await page.getByRole('button', { name: 'Generate', exact: true }).click();
-	await expect(page.getByText('The new difficulties are added.')).toBeVisible({
+	await expect(page.getByRole('button', { name: 'Remove Easy' })).toBeVisible({
 		timeout: generationMilliseconds
 	});
 	const { difficulties } = await downloadedLevel(page);
 	expect(difficulties.map(({ name }) => name)).toEqual(['Easy', 'Hard', 'Expert']);
 	expect(difficulties[2].beatmap.notes).toEqual(notes);
+	expect(difficulties.slice(0, 2).map(requestedDensity)).toEqual([1.22, 4.43]);
 	expect(difficulties[1].beatmap.notes.length).toBeGreaterThan(5);
 	expect(difficulties[1].beatmap.arcs).toEqual([]);
 
@@ -110,4 +115,29 @@ test('have parts written again, finish a level in the own style, add difficultie
 		expect(beatmap.colorGroups.length).toBeGreaterThan(0);
 	}
 	expect(relit.difficulties[2].beatmap.notes).toEqual(notes);
+});
+
+test('starts an empty level on the beat of the song, without loading what writes notes', async ({
+	page
+}, testInfo) => {
+	test.setTimeout(120_000);
+	const song = testInfo.outputPath('Test Band - Test Song.mp3');
+	testSong(song);
+	await skipIntroductions(page);
+	const models: string[] = [];
+	page.context().on('request', (request) => {
+		const { pathname } = new URL(request.url());
+		if (pathname.endsWith('.onnx')) models.push(pathname);
+	});
+	await page.goto('/editor');
+	await page.getByLabel('Song or level zip').setInputFiles(song);
+	await page.getByRole('button', { name: 'Start empty' }).click();
+	await expect(page.getByRole('button', { name: 'Download' })).toBeVisible({
+		timeout: generationMilliseconds
+	});
+	const { difficulties, info } = await downloadedLevel(page);
+	expect(info.beatsPerMinute).toBe(120);
+	expect(difficulties.map(({ name }) => name)).toEqual(['Expert']);
+	expect(difficulties[0].beatmap.notes).toEqual([]);
+	expect(models.toSorted()).toEqual(['/generation/encoder_int8.onnx', '/generation/features.onnx']);
 });

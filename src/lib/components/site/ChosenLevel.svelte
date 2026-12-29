@@ -2,16 +2,28 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
+	import AddToPlaylist from './AddToPlaylist.svelte';
 	import AiLabel from './AiLabel.svelte';
+	import { difficultyKey, type Fit } from '#lib/shared/rankings/ownDifficulty.ts';
 	import CoverArt from './CoverArt.svelte';
 	import DifficultyPicker from './DifficultyPicker.svelte';
+	import FitSign from './FitSign.svelte';
 	import { formatDuration } from './formatting';
 	import LevelPreviewSlot from './LevelPreviewSlot.svelte';
 
-	let { level }: { level: LevelCard } = $props();
+	interface Props {
+		level: LevelCard;
+		/** How the difficulties suit the visitor, by `difficultyKey`. */
+		fits?: Record<string, Fit>;
+		/** The difficulty that is chosen at first. */
+		start?: number;
+	}
 
-	let difficultyIndex = $state(0);
+	let { level, fits = {}, start = 0 }: Props = $props();
+
+	let difficultyIndex = $derived(start);
 	let difficulty = $derived(level.difficulties[difficultyIndex]);
+	let fit = $derived(fits[difficultyKey(difficulty)]);
 	let facts = $derived([
 		['Notes/s', difficulty.notesPerSecond.toFixed(1)],
 		['Notes', difficulty.notes],
@@ -40,6 +52,7 @@
 		difficulty="{difficulty.characteristic}/{difficulty.name}"
 	/>
 	<DifficultyPicker difficulties={level.difficulties} bind:index={difficultyIndex} />
+	{#if fit}<FitSign {fit} />{/if}
 	<dl class="grid grid-cols-6 gap-2">
 		{#each facts as [name, value] (name)}
 			<div class="menu-text">
@@ -59,5 +72,6 @@
 		</Button>
 		<Button variant="secondary" href="/levels/{level.id}">Open</Button>
 		<Button variant="secondary" href="/editor?level={level.id}" data-sveltekit-reload>Edit</Button>
+		<AddToPlaylist levelId={level.id} />
 	</div>
 </section>

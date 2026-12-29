@@ -35,6 +35,7 @@
 		{ id: 'stored', title: 'What is stored, and why', body: stored },
 		{ id: 'rankings', title: 'Leaderboards and recordings', body: rankings },
 		{ id: 'friends', title: 'Friends and suggestions', body: friends },
+		{ id: 'following', title: 'Following and notifications', body: following },
 		{ id: 'activity', title: 'Activity log', body: activity },
 		...optionalSections,
 		{ id: 'notices', title: 'Copyright notices', body: notices },
@@ -68,10 +69,11 @@
 		{/if}
 		<li>
 			<strong>What you publish:</strong> your levels with their songs, covers and the names in them, your
-			sabers and shapes, and your comments. Everybody can see them with your display name. Your ratings
-			only show as part of the total and in who is featured. Of the file you upload for a saber or shape
-			only its form, the colours and the pictures on it are kept, not what your 3D program wrote about
-			you.
+			sabers and shapes, the note patterns and stages you share, and your comments. Everybody can see
+			them with your display name. Your ratings only show as part of the total and in who is featured.
+			Of the file you upload for a saber or shape only its form, the colours and the pictures on it are
+			kept, not what your 3D program wrote about you. A level that uses a shared stage names who made
+			the stage.
 		</li>
 		<li>
 			<strong>Your profile, as far as you fill it in:</strong> picture, bio, colour, stage, favourite
@@ -80,20 +82,68 @@
 			was taken, is kept.
 		</li>
 		<li>
+			<strong>Badges:</strong> for what you have published here, such as your first level or ten made
+			by hand. The site works them out from what it stores anyway. Everybody can see them on your profile
+			unless you hide them there.
+		</li>
+		<li>
 			<strong>Your statement about a saber or shape:</strong> which words about the rights to it you agreed
 			to, and when, to be able to prove it.
 		</li>
 		<li>
 			<strong>What you are working on:</strong> with an account, your unfinished levels and their songs,
-			so that you find them on every device. Only you can open them.
+			so that you find them on every device. Only you can open them, whoever you invite to edit one, and
+			those you let watch one. With them it keeps earlier versions of their charts, so that you can go
+			back; only the owner of a level can open those.
+		</li>
+		<li>
+			<strong>Editing together:</strong> who edits a level with whom, and whether they want to be named
+			on it. If they do, everybody can see their display name on the published level. While a level is
+			open, the others who edit it see your name, where you are in the song and what you have selected.
+			That is passed on and not stored, and neither is who made which change.
+		</li>
+		<li>
+			<strong>Letting others watch:</strong> if you show an unfinished level by a link or to everybody,
+			the site stores that, and what you say about the rights to its song. Those who watch see the level,
+			hear the song, and see your display name and where you are in the song. The others who edit it are
+			only called “Mapper” there, unless they want to be named. Who watches is not stored. The site counts
+			the open connections, also for each network address, and those who edit see how many there are.
+		</li>
+		<li>
+			<strong>Comments on unfinished levels:</strong> what you write about a part of the song. Everybody
+			who may watch or edit the level sees it with your display name and picture. Those who edit it can
+			hide it.
+		</li>
+		<li>
+			<strong>Remixes you start:</strong> which level you copied and where its notes were, to name the
+			original when you publish. This stays until you delete your account.
 		</li>
 		<li>
 			<strong>Your headsets, if you link any:</strong> when each was linked and last seen, and the songs
 			you upload for them, with a fingerprint of their sound. Your headsets also fetch your unfinished
 			levels. If you switch on saving to your account in the mod, it also uploads the songs on your headset
 			and the levels it made, which become unfinished levels. Only you and your headsets get them back.
+			If you send somebody’s dare link to your headset, we keep which link it was, so that your headset
+			can fetch it.
+		</li>
+		<li>
+			<strong>Weekly challenge:</strong> which level you entered and which one you voted for. Entries
+			are public with your display name. Your vote only shows as part of the total, after voting ends.
 		</li>
 		<li><strong>Hotkeys:</strong> those you choose in the editor.</li>
+		<li>
+			<strong>Your playlists:</strong> their titles, descriptions and levels, and which playlists you
+			sent to your headsets. You choose who can see each one: only you, anyone with its link or everybody,
+			with your display name.
+		</li>
+		<li>
+			<strong>Patterns:</strong> those you save in the editor, with their names and tags. Until you share
+			one, only you can see it.
+		</li>
+		<li>
+			<strong>Stages:</strong> those you save in the editor, with their names and a picture of each. Until
+			you share one, only you can see it.
+		</li>
 	</ul>
 	<p>
 		To keep the site safe and lawful, which is our legitimate interest and that of other users and
@@ -106,6 +156,12 @@
 			<strong>Songs:</strong> a fingerprint of the sound of each published song, to recognise songs that
 			may not be uploaded. The page for publishing sends a checksum of your song ahead to tell you early;
 			it is not kept.
+		</li>
+		<li>
+			<strong>Previews on other websites:</strong> they can show a level's preview in a frame. Opening
+			such a page loads the frame from us, so your network address and, as your browser sends it, the
+			address of that website reach us. The frame does not sign you in and is not counted in the usage
+			statistics.
 		</li>
 		<li>
 			<strong>Reports:</strong> what you write and, if you give it, your mail address or your account.
@@ -147,11 +203,39 @@
 			sabers moved, and can download the recording it is made from.
 		</li>
 		<li>
+			<strong>Dare links, only if you make one:</strong> for one of your plays you can make a link with
+			an address that is hard to guess. Everybody who has it sees that score with your name, can race
+			its ghost, also after you have played better, and can send it to their headset. Its page shows who
+			has played better on that leaderboard since. You can switch a link off at any time.
+		</li>
+		<li>
+			<strong>Badges from plays:</strong> for a full combo, for 95% accuracy, or for a level of yours
+			that 10 players have played, only while you take part. They show on your profile unless you hide
+			them there, and are deleted when you take your agreement back.
+		</li>
+		<li>
 			<strong>What the recordings are for:</strong> to check that a play is genuine and to show it as
-			a replay, and for nothing else unless you allow the training below. The site works out the score
-			from them, compares them with other recordings to find copies, and looks for movement that people
-			cannot make. Moderators can open all of them. The site does not use them to recognise you or to
-			learn anything about your body or health.
+			a replay. When you play a level you published yourself, the site also keeps which of its notes you
+			hit and missed, to show you in the editor where you miss. For nothing else are they used unless
+			you allow your progress, the level hints or the training below. The site works out the score from
+			them, compares them with other recordings to find copies, and looks for movement that people cannot
+			make. Moderators can open all of them. The site does not use them to recognise you or to learn anything
+			about your body or health.
+		</li>
+		<li>
+			<strong>Your progress, only if you allow it separately:</strong> the site then shows you, and nobody
+			else, how your accuracy, speed and difficulty change from week to week, worked out from your scores
+			and their levels. From every play you send from then on, it also reads how many notes each hand
+			had and which share of their cut points it got, and keeps these numbers beside your score. You can
+			take part in the leaderboards without this, and stop it in the settings at any time. The numbers
+			for your hands are then deleted.
+		</li>
+		<li>
+			<strong>Level hints, only if you allow them separately:</strong> for every play you send from then
+			on, the site keeps which notes you hit and missed, as numbers beside your score. The level’s maker
+			sees in the editor how often players missed a note, counted over at least five players who allow
+			this, without names or recordings. You can take part in the leaderboards without this, and stop
+			it in the settings at any time. What was kept is then deleted, except for levels you published yourself.
 		</li>
 		<li>
 			<strong>Training, only if you allow it separately:</strong> your recordings, without your name,
@@ -159,6 +243,13 @@
 			model how players move their sabers, which moves the sabers in previews. You can take part in the
 			leaderboards without this, and stop it in the settings at any time. Later trainings then go without
 			your recordings; a model that already learned from them stays as it is, and holds no recordings.
+		</li>
+		<li>
+			<strong>Level suggestions, only if you switch them on:</strong> the stars of the levels you played,
+			your accuracy, misses and the dates of those plays are used to suggest levels and to show you whether
+			a level is easy, right or hard for you. Only you see this, on the site and on your linked headsets.
+			Nothing about the result is stored, only when you switched it on. You can switch it off in the settings
+			at any time.
 		</li>
 		<li>
 			<strong>What else is stored:</strong> when you agreed and to which text, the numbers the checks
@@ -179,12 +270,24 @@
 		a request or a friendship. Nobody is told that you blocked them.
 	</p>
 	<p>
+		A linked headset shows your friends and their requests, and of your friends’ plays only those
+		that are on the leaderboards.
+	</p>
+	<p>
 		To suggest players to each other, the site compares which levels you rated and played, your
 		points, and friends you have in common. That is our and other players' legitimate interest in
 		finding people to play with (article 6(1)(f) GDPR). A suggestion comes with a reason such as
 		“You both like 3 of the same levels” or “Similar level of play”, but never says which levels.
 		You can stop being suggested in the
 		<a href={resolve('settings/rankings')} class="text-link">settings</a>.
+	</p>
+{/snippet}
+
+{#snippet following()}
+	<p>
+		To let you follow mappers and to tell you about their new levels, as agreed in the terms
+		(article 6(1)(b) GDPR), the site stores whom you follow and your notifications. Everybody can
+		see how many followers a player has, but nobody sees who they are, not even that player.
 	</p>
 {/snippet}
 
@@ -274,9 +377,10 @@
 			about it.
 		</li>
 		<li>
-			<strong>Browser storage</strong> keeps unfinished levels with their songs, display and sound
-			settings and, without an account, your hotkeys. Only unfinished levels go to the site, and
-			only if you have an account.
+			<strong>Browser storage</strong> keeps unfinished levels with their songs and earlier versions
+			of them, changes to shared levels until the site has them, display and sound settings and,
+			without an account, your hotkeys and patterns. Only unfinished levels, their versions, those
+			changes and patterns go to the site, and only if you have an account.
 			{#if data.posthogKey}
 				If you object to the usage statistics, that is kept there too.
 			{/if}
@@ -292,7 +396,8 @@
 		<li>
 			<strong>
 				Account, levels, unfinished ones too, sabers and shapes with your statements about them,
-				linked headsets and their songs, comments and ratings:
+				patterns, stages, linked headsets and their songs, comments, ratings, playlists, challenge
+				entries and votes:
 			</strong> until you delete them. Deleting the account deletes all of them.
 		</li>
 		<li>
@@ -300,17 +405,53 @@
 			remove the picture or the bio.
 		</li>
 		<li>
+			<strong>Editing together:</strong> until you leave the level, its owner removes you or deletes it,
+			or you delete your account. What you changed stays in the level. You can take your name off a published
+			level on its page.
+		</li>
+		<li>
+			<strong>Letting others watch:</strong> you can stop it at any time, and publishing the level ends
+			it. What you said about the song is kept until you delete the unfinished level.
+		</li>
+		<li>
+			<strong>Comments on unfinished levels:</strong> until you delete them or your account, or the unfinished
+			level is deleted. The replies to a comment go with it.
+		</li>
+		<li>
 			<strong>Scores:</strong> until you take back your agreement or delete your account.
 		</li>
 		<li>
 			<strong>Recordings of plays:</strong> while the play is one of your 30 best, among the first ten
 			of its leaderboard, or waits for a moderator; other best plays for a week. Plays you have beaten
-			lose theirs within an hour or so, plays a moderator removed after 30 days. Taking back your agreement
-			deletes all of them at once.
+			lose theirs within an hour or so, plays a moderator removed after 30 days. A play with a dare link
+			keeps its recording while the link is on. Taking back your agreement deletes all of them at once.
+		</li>
+		<li>
+			<strong>Dare links:</strong> until you switch them off, take back your agreement or delete your
+			account. A link sent to a headset is kept until you send another one, at most 7 days.
+		</li>
+		<li>
+			<strong>Numbers for your hands:</strong> with the score, also after its recording is gone. Stopping
+			your progress, taking back your agreement or deleting your account deletes them.
+		</li>
+		<li>
+			<strong>Which notes you hit and missed:</strong> with the score, also after its recording is gone.
+			Stopping the level hints deletes it, except for levels you published yourself; taking back your
+			agreement deletes all of it.
 		</li>
 		<li>
 			<strong>Friends and blocks:</strong> until you end them. A refused or withdrawn request is remembered,
 			so that nobody is asked again and again, until one of the two accounts is deleted.
+		</li>
+		<li>
+			<strong>Badges:</strong> while what earned them is there. One that is not from plays is remembered
+			after that without being shown, so that it is not announced twice, until you delete your account.
+		</li>
+		<li>
+			<strong>Following:</strong> until you stop, or one of the two accounts is deleted.
+		</li>
+		<li>
+			<strong>Notifications:</strong> 30 days after you read them, and 90 days at most.
 		</li>
 		<li><strong>Activity log:</strong> 90 days, or until you object.</li>
 		<li>

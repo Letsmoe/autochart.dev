@@ -7,6 +7,7 @@
 	import type { EditorState, Tool } from '../editorState.svelte';
 	import type { Rewriting } from '../rewriting.svelte';
 	import Kbd from './Kbd.svelte';
+	import PatternPanel from './PatternPanel.svelte';
 
 	let { editor, rewriting }: { editor: EditorState; rewriting: Rewriting } = $props();
 
@@ -130,6 +131,7 @@
 			Finish in my style <Kbd action="continue" plain />
 		</Button>
 	</section>
+	<PatternPanel {editor} />
 </div>
 
 <style>

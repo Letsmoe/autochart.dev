@@ -41,7 +41,9 @@ const ownVariants = [
 	{ pitch: 1.1, answer: 0.6 }
 ];
 
-function cutsOfHand(notes: readonly TimedNote[], hand: Hand): AudibleCut[] {
+type Cuttable = Pick<TimedNote, 'seconds' | 'hand'>;
+
+function cutsOfHand(notes: readonly Cuttable[], hand: Hand): AudibleCut[] {
 	const cuts: AudibleCut[] = [];
 	for (const { seconds } of notes.filter((timed) => timed.hand === hand)) {
 		const latest = cuts[cuts.length - 1];
@@ -57,7 +59,7 @@ function cutsOfHand(notes: readonly TimedNote[], hand: Hand): AudibleCut[] {
 }
 
 /** One cut per hand and moment, however many notes the hand cuts at once. */
-export function audibleCuts(notes: readonly TimedNote[]): AudibleCut[] {
+export function audibleCuts(notes: readonly Cuttable[]): AudibleCut[] {
 	const cuts = hands.flatMap((hand) => cutsOfHand(notes, hand));
 	cuts.sort((first, second) => first.seconds - second.seconds);
 	for (let index = 1; index < cuts.length; index++) {
@@ -108,6 +110,46 @@ export async function decodedCutSounds(
 ): Promise<SoundSet> {
 	const sounds = await Promise.all(files.map((file) => decodedSound(context, file)));
 	return { short: sounds, long: sounds };
+}
+
+/** A sound that runs into `output` from the side of its hand, at the volume of its cut. */
+function cutSource(
+	context: BaseAudioContext,
+	output: AudioNode,
+	cut: AudibleCut,
+	{ buffer }: Sound
+): AudioBufferSourceNode {
+	const source = context.createBufferSource();
+	source.buffer = buffer;
+	const gain = context.createGain();
+	gain.gain.value = cut.volume;
+	const pan = new StereoPannerNode(context, { pan: handPan[cut.hand] });
+	source.connect(gain).connect(pan).connect(output);
+	return source;
+}
+
+/**
+ * Puts the site's own sounds of all cuts into a mix that begins at `startSeconds` of the song. The variants
+ * take turns.
+ */
+export function scheduleCutSounds(
+	context: BaseAudioContext,
+	output: AudioNode,
+	cuts: readonly AudibleCut[],
+	startSeconds: number
+): void {
+	const sounds = ownSoundSet(context);
+	cuts.forEach((cut, index) => {
+		let choices = sounds.long;
+		if (cut.isShort) {
+			choices = sounds.short;
+		}
+		const sound = choices[index % choices.length];
+		const start = cut.seconds - startSeconds - sound.beatSeconds;
+		if (start + sound.buffer.duration > 0) {
+			cutSource(context, output, cut, sound).start(Math.max(0, start), Math.max(0, -start));
+		}
+	});
 }
 
 export class CutSoundPlayer {
@@ -177,13 +219,9 @@ export class CutSoundPlayer {
 		if (context === undefined || output === undefined || sounds === undefined) {
 			return;
 		}
-		const source = context.createBufferSource();
-		const { buffer, beatSeconds } = this.pick(sounds, cut.isShort);
-		source.buffer = buffer;
-		const gain = context.createGain();
-		gain.gain.value = cut.volume;
-		const pan = new StereoPannerNode(context, { pan: handPan[cut.hand] });
-		source.connect(gain).connect(pan).connect(output);
+		const sound = this.pick(sounds, cut.isShort);
+		const source = cutSource(context, output, cut, sound);
+		const { beatSeconds } = sound;
 		source.onended = () => this.playing.delete(source);
 		this.playing.add(source);
 		const start = cutTime - beatSeconds - context.outputLatency;

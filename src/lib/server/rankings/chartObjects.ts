@@ -1,5 +1,6 @@
 /** What a player can hit in a difficulty, and how the game scores it. */
 import { type Arc, type Chain, type Difficulty, type Note, TempoMap } from '#lib/level/index.ts';
+import { Multiplier } from '#lib/shared/rankings/multiplier.ts';
 
 export type ObjectKind = 'note' | 'link' | 'bomb';
 
@@ -27,7 +28,6 @@ const bombPoints: CutPoints = { before: [0, 0], center: 0, after: [0, 0], fixed:
 const highestBefore = 70;
 const highestCenter = 15;
 const highestAfter = 30;
-const highestMultiplier = 8;
 const sameBeat = 0.001;
 const rightmostColumn = 3;
 
@@ -111,27 +111,6 @@ export function mirroredObjects(objects: ChartObject[]): ChartObject[] {
 		if (object.kind !== 'bomb') color = 1 - color;
 		return { ...object, x: rightmostColumn - object.x, color };
 	});
-}
-
-/** Doubles with a run of hits, halves with every mistake. */
-export class Multiplier {
-	value = 1;
-	private progress = 0;
-
-	hit(): number {
-		if (this.value === highestMultiplier) return this.value;
-		this.progress++;
-		if (this.progress >= this.value * 2) {
-			this.value *= 2;
-			this.progress = 0;
-		}
-		return this.value;
-	}
-
-	mistake(): void {
-		this.progress = 0;
-		this.value = Math.max(1, this.value / 2);
-	}
 }
 
 export function maxScoreOf(objects: ChartObject[]): number {

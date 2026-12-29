@@ -5,12 +5,14 @@
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import ShareClip from '#lib/clips/ShareClip.svelte';
 	import { Select } from '#lib/components/ui/index.ts';
 	import { LevelError, readLevel, type Level } from '#lib/level/index.ts';
 	import { restRoom } from '#lib/menu/roomRest.svelte.ts';
+	import type { ClipRights } from '#lib/shared/clips/clipRights.ts';
 	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
 	import type { Recording } from '#lib/shared/rankings/recording.ts';
-	import { chosenDifficulty, previewContent, songOf, timeText } from './levelChoice';
+	import { chosenDifficulty, labelOf, previewContent, songOf, timeText } from './levelChoice';
 	import { loadRecording } from './loadRecording';
 	import { Playback } from './playback.svelte';
 	import PlayerButton from './PlayerButton.svelte';
@@ -37,9 +39,11 @@
 		/** A play of this difficulty to watch. */
 		watched?: ChartPlace;
 		onunwatch?: () => void;
+		/** Set where clips of the watched plays may be made. */
+		clip?: { levelId: string; rights: ClipRights; opensAtOnce?: boolean };
 	}
 
-	let { source, difficulty, watched, onunwatch }: Props = $props();
+	let { source, difficulty, watched, onunwatch, clip }: Props = $props();
 
 	const idleMilliseconds = 2200;
 	const playback = new Playback();
@@ -209,7 +213,19 @@
 				seconds={playback.seconds}
 				message={replayMessage}
 				onclose={() => onunwatch?.()}
-			/>
+			>
+				{#if clip && recording && song && level}
+					<ShareClip
+						{...clip}
+						{content}
+						{song}
+						{recording}
+						place={watched}
+						difficulty={labelOf(chosenDifficulty(level, difficulty))}
+						onopen={() => playback.pause()}
+					/>
+				{/if}
+			</ReplayBar>
 		{/if}
 		<div class={['controls', controlsHidden && 'hidden-controls']}>
 			<SeekBar
@@ -308,5 +324,37 @@
 	.settings > :global(div) {
 		display: grid;
 		grid-template-columns: 4.5rem 1fr;
+	}
+
+	/* In a small frame on another website, see the embed page */
+	@container framePlayer (max-height: 22rem) {
+		.controls {
+			padding: 0.75rem 0.5rem 0.2rem;
+		}
+
+		.controls :global(.bar) {
+			height: 1.1rem;
+		}
+
+		.controls :global(button) {
+			width: 1.75rem;
+			height: 1.75rem;
+		}
+
+		.controls .menu-text {
+			visibility: hidden;
+		}
+
+		.settings {
+			/* Over what the embed page lays on the picture */
+			z-index: 1;
+			top: 0.25rem;
+			right: 0.25rem;
+			bottom: 2.4rem;
+			align-content: start;
+			overflow-y: auto;
+			background-color: rgb(4 8 20 / 0.96);
+			padding: 0.5rem;
+		}
 	}
 </style>

@@ -1,4 +1,4 @@
-/** The moderators' queue of reports about levels, sabers, shapes and profiles, and the history of the settled ones. */
+/** The moderators' queue of reports about levels, unfinished levels, sabers, shapes, patterns, stages, profiles and playlists, and the settled ones. */
 import { BoundQuery, RecordId, surql, type DateTime } from 'surrealdb';
 import { assertImpartial } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
@@ -16,7 +16,7 @@ type ReportRow = Omit<ReportEntry, 'kind' | 'createdAt' | 'resolvedAt'> & {
 /** Where reports are kept, and which field names what they are about. */
 interface ReportTable {
 	name: string;
-	subject: 'level' | 'saber' | 'account';
+	subject: 'level' | 'openLevel' | 'saber' | 'pattern' | 'stage' | 'account' | 'playlist';
 	kind: ReportKind;
 	/** SurrealQL for the state of what was reported, none once it is gone. */
 	subjectState: string;
@@ -31,12 +31,33 @@ const levelReports: ReportTable = {
 	subjectState: 'level.moderation',
 	subjectOwner: 'IF level.owner != NONE { record::id(level.owner) }'
 };
+const openLevelReports: ReportTable = {
+	name: 'openLevelReport',
+	subject: 'openLevel',
+	kind: 'openLevel',
+	subjectState: 'openLevel.moderation',
+	subjectOwner: 'IF openLevel.owner != NONE { record::id(openLevel.owner) }'
+};
 const saberReports: ReportTable = {
 	name: 'saberReport',
 	subject: 'saber',
 	kind: 'saber',
 	subjectState: 'saber.moderation',
 	subjectOwner: 'IF saber.owner != NONE { record::id(saber.owner) }'
+};
+const patternReports: ReportTable = {
+	name: 'patternReport',
+	subject: 'pattern',
+	kind: 'pattern',
+	subjectState: 'pattern.moderation',
+	subjectOwner: 'IF pattern.owner != NONE { record::id(pattern.owner) }'
+};
+const stageReports: ReportTable = {
+	name: 'stageReport',
+	subject: 'stage',
+	kind: 'stage',
+	subjectState: 'stage.moderation',
+	subjectOwner: 'IF stage.owner != NONE { record::id(stage.owner) }'
 };
 /** A profile is not hidden as a whole, so it counts as visible while its account exists. */
 const profileReports: ReportTable = {
@@ -46,12 +67,32 @@ const profileReports: ReportTable = {
 	subjectState: "IF account.name != NONE { 'visible' }",
 	subjectOwner: 'record::id(account)'
 };
-const allReports = [levelReports, saberReports, profileReports];
+const playlistReports: ReportTable = {
+	name: 'playlistReport',
+	subject: 'playlist',
+	kind: 'playlist',
+	subjectState: 'playlist.moderation',
+	subjectOwner: 'IF playlist.owner != NONE { record::id(playlist.owner) }'
+};
+const allReports = [
+	levelReports,
+	openLevelReports,
+	saberReports,
+	patternReports,
+	stageReports,
+	profileReports,
+	playlistReports
+];
+export const reportTableNames = allReports.map(({ name }) => name);
 const tables: Record<ReportKind, ReportTable> = {
 	level: levelReports,
+	openLevel: openLevelReports,
 	saber: saberReports,
 	shape: saberReports,
-	profile: profileReports
+	pattern: patternReports,
+	stage: stageReports,
+	profile: profileReports,
+	playlist: playlistReports
 };
 const openReportsShown = 100;
 export const settledReportsPerPage = 30;

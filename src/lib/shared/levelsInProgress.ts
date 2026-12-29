@@ -15,6 +15,8 @@ export interface LevelInProgress {
 	revision: number;
 	/** Whether the account has the song. */
 	hasSong: boolean;
+	/** Of the account it belongs to, if that is somebody else's. */
+	ownerName?: string;
 }
 
 export const progressLimits = {

@@ -4,6 +4,7 @@
 	import DesktopIcon from 'phosphor-svelte/lib/DesktopIcon';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
+	import UsersIcon from 'phosphor-svelte/lib/UsersIcon';
 	import { onMount, type Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import CoverArt from '#lib/components/site/CoverArt.svelte';
@@ -16,6 +17,7 @@
 		releaseCovers,
 		type ListedLevel
 	} from '../draftSync';
+	import { removePerson } from '../sharingRequests';
 
 	interface Props {
 		title: string;
@@ -31,12 +33,14 @@
 	let levels = $state.raw<ListedLevel[]>();
 	let toDelete = $state.raw<ListedLevel>();
 	let confirming = $state(false);
+	let accountId = '';
 	let isGone = false;
 
 	async function refresh(): Promise<string> {
 		const list = await listProgress();
 		releaseCovers(levels || []);
 		levels = list.levels;
+		accountId = list.accountId;
 		if (isGone) releaseCovers(list.levels);
 		return list.accountId;
 	}
@@ -70,6 +74,7 @@
 	}
 
 	function placeOf(level: ListedLevel): string {
+		if (level.ownerName) return `Shared by ${level.ownerName}`;
 		if (level.inAccount) return 'In your account';
 		return 'Only in this browser';
 	}
@@ -83,7 +88,11 @@
 		if (toDelete === undefined) return;
 		confirming = false;
 		try {
-			await deleteProgress(toDelete.id);
+			if (toDelete.ownerName) {
+				await removePerson(toDelete.id, accountId);
+			} else {
+				await deleteProgress(toDelete.id);
+			}
 			await refresh();
 		} catch (failure) {
 			showFailure(failure);
@@ -109,7 +118,10 @@
 						{@render card(level)}
 						<button type="button" class="remove" onclick={() => askToDelete(level)}>
 							<TrashIcon weight="bold" class="size-4" aria-hidden="true" />
-							<span class="sr-only">Delete {nameOf(level)}</span>
+							<span class="sr-only">
+								{level.ownerName ? 'Leave' : 'Delete'}
+								{nameOf(level)}
+							</span>
 						</button>
 					</li>
 				{/each}
@@ -124,7 +136,9 @@
 		<CoverArt {level} class="picture size-full" />
 		<span class="shade" aria-hidden="true"></span>
 		<span class="place" title={placeOf(level)}>
-			{#if level.inAccount}
+			{#if level.ownerName}
+				<UsersIcon weight="bold" class="size-4" aria-hidden="true" />
+			{:else if level.inAccount}
 				<CloudIcon weight="bold" class="size-4" aria-hidden="true" />
 			{:else}
 				<DesktopIcon weight="bold" class="size-4" aria-hidden="true" />
@@ -160,16 +174,23 @@
 	</a>
 {/snippet}
 
-<Dialog bind:open={confirming} title="Delete this unfinished level?">
+<Dialog
+	bind:open={confirming}
+	title={toDelete?.ownerName ? 'Leave this level?' : 'Delete this unfinished level?'}
+>
 	<p class="text-muted">
-		{#if toDelete}
+		{#if toDelete?.ownerName}
+			“{nameOf(toDelete)}” stays with {toDelete.ownerName}.
+		{:else if toDelete}
 			“{nameOf(toDelete)}” is removed for good.
 			{#if toDelete.publishedId}The published level stays as it is.{/if}
 		{/if}
 	</p>
 	{#snippet actions()}
 		<Button variant="secondary" onclick={() => (confirming = false)}>Keep it</Button>
-		<Button variant="danger" onclick={confirmDeletion}>Delete</Button>
+		<Button variant="danger" onclick={confirmDeletion}>
+			{toDelete?.ownerName ? 'Leave' : 'Delete'}
+		</Button>
 	{/snippet}
 </Dialog>
 

@@ -27,6 +27,7 @@ async function block({ decision, form }: AdminForm) {
 	const removesLevels = form.get('removeLevels') === 'yes';
 	if (removesLevels) assertMay(decision.admin, 'levels');
 	const levels = await blockSongOfLevel(services().surreal, { ...decision, targetId });
+	await services().openLevels.closeForbidden();
 	if (!removesLevels) return;
 	for (const level of levels.filter(({ down }) => !down)) {
 		await decideOnLevel({ ...decision, targetId: level.id }, 'removed');

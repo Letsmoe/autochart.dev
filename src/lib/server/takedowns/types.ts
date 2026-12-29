@@ -1,4 +1,4 @@
-import type { ModelKind } from '#lib/shared/sabers.ts';
+import type { PublishedKind } from '#lib/shared/catalogue.ts';
 
 /**
  * `unconfirmed` until the sender follows the mailed link, `expired` if they do not in time, `held` while the
@@ -50,7 +50,7 @@ export interface CounterNotice {
 	signature: string;
 }
 
-export type SubjectKind = 'level' | ModelKind;
+export type SubjectKind = PublishedKind;
 
 export interface Notice {
 	id: string;

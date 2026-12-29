@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createLock } from '#lib/server/storage/lock.ts';
 import { levelLimits } from '#lib/shared/catalogue.ts';
 import { picturePixels } from '#lib/shared/profiles.ts';
+import { stagePicture } from '#lib/shared/stages.ts';
 import { runTool } from './runTool';
 
 export interface SongSound {
@@ -12,7 +13,8 @@ export interface SongSound {
 	durationSeconds: number;
 }
 
-const thumbnailPixels = 400;
+export const thumbnailPixels = 400;
+const webpEncoding = ['-c:v', 'libwebp', '-quality', '85', '-f', 'webp'];
 const largestPicturePixels = 30_000_000;
 
 /** One at a time, which bounds the memory all uploads together can take. */
@@ -48,18 +50,19 @@ function isPng(picture: Uint8Array): boolean {
 	return picture[0] === 0x89 && picture[1] === 0x50;
 }
 
-interface SquarePicture {
+interface CroppedPicture {
 	/** The demuxer for the input, so that ffmpeg does not guess. */
 	inputFormat: string;
-	pixels: number;
+	width: number;
+	height: number;
 	extension: string;
 	encoding: string[];
 }
 
-/** Writes the picture anew, cropped to a square and without metadata. */
-function squareOf(picture: Uint8Array, square: SquarePicture): Promise<Uint8Array> {
-	const { inputFormat, pixels, extension, encoding } = square;
-	const size = `${pixels}:${pixels}`;
+/** Writes the picture anew, cropped to the size and without metadata. */
+function croppedTo(picture: Uint8Array, cropped: CroppedPicture): Promise<Uint8Array> {
+	const { inputFormat, width, height, extension, encoding } = cropped;
+	const size = `${width}:${height}`;
 	return withInputFile(picture, async (path) => {
 		const target = `${path}.${extension}`;
 		await runTool('ffmpeg', [
@@ -79,7 +82,8 @@ export function thumbnailOf(cover: Uint8Array): Promise<Uint8Array> {
 	let inputFormat = 'jpeg_pipe';
 	if (isPng(cover)) inputFormat = 'png_pipe';
 	const encoding = ['-pix_fmt', 'yuvj420p', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2'];
-	return squareOf(cover, { inputFormat, pixels: thumbnailPixels, extension: 'jpg', encoding });
+	const size = { width: thumbnailPixels, height: thumbnailPixels };
+	return croppedTo(cover, { inputFormat, ...size, extension: 'jpg', encoding });
 }
 
 function startsWith(content: Uint8Array, mark: string, offset = 0): boolean {
@@ -96,6 +100,12 @@ export function pictureFormatOf(picture: Uint8Array): string | undefined {
 
 /** A small square WebP, which no other stored file can equal. Throws `ToolFailure` for a broken picture. */
 export function profilePictureOf(picture: Uint8Array, inputFormat: string): Promise<Uint8Array> {
-	const encoding = ['-c:v', 'libwebp', '-quality', '85', '-f', 'webp'];
-	return squareOf(picture, { inputFormat, pixels: picturePixels, extension: 'webp', encoding });
+	const size = { width: picturePixels, height: picturePixels };
+	return croppedTo(picture, { inputFormat, ...size, extension: 'webp', encoding: webpEncoding });
+}
+
+/** The WebP of a saved stage. Throws `ToolFailure` for a broken picture. */
+export function stagePictureOf(picture: Uint8Array, inputFormat: string): Promise<Uint8Array> {
+	const encoding = webpEncoding;
+	return croppedTo(picture, { inputFormat, ...stagePicture, extension: 'webp', encoding });
 }

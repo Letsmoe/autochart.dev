@@ -26,6 +26,8 @@ export interface ExtraAmounts {
 export interface GenerationOptions {
 	/** Easy, Normal, Hard, Expert or ExpertPlus. */
 	difficulties: string[];
+	/** Moments with notes per second by difficulty, see `density.ts`; the difficulty's own if missing. */
+	densities?: Record<string, number>;
 	/** The generator's name of a stage, such as "Big Mirror"; the one fitting the song if missing. */
 	stage?: string;
 	lights: boolean;
@@ -36,6 +38,8 @@ export interface GenerationOptions {
 	cover?: Blob;
 	songName?: string;
 	songAuthorName?: string;
+	/** Finds the beat and writes a level with a single note, without loading what writes notes and lights. */
+	onlyBeat?: boolean;
 	/** The whole song is written if it is missing. */
 	continuation?: Continuation;
 }

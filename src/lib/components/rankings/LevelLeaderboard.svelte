@@ -7,15 +7,18 @@
 	import type { BoardScope, ChartBoard, ChartPlace } from '#lib/shared/rankings/boards.ts';
 	import CountryFlag from './CountryFlag.svelte';
 	import { formatPercent } from './numbers';
+	import ShareScoreDialog from './ShareScoreDialog.svelte';
 
 	interface Props {
 		levelId: string;
 		difficulty: { characteristic: string; name: string };
 		signedIn: boolean;
 		onwatch: (place: ChartPlace) => void;
+		/** Missing where no clips can be made. */
+		onclip?: (place: ChartPlace) => void;
 	}
 
-	let { levelId, difficulty, signedIn, onwatch }: Props = $props();
+	let { levelId, difficulty, signedIn, onwatch, onclip }: Props = $props();
 
 	let scope = $state<BoardScope>('everyone');
 	// Begins at the top again for another difficulty or other players
@@ -25,6 +28,7 @@
 	});
 	let reported = $state.raw<ChartPlace>();
 	let reportText = $state('');
+	let shared = $state.raw<ChartPlace>();
 	let board = $derived(load(levelId, difficulty, scope, page));
 
 	const scopeOptions = [
@@ -95,6 +99,21 @@
 						onclick={() => onwatch(place)}
 					>
 						watch
+					</button>
+				{/if}
+				{#if onclip && place.hasReplay}
+					· <button
+						type="button"
+						class="text-link cursor-pointer"
+						aria-label="Clip of the play of {place.playerName}"
+						onclick={() => onclip(place)}
+					>
+						clip
+					</button>
+				{/if}
+				{#if isOwn && place.hasReplay}
+					· <button type="button" class="text-link cursor-pointer" onclick={() => (shared = place)}>
+						dare a friend
 					</button>
 				{/if}
 				{#if signedIn && !isOwn}
@@ -173,3 +192,5 @@
 		<Button type="submit" class="self-end">Send</Button>
 	</form>
 </Dialog>
+
+<ShareScoreDialog bind:play={shared} />

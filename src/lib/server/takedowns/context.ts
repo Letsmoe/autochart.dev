@@ -17,6 +17,8 @@ export interface TakedownContext {
 	operatorEmail: string | undefined;
 	/** Deletes the files of a level or saber for good. */
 	purgeFiles(subject: SubjectReference): Promise<void>;
+	/** Called when something may have been taken down, or an account suspended. */
+	afterChange?(): Promise<void>;
 }
 
 /** Applies all statements or none, so a change never loses its mails. */

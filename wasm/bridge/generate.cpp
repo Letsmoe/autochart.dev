@@ -122,6 +122,11 @@ ChartRequest chartRequest(const Json& request) {
         charts.seed = request.at("seed");
     }
     charts.continuation = continuationFrom(request);
+    if (request.contains("densities")) {
+        for (const auto& [name, density] : request.at("densities").items()) {
+            charts.densities.emplace(difficultyNamed(name), density.get<double>());
+        }
+    }
     return charts;
 }
 

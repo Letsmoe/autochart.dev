@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
 	import type { ClassValue } from 'svelte/elements';
-	import { hexOfHsv, hsvOfHex, typedHex, type Hsv } from './hsv';
+	import NoteRange from './NoteRange.svelte';
+	import { hexOfHsv, hsvOfHex, rgbOfHsv, typedHex, type Hsv } from './hsv';
 
 	interface Props {
 		label: string;
@@ -44,7 +45,20 @@
 		}
 		return hsvOfHex(value);
 	});
+	/** Paints the note of the hue in the hue. */
+	let noteColors = $derived(
+		[
+			`--note-light: ${hueLight(1)}`,
+			`--note-dark: ${hueLight(0.7)}`,
+			`--note-edge-color: ${hueLight(0.4)}`
+		].join(';')
+	);
 	let distinctSuggestions = $derived([...new Set(suggestions.map((each) => each.toLowerCase()))]);
+
+	/** The channels of the full hue, as the colours of a note are written. */
+	function hueLight(value: number): string {
+		return rgbOfHsv({ hue: color.hue, saturation: 1, value }).join(' ');
+	}
 
 	function choose(change: Partial<Hsv>): void {
 		lastChosen = { ...color, ...change };
@@ -160,15 +174,16 @@
 					style:--swatch={value}
 				></span>
 			</div>
-			<input
-				type="range"
-				class="hue"
-				style:--hue="hsl({color.hue} 100% 50%)"
+			<NoteRange
+				style={noteColors}
+				edgeToEdge
 				aria-label="Hue"
 				min={0}
 				max={360}
 				bind:value={() => Math.round(color.hue), (hue) => choose({ hue })}
-			/>
+			>
+				<span class="rainbow"></span>
+			</NoteRange>
 			<label class="code">
 				Code
 				<input
@@ -271,32 +286,11 @@
 		translate: -50% -50%;
 	}
 
-	.hue {
-		width: 100%;
-		height: 0.8rem;
-		cursor: pointer;
-		appearance: none;
+	.rainbow {
+		position: absolute;
+		inset: calc(50% - 0.4rem) 0;
 		border-radius: 999px;
 		background: linear-gradient(90deg, red, yellow, lime, cyan, blue, magenta, red);
-	}
-
-	.hue::-webkit-slider-thumb {
-		width: 1.2rem;
-		height: 1.2rem;
-		appearance: none;
-		border: 2px solid white;
-		border-radius: 50%;
-		background-color: var(--hue);
-		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
-	}
-
-	.hue::-moz-range-thumb {
-		width: 1rem;
-		height: 1rem;
-		border: 2px solid white;
-		border-radius: 50%;
-		background-color: var(--hue);
-		box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
 	}
 
 	.code {

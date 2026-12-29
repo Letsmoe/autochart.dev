@@ -1,6 +1,7 @@
 /** The score of a play, worked out again from its events and the notes of the level. */
 import { RequestError } from '#lib/server/requestError.ts';
-import { Multiplier, type ChartObject } from './chartObjects';
+import { Multiplier } from '#lib/shared/rankings/multiplier.ts';
+import type { ChartObject } from './chartObjects';
 import type { PlayEvent } from './recording';
 
 const sameNoteSeconds = 0.01;
@@ -71,7 +72,7 @@ function ratedPoints([lowest, highest]: readonly [number, number], rating: numbe
 	return Math.round(lowest + (highest - lowest) * rating);
 }
 
-function cutScore(event: PlayEvent, { points }: ChartObject): number {
+export function cutScore(event: PlayEvent, { points }: ChartObject): number {
 	const exactness = 1 - Math.min(1, event.cutDistance / widestCut);
 	return (
 		ratedPoints(points.before, event.beforeRating) +

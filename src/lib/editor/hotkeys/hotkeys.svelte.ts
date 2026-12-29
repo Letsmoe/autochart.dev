@@ -84,10 +84,15 @@ export class Hotkeys {
 		localStorage.setItem(layoutKey, JSON.stringify(this.layout));
 	}
 
-	handle(event: KeyboardEvent, commands: EditorCommands): void {
+	/** `isOffered` narrows the actions to those that make sense where the key was pressed. */
+	handle(
+		event: KeyboardEvent,
+		commands: EditorCommands,
+		isOffered: (actionId: string) => boolean = () => true
+	): void {
 		this.learn(event);
 		const action = actionOfKey(actions, this.choices, keyOfPress(event));
-		if (action === undefined) return;
+		if (action === undefined || !isOffered(action.id)) return;
 		// A letter on its own is always text there, whatever the user assigned
 		const reachesFields = action.worksInFields && (event.ctrlKey || event.metaKey);
 		if (isTaken(event) && !reachesFields) return;

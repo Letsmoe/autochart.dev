@@ -140,11 +140,13 @@ export class TakedownService {
 	/** The background job: deadlines, then whatever waits to be sent. */
 	async runJob(): Promise<void> {
 		await this.withLock(() => runDeadlines(this.context));
+		await this.context.afterChange?.();
 		await this.deliver(this.context.clock());
 	}
 
 	private async change<Result>(operation: () => Promise<Result>): Promise<Result> {
 		const result = await this.withLock(operation);
+		await this.context.afterChange?.();
 		this.deliver(this.context.clock()).catch((error: unknown) =>
 			console.error('Delivering takedown mails failed', error)
 		);

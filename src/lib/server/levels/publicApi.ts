@@ -1,7 +1,7 @@
 import { BoundQuery, surql } from 'surrealdb';
 import { queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { songLicences } from '#lib/shared/songLicences.ts';
-import { findLevel, isAccessible, selectLevels, type LevelRow } from './levelRecords';
+import { findLevel, isAccessible, levelRecord, selectLevels, type LevelRow } from './levelRecords';
 import { recommendationField, recommendedFirst } from './recommendation';
 import { matchingLevels, parseSearchFilters, type SearchFilters } from './search';
 
@@ -55,7 +55,7 @@ function coverUrlOf(level: LevelRow, origin: string): string {
 	return `${origin}/api/files/${level.coverHash}.jpg`;
 }
 
-function toPublicLevel(level: LevelRow, origin: string): PublicLevel {
+export function toPublicLevel(level: LevelRow, origin: string): PublicLevel {
 	return {
 		id: level.id,
 		version: level.versionNumber,
@@ -107,7 +107,8 @@ export async function listPublicLevels(
 	const filters: SearchFilters = parseSearchFilters(
 		new URLSearchParams({
 			q: parameters.get('query') || '',
-			difficulty: parameters.get('difficulty') || ''
+			difficulty: parameters.get('difficulty') || '',
+			handmade: parameters.get('handmade') || ''
 		})
 	);
 	const start = parsePage(parameters) * pageSize;
@@ -120,6 +121,20 @@ export async function listPublicLevels(
 		levels: found.slice(0, pageSize).map((level) => toPublicLevel(level, origin)),
 		hasMore: found.length > pageSize
 	};
+}
+
+/** By id; leaves out the ones that not everybody may see. */
+export async function publicLevelsOf(
+	database: Queryable,
+	ids: string[],
+	origin: string
+): Promise<Map<string, PublicLevel>> {
+	if (ids.length === 0) return new Map();
+	const query = selectLevels().append(surql` WHERE id IN ${ids.map(levelRecord)}`);
+	const found = await queryRows<LevelRow>(database, query);
+	return new Map(
+		found.filter(isAccessible).map((level) => [level.id, toPublicLevel(level, origin)])
+	);
 }
 
 export async function findPublicLevel(

@@ -2,7 +2,7 @@
 <script lang="ts">
 	import SparkleIcon from 'phosphor-svelte/lib/SparkleIcon';
 	import { showThemeIds, themeLabel } from '#lib/choreography/index.ts';
-	import { Button, Select, showToast, Slider } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Select, showToast, Slider } from '#lib/components/ui/index.ts';
 	import type { BasicShows, ShowPart } from '../basicShows.svelte';
 	import type { EditorState } from '../editorState.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
@@ -66,7 +66,7 @@
 			bind:value={shows.amount}
 		/>
 		<label class="flex items-center gap-2 text-sm">
-			<input type="checkbox" bind:checked={shows.hidesStage} />
+			<Checkbox bind:checked={shows.hidesStage} />
 			Hide the stage
 		</label>
 		<div class="flex flex-wrap gap-2">

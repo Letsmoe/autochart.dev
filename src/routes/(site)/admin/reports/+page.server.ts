@@ -2,6 +2,8 @@ import { adminAction, type AdminForm } from '#lib/server/admin/adminAction.ts';
 import { services } from '#lib/server/app.ts';
 import { requirePermission, type SessionUser } from '#lib/server/auth/guards.ts';
 import { decideOnLevel } from '#lib/server/moderation/levelDecision.ts';
+import { decideOnPattern } from '#lib/server/patterns/patternDecision.ts';
+import { decideOnPlaylist } from '#lib/server/playlists/playlistDecision.ts';
 import { clearBio, clearPicture } from '#lib/server/profiles/profileModeration.ts';
 import {
 	dismissReport,
@@ -12,6 +14,8 @@ import {
 } from '#lib/server/moderation/reportQueue.ts';
 import { reportsFor } from '#lib/server/moderation/reportView.ts';
 import { decideOnSaber } from '#lib/server/sabers/saberDecision.ts';
+import { decideOnOpenLevel } from '#lib/server/sharing/openLevelModeration.ts';
+import { decideOnStage } from '#lib/server/stages/stageDecision.ts';
 import type { ReportKind } from '#lib/shared/catalogue.ts';
 import { formText } from '#lib/shared/formText.ts';
 import { modelKinds } from '#lib/shared/sabers.ts';
@@ -34,7 +38,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return readQueue(viewer, url);
 };
 
-const reportKinds: ReportKind[] = ['level', 'profile', ...modelKinds];
+const reportKinds: ReportKind[] = [
+	'level',
+	'openLevel',
+	'pattern',
+	'stage',
+	'profile',
+	'playlist',
+	...modelKinds
+];
 
 function kindOf(form: FormData): ReportKind {
 	const kind = formText(form, 'kind');
@@ -43,7 +55,12 @@ function kindOf(form: FormData): ReportKind {
 
 function moderate({ decision, form }: AdminForm) {
 	const state = formText(form, 'state');
-	if (kindOf(form) === 'level') return decideOnLevel(decision, state);
+	const kind = kindOf(form);
+	if (kind === 'level') return decideOnLevel(decision, state);
+	if (kind === 'openLevel') return decideOnOpenLevel(decision, state);
+	if (kind === 'pattern') return decideOnPattern(decision, state);
+	if (kind === 'playlist') return decideOnPlaylist(decision, state);
+	if (kind === 'stage') return decideOnStage(decision, state);
 	return decideOnSaber(decision, state);
 }
 

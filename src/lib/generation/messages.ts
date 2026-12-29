@@ -1,6 +1,9 @@
 /** What the page and the generation worker send each other. */
 import type { GeneratedLevel, GenerationOptions, GenerationProgress } from './types';
 
+/** The worker's name if it only finds the beat, which it has to know before its job to load less. */
+export const onlyBeatWorker = 'only the beat';
+
 export interface DecodedSong {
 	fileName: string;
 	bytes: Uint8Array;

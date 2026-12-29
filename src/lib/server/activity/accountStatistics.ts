@@ -96,11 +96,13 @@ async function readHeadsets(
 
 async function readGiven(database: Queryable, userId: string): Promise<AccountStatistics['given']> {
 	const counted = 'count() AS total';
-	const [ratings, comments] = await Promise.all([
+	const [ratings, comments, sectionComments] = await Promise.all([
 		readTotals<{ total: number }>(database, counted, 'levelRating', userId, 'user'),
-		readTotals<{ total: number }>(database, counted, 'levelComment', userId, 'author')
+		readTotals<{ total: number }>(database, counted, 'levelComment', userId, 'author'),
+		readTotals<{ total: number }>(database, counted, 'sectionComment', userId, 'author')
 	]);
-	return { ratings: ratings?.total || 0, comments: comments?.total || 0 };
+	const commentCount = (comments?.total || 0) + (sectionComments?.total || 0);
+	return { ratings: ratings?.total || 0, comments: commentCount };
 }
 
 async function readHeadsetSongBytes(database: Queryable, userId: string): Promise<number> {

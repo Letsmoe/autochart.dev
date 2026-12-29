@@ -56,6 +56,12 @@ describe('GraphBridge', () => {
 		expect(() => bridge.data(id)).toThrow('gone');
 	});
 
+	it('opens a model that was left out, but does not run it', async () => {
+		bridge.leaveOut('decoder.onnx');
+		const session = bridge.session('decoder.onnx');
+		await expect(bridge.run(session, [], [])).rejects.toThrow('left out');
+	});
+
 	it('names a missing model file', () => {
 		expect(() => bridge.session('encoder.onnx')).toThrow('encoder.onnx');
 	});

@@ -2,11 +2,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox } from '#lib/components/ui/index.ts';
 	import {
 		consentDetails,
 		consentText,
 		consentVersion,
+		hintsText,
 		trainingText
 	} from '#lib/shared/rankings/consent.ts';
 
@@ -30,12 +31,16 @@
 		<form method="post" action="?/agree" class="flex flex-col gap-3" {@attach enhance()}>
 			<input type="hidden" name="version" value={consentVersion} />
 			<label class="flex items-start gap-3">
-				<input type="checkbox" name="agrees" value="yes" class="mt-1" required />
+				<Checkbox name="agrees" value="yes" class="mt-0.5" required />
 				<span>{consentText}</span>
 			</label>
 			<label class="flex items-start gap-3">
-				<input type="checkbox" name="allowsTraining" value="yes" class="mt-1" />
+				<Checkbox name="allowsTraining" value="yes" class="mt-0.5" />
 				<span>{trainingText}</span>
+			</label>
+			<label class="flex items-start gap-3">
+				<Checkbox name="allowsHints" value="yes" class="mt-0.5" />
+				<span>{hintsText}</span>
 			</label>
 			<p class="text-sm text-muted">
 				{consentDetails}

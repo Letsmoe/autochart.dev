@@ -1,3 +1,4 @@
+import { kindPath } from '#lib/shared/catalogue.ts';
 import { formText } from '#lib/shared/formText.ts';
 import { modelKinds } from '#lib/shared/sabers.ts';
 import { services } from '#lib/server/app.ts';
@@ -11,9 +12,9 @@ export const load: PageServerLoad = ({ url }) => {
 	const { settings } = services();
 	const { goodFaithStatement, accuracyStatement, completenessStatement } = settings.takedownTexts;
 	let subjectAddress = '';
-	for (const kind of ['level', ...modelKinds]) {
+	for (const kind of ['level', 'openLevel', ...modelKinds] as const) {
 		const id = url.searchParams.get(kind);
-		if (id) subjectAddress = `${settings.origin}/${kind}s/${id}`;
+		if (id) subjectAddress = `${settings.origin}/${kindPath(kind, id)}`;
 	}
 	return {
 		subjectAddress,

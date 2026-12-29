@@ -107,6 +107,11 @@
 		transition: transform 160ms ease-out;
 	}
 
+	.tile:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
+
 	.face {
 		--note-radius: 1.1rem;
 		--note-edge: 0.5rem;

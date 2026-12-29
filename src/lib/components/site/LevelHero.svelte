@@ -5,25 +5,28 @@
 	import { resolve } from '$app/paths';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
 	import type { ProfileBadge } from '#lib/shared/profiles.ts';
+	import type { Person } from '#lib/shared/friends.ts';
 	import AiLabel from './AiLabel.svelte';
 	import Avatar from './Avatar.svelte';
 	import CoverArt from './CoverArt.svelte';
-	import { formatAge } from './formatting';
+	import { formatAge, songLineOf } from './formatting';
 
 	interface Props {
 		level: LevelCard & { publishedAt: string };
 		ownerBadge: ProfileBadge;
+		/** Those who mapped it with the owner. */
+		mappers?: Person[];
+		/** Shown beside the mappers' names. */
+		beside?: Snippet;
+		/** Who made the shared stages the level uses. */
+		stageMakers: { id: string; name: string }[];
 		/** The buttons. */
 		children: Snippet;
 	}
 
-	let { level, ownerBadge, children }: Props = $props();
+	let { level, ownerBadge, mappers = [], beside, stageMakers, children }: Props = $props();
 
-	/** Levels are often named like their song, which would then show twice. */
-	let songLine = $derived.by(() => {
-		if (level.songName === level.title) return level.songAuthorName;
-		return [level.songName, level.songAuthorName].filter(Boolean).join(' by ');
-	});
+	let songLine = $derived(songLineOf(level));
 </script>
 
 <svelte:head>
@@ -52,10 +55,25 @@
 				<Avatar name={level.ownerName} badge={ownerBadge} class="size-7 align-middle text-base" />
 				{level.ownerName}
 			</a>
+			{#each mappers as mapper, index (mapper.id)}
+				{index === mappers.length - 1 ? 'and' : ','}
+				<a href={resolve(`users/${mapper.id}`)} class="font-semibold text-ink">{mapper.name}</a>
+			{/each}
+			{@render beside?.()}
 			· {formatAge(level.publishedAt)}
 			{#if level.aiGenerated}<AiLabel class="ml-2 align-middle" />{/if}
 		</p>
-		<div class="mt-5 flex flex-wrap items-center gap-3 fit:mt-3">
+		{#if stageMakers.length > 0}
+			<p class="mt-1 text-sm text-white/70">
+				Stage by
+				{#each stageMakers as maker, index (maker.id)}
+					{#if index > 0},
+					{/if}
+					<a href={resolve(`users/${maker.id}`)} class="font-semibold text-ink">{maker.name}</a>
+				{/each}
+			</p>
+		{/if}
+		<div class="mt-5 flex flex-wrap items-center gap-3 max-sm:gap-2 fit:mt-3">
 			{@render children()}
 		</div>
 	</div>

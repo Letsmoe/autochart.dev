@@ -89,6 +89,16 @@ const qualities: Record<Quality, { pixelRatio: number; bloom: boolean; samples: 
 
 type PerHand<Value> = Record<Hand, Value>;
 
+/** For pictures that are not for the screen. */
+export interface Staging {
+	/** Picture elements per pixel of the canvas, whatever the screen's. */
+	pixelRatio: number;
+	/** Degrees from top to bottom. */
+	fieldOfView: number;
+	/** Places the camera before every picture. */
+	aim: (camera: THREE.PerspectiveCamera, seconds: number) => void;
+}
+
 /** What has handles or an outline, which it keeps while it is dark. */
 function placedIds(tool: ElementTool | undefined): ReadonlySet<string> {
 	if (tool === undefined) {
@@ -130,6 +140,7 @@ export class PreviewScene {
 	private song: Uint8Array | undefined;
 	private musicBars = new MusicBars(() => this.renderIfStill());
 	private stageRequest = 0;
+	private stageLoading: Promise<void> = Promise.resolve();
 	private content: PreviewContent | null = null;
 	private handNotes: PerHand<TimedNote[]> = { left: [], right: [] };
 	private cuts: PerHand<Swing[]> = { left: [], right: [] };
@@ -158,7 +169,8 @@ export class PreviewScene {
 	constructor(
 		private canvas: HTMLCanvasElement,
 		/** Set for visitors who prefer little motion: the lights then stay still. */
-		private calm: boolean
+		private calm: boolean,
+		private readonly staging?: Staging
 	) {
 		this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 		this.renderer.toneMapping = whiteToneMapping();
@@ -232,7 +244,11 @@ export class PreviewScene {
 		}
 		this.quality = quality;
 		const settings = qualities[quality];
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.pixelRatio));
+		let pixelRatio = Math.min(window.devicePixelRatio, settings.pixelRatio);
+		if (this.staging !== undefined) {
+			pixelRatio = this.staging.pixelRatio;
+		}
+		this.renderer.setPixelRatio(pixelRatio);
 		this.composer?.dispose();
 		this.composer = null;
 		this.hazePass = null;
@@ -274,6 +290,9 @@ export class PreviewScene {
 		this.camera.aspect = width / height;
 		// Narrow views keep the whole grid in sight.
 		this.camera.fov = Math.min(100, fieldOfView * Math.max(1, 1.5 / this.camera.aspect));
+		if (this.staging !== undefined) {
+			this.camera.fov = this.staging.fieldOfView;
+		}
 		this.camera.updateProjectionMatrix();
 		this.dust.resize(height, this.camera.fov, this.renderer.getPixelRatio());
 		this.render(this.seconds);
@@ -310,6 +329,10 @@ export class PreviewScene {
 		if (this.cameraMode === 'eyes' && this.replay !== undefined) {
 			this.lookWithEyes(this.replay, seconds);
 		}
+		if (this.staging !== undefined) {
+			this.staging.aim(this.camera, seconds);
+			this.camera.updateMatrixWorld();
+		}
 		const content = this.content;
 		const tempo = tempoOf(content.beatsPerMinute, content.beatmap.bpmEvents);
 		const jump = jumpOf(content.noteJumpSpeed, content.noteJumpOffset, content.beatsPerMinute);
@@ -324,6 +347,13 @@ export class PreviewScene {
 		played.forEach((object) => (object.visible = !this.editing));
 		this.draw();
 		this.reportChosenBox();
+	}
+
+	/** Once the stage, the sabers and what follows the song are loaded. */
+	async ready(): Promise<void> {
+		await this.stageLoading;
+		await this.sabers.loading;
+		await this.musicBars.loading;
 	}
 
 	/** Where the grid's cells are in the player's view. */
@@ -472,7 +502,7 @@ export class PreviewScene {
 		}
 		this.stageName = name;
 		const request = ++this.stageRequest;
-		void createStage(name).then((stage) => this.replaceStage(stage, request));
+		this.stageLoading = createStage(name).then((stage) => this.replaceStage(stage, request));
 	}
 
 	private replaceStage(stage: StageModel, request: number): void {
@@ -566,6 +596,10 @@ export class PreviewScene {
 		let viewerSeconds: number | undefined;
 		if (this.playing) {
 			viewerSeconds = performance.now() / 1000;
+			// A staged picture follows from the song's moment alone
+			if (this.staging !== undefined) {
+				viewerSeconds = this.seconds;
+			}
 		}
 		const moment = {
 			beat,

@@ -34,3 +34,25 @@ export function difficultyLabel(name: string): string {
 	if (name === 'ExpertPlus') return 'Expert+';
 	return name;
 }
+
+/** The characteristic only where it is not the usual one. */
+export function difficultyChoiceLabel({
+	characteristic,
+	name
+}: {
+	characteristic: string;
+	name: string;
+}): string {
+	if (characteristic === 'Standard') return difficultyLabel(name);
+	return `${difficultyLabel(name)} · ${characteristic}`;
+}
+
+/** Levels are often named like their song, which would then show twice. */
+export function songLineOf(level: {
+	title: string;
+	songName: string;
+	songAuthorName: string;
+}): string {
+	if (level.songName === level.title) return level.songAuthorName;
+	return [level.songName, level.songAuthorName].filter(Boolean).join(' by ');
+}

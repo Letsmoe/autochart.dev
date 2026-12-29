@@ -54,3 +54,11 @@ export interface PlayerBoard {
 	own?: PlayerPlace;
 	hasMore: boolean;
 }
+
+/** Whom the mod offers to race on a difficulty. A friend is not among the others. */
+export interface RaceChoices {
+	friends: ChartPlace[];
+	others: ChartPlace[];
+	/** The best play of who asks. */
+	own?: ChartPlace;
+}

@@ -17,6 +17,7 @@ import { defaultTexts } from '#lib/server/takedowns/texts.ts';
 import type { SubjectReference } from '#lib/server/takedowns/subjects.ts';
 import type { Claim, Claimant, SubjectKind } from '#lib/server/takedowns/types.ts';
 import { createLevelUpload, ownSong, type FixtureOptions } from './levelFixture';
+import { createSharing } from './sharing';
 import { createTestDatabase } from './testDatabase';
 
 export const siteAddress = 'https://levels.example.org';
@@ -68,6 +69,7 @@ export async function createTakedownWorld() {
 	const staydown = new Staydown(surreal, clock);
 	const levels = new LevelService(surreal, storage, staydown);
 	const sabers = new SaberService(surreal, storage, staydown);
+	const sharing = createSharing(surreal, storage, levels);
 
 	/** A second one stands for the server after a restart. */
 	function startTakedowns(): TakedownService {
@@ -81,8 +83,10 @@ export async function createTakedownWorld() {
 			operatorEmail,
 			purgeFiles: ({ kind, id }: SubjectReference) => {
 				if (kind === 'level') return levels.purgeFiles(id);
+				if (kind === 'openLevel') return sharing.open.purgeFiles(id);
 				return sabers.purgeFiles(id);
-			}
+			},
+			afterChange: () => sharing.open.closeForbidden()
 		};
 		const mailer = {
 			send: () => {},
@@ -163,6 +167,7 @@ export async function createTakedownWorld() {
 		storage,
 		levels,
 		sabers,
+		sharing,
 		takedowns,
 		startTakedowns,
 		mails,

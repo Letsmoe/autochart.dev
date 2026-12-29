@@ -1,11 +1,20 @@
 <!-- @component The editor: the start screen until a level is open, then the workspace. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { replaceState } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { track } from '#lib/analytics/analytics.ts';
 	import { reportActivity } from '#lib/components/site/reportActivity.ts';
+	import { loadDraft } from '#lib/editor/draftStore.ts';
 	import { listProgress, openProgress, releaseCovers } from '#lib/editor/draftSync.ts';
 	import { EditorState, type LevelOrigin } from '#lib/editor/editorState.svelte.ts';
+	import { loadSong, messageOf } from '#lib/editor/progressSong.ts';
+	import { SharedEditing } from '#lib/editor/sharedEditing.svelte.ts';
+	import { loadSharing } from '#lib/editor/sharingRequests.ts';
+	import { sendUnsent } from '#lib/editor/unsentChanges.ts';
+	import { publishedKey } from '#lib/editor/versions/versionStore.ts';
+	import InvitationDialog from '#lib/editor/components/InvitationDialog.svelte';
 	import SongRequest from '#lib/editor/components/SongRequest.svelte';
 	import StartScreen from '#lib/editor/components/StartScreen.svelte';
 	import WelcomeDialog from '#lib/editor/components/WelcomeDialog.svelte';
@@ -13,6 +22,7 @@
 	import { readLevel, recordIfGenerated, type Level } from '#lib/level/index.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
 	import { newProgressId } from '#lib/shared/levelsInProgress.ts';
+	import { publishedVersionsPath } from '#lib/shared/versions.ts';
 	import type { PageProps } from './$types';
 
 	interface OpenedLevel {
@@ -24,8 +34,10 @@
 
 	let editor = $state.raw<EditorState>();
 	let withoutSong = $state.raw<OpenedLevel>();
+	let challengeSong = $state.raw<File>();
 	let message = $state('');
 	let loading = $state(true);
+	let comparedKey = $state('');
 
 	function open(level: Level, origin: LevelOrigin): void {
 		if (songOf(level) === undefined) {
@@ -37,6 +49,26 @@
 		editor = new EditorState(recordIfGenerated(level), origin);
 		reportActivity('levelOpened');
 		track('level opened in editor', { isPublished: origin.publishedId !== '' });
+	}
+
+	/** Resolves to whether others edit the level too, in which case it is opened together with them. */
+	async function openShared(id: string): Promise<boolean> {
+		if (data.user === undefined) return false;
+		const details = await loadSharing(id);
+		if (!details?.isShared) return false;
+		await sendUnsent(data.user.id).catch((failure: unknown) => console.warn(failure));
+		const draft = await loadDraft(id);
+		const song = (draft && songOf(draft.level)) || (await loadSong(id));
+		if (song === undefined) throw new Error('The song of this level is not there any more.');
+		const start = { details, userId: data.user.id, levelId: id, song };
+		const sharing = await SharedEditing.open(start);
+		editor?.dispose();
+		const { publishedId } = details;
+		editor = new EditorState(sharing.level, { progressId: id, publishedId, isKept: true });
+		editor.startSharing(sharing);
+		reportActivity('levelOpened');
+		track('level opened in editor', { isPublished: publishedId !== '' });
+		return true;
 	}
 
 	function openNew(level: Level): void {
@@ -51,9 +83,11 @@
 	function close(): void {
 		editor?.dispose();
 		editor = undefined;
+		comparedKey = '';
 	}
 
 	async function openUnfinished(id: string): Promise<void> {
+		if (await openShared(id)) return;
 		const { level, publishedId } = await openProgress(id);
 		open(level, { progressId: id, publishedId, isKept: true });
 	}
@@ -78,7 +112,29 @@
 		open(level, { progressId: newProgressId(), publishedId: id, isKept: true });
 	}
 
-	/** `?level=` opens a published level, `?draft=` one that is in progress. */
+	/** Under the name that the generator reads artist and title from. */
+	async function takeChallengeSong(song: { id: string; fileName: string }): Promise<void> {
+		const response = await fetch(`/api/challenges/${encodeURIComponent(song.id)}/song`);
+		if (!response.ok) {
+			throw new Error('The song of the challenge could not be loaded.');
+		}
+		challengeSong = new File([await response.blob()], song.fileName);
+	}
+
+	/** An older published version as a new unfinished level, which leaves the published one as it is. */
+	async function openOldVersion(id: string, number: number): Promise<void> {
+		const response = await fetch(`${publishedVersionsPath(id)}/${number}`);
+		if (!response.ok) throw new Error(await messageOf(response));
+		const level = await readLevel(new Uint8Array(await response.arrayBuffer()));
+		const progressId = newProgressId();
+		open(level, { progressId, publishedId: id, isKept: false });
+		await replaceState(resolve(`editor?draft=${progressId}`), {});
+	}
+
+	/**
+	 * `?level=` opens a published level, `?draft=` one that is in progress, `?challenge=` a new one from its
+	 * song. With `level`, `?version=` opens an older version of it and `?compare=` compares one with it.
+	 */
 	async function start(): Promise<void> {
 		const { searchParams } = page.url;
 		const unfinishedId = searchParams.get('draft');
@@ -87,7 +143,18 @@
 			return;
 		}
 		const publishedId = searchParams.get('level');
-		if (publishedId) await openPublished(publishedId);
+		if (!publishedId) {
+			if (data.challengeSong) await takeChallengeSong(data.challengeSong);
+			return;
+		}
+		const version = Number(searchParams.get('version'));
+		if (version) {
+			await openOldVersion(publishedId, version);
+			return;
+		}
+		const compared = Number(searchParams.get('compare'));
+		if (compared) comparedKey = publishedKey(compared);
+		await openPublished(publishedId);
 	}
 
 	onMount(() => {
@@ -102,12 +169,22 @@
 	<title>Editor · AutoChart</title>
 </svelte:head>
 
-<WelcomeDialog />
+{#if data.inviteToken}
+	<InvitationDialog token={data.inviteToken} invitation={data.invitation} />
+{:else}
+	<WelcomeDialog />
+{/if}
 
 {#if loading}
 	<p class="grid h-screen place-items-center text-muted" role="status">Opening the editor…</p>
 {:else if editor}
-	<Workspace {editor} offersBasicShows={data.offersBasicShows} onclose={close} />
+	<Workspace
+		{editor}
+		userId={data.user?.id}
+		offersBasicShows={data.offersBasicShows}
+		{comparedKey}
+		onclose={close}
+	/>
 {:else if withoutSong}
 	<SongRequest
 		level={withoutSong.level}
@@ -119,6 +196,7 @@
 		{message}
 		isSignedIn={data.user !== undefined}
 		published={data.published}
+		initialSong={challengeSong}
 		onopen={openNew}
 	/>
 {/if}

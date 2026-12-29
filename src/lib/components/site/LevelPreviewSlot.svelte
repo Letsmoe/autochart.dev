@@ -4,6 +4,7 @@
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import { track } from '#lib/analytics/analytics.ts';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
+	import type { ClipRights } from '#lib/shared/clips/clipRights.ts';
 	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
 	import { sliceable } from '#lib/slicing/sliceable.ts';
 	import CoverArt from './CoverArt.svelte';
@@ -16,6 +17,10 @@
 		/** A play to watch, which opens the preview. */
 		watched?: ChartPlace;
 		onunwatch?: () => void;
+		/** Set where clips of the watched plays may be made. */
+		clip?: ClipRights;
+		/** Whether to go on to the clip of the watched play by itself. */
+		opensClip?: boolean;
 	}
 
 	let {
@@ -23,7 +28,9 @@
 		difficulty,
 		class: shapeClass = 'aspect-video',
 		watched,
-		onunwatch
+		onunwatch,
+		clip,
+		opensClip = false
 	}: Props = $props();
 
 	let slot: HTMLElement;
@@ -54,6 +61,7 @@
 					{difficulty}
 					{watched}
 					{onunwatch}
+					clip={clip && { levelId: level.id, rights: clip, opensAtOnce: opensClip }}
 				/>
 			{/key}
 		{:catch}

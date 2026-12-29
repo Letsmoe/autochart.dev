@@ -23,6 +23,8 @@ function assertTicked(form: FormData, names: string[]) {
 
 /** Accepts the address of the page of a level, saber or shape, or its path. */
 export function subjectFromAddress(address: string): SubjectReference {
+	const watched = /\/watch\/([a-f0-9]{32})(?![a-z0-9])/.exec(address);
+	if (watched) return { kind: 'openLevel', id: watched[1] };
 	const match = /\/(level|saber|shape)s\/([a-z0-9]{8,40})(?![a-z0-9])/.exec(address);
 	if (!match) {
 		throw new RequestError(400, 'Give the address of the level’s, saber’s or shape’s page.');

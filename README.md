@@ -30,4 +30,4 @@ Want to help build it? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 AutoChart is a fan project and has nothing to do with Beat Games or Meta.
 
-You can use and change this code under the [PolyForm Shield licence](LICENSE), but not to build something that competes with AutoChart. A few parts come from [BeatSaber-JSMap](licenses/BeatSaber-JSMap.txt) and stay under the MIT licence.
+You can use and change this code under the [PolyForm Shield licence](LICENSE), but not to build something that competes with AutoChart. A few parts come from [BeatSaber-JSMap](licenses/BeatSaber-JSMap.txt) and stay under the MIT licence. The sound of shared clips can be encoded with [Mediabunny](licenses/Mediabunny.txt) (MPL 2.0), which includes parts of [FFmpeg](licenses/FFmpeg.txt) (LGPL 2.1).

@@ -6,7 +6,10 @@
 	import { Button, Field, Select, showToast } from '#lib/components/ui/index.ts';
 	import { levelLimits, type Visibility } from '#lib/shared/catalogue.ts';
 	import DeleteLevelDialog from './DeleteLevelDialog.svelte';
+	import PublishedVersionList from './PublishedVersionList.svelte';
+	import RemixChoice from './RemixChoice.svelte';
 	import SongRightsFields from './SongRightsFields.svelte';
+	import TagField from './TagField.svelte';
 
 	interface Props {
 		level: {
@@ -17,6 +20,7 @@
 			visibility: Visibility;
 			songLicence: string;
 			songSource: string;
+			remixAllowed: boolean;
 		};
 	}
 
@@ -40,12 +44,9 @@
 
 <section class="panel" aria-labelledby="own-level-heading">
 	<h2 id="own-level-heading" class="mb-3 text-2xl">Your level</h2>
-	<div class="flex flex-wrap gap-3">
-		<Button variant="secondary" size="small" href="/publish?level={level.id}">
-			Upload a new version
-		</Button>
-		<Button variant="danger" size="small" onclick={() => (toDelete = level)}>Delete level</Button>
-	</div>
+	{#key level.id}
+		<PublishedVersionList levelId={level.id} />
+	{/key}
 	<details class="mt-4">
 		<summary class="cursor-pointer font-semibold">Edit details</summary>
 		<form
@@ -68,12 +69,7 @@
 				value={level.description}
 				maxlength={levelLimits.descriptionLength}
 			/>
-			<Field
-				label="Tags"
-				name="tags"
-				value={level.tags.join(', ')}
-				hint="Up to five, separated by commas."
-			/>
+			<TagField tags={level.tags} />
 			<Select
 				label="Visibility"
 				name="visibility"
@@ -81,9 +77,13 @@
 				value={level.visibility}
 			/>
 			<SongRightsFields licence={level.songLicence} source={level.songSource} />
+			<RemixChoice isAllowed={level.remixAllowed} />
 			<Button type="submit" class="self-start">Save</Button>
 		</form>
 	</details>
+	<Button variant="danger" size="small" class="mt-4" onclick={() => (toDelete = level)}>
+		Delete level
+	</Button>
 </section>
 
 <DeleteLevelDialog bind:level={toDelete} ondeleted={() => goto(resolve('/(site)'))} />

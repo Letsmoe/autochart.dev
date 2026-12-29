@@ -5,7 +5,7 @@ import type { ElementShow, LightElement } from '../../src/lib/elements/model.ts'
 import { showOf } from '../../src/lib/elements/showFiles.ts';
 import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
-import { downloadedLevel, skipIntroductions } from './editing';
+import { downloadedLevel, openTab, skipIntroductions } from './editing';
 
 async function openLevel(page: Page, archive: Uint8Array): Promise<void> {
 	await page.goto('/editor');
@@ -14,7 +14,7 @@ async function openLevel(page: Page, archive: Uint8Array): Promise<void> {
 		mimeType: 'application/zip',
 		buffer: Buffer.from(archive)
 	});
-	await page.getByRole('tab', { name: 'Elements' }).click();
+	await openTab(page, 'Elements');
 }
 
 async function downloadedShow(page: Page): Promise<ElementShow> {

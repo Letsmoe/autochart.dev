@@ -1,4 +1,4 @@
-<!-- @component The open reports about levels, sabers and profiles, and the history of the settled ones. -->
+<!-- @component The open reports about levels, sabers, patterns and profiles, and the history of the settled ones. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';

@@ -8,15 +8,18 @@ import {
 import {
 	readLevel,
 	recordGenerated,
+	requestedDensity,
 	seedOf,
 	type Difficulty,
 	type Level
 } from '#lib/level/index.ts';
+import { difficultiesIn } from '#lib/generation/density.ts';
 import { songOf } from '#lib/preview/levelChoice.ts';
 import { stageInfo } from '#lib/preview/stages/catalog.ts';
 import { withCarriedLights } from './lightTransfer';
 import { continuationOf, type Span } from './continuation';
 import {
+	emptied,
 	hasLights,
 	sameDifficulty,
 	takeOver,
@@ -39,6 +42,17 @@ export async function generateFromSong(
 		return recordGenerated(level);
 	}
 	return recordGenerated(snappedToGrid(retime(level, grid)));
+}
+
+/** A level without notes on the beat grid of its song. */
+export async function emptyFromSong(
+	song: File,
+	options: Pick<GenerationOptions, 'difficulties' | 'stage' | 'cover'>,
+	hooks: GenerationHooks
+): Promise<Level> {
+	const extras = { arcs: false, chains: false, bombs: false, walls: false };
+	const beatOptions = { ...options, extras, lights: false, onlyBeat: true };
+	return emptied(await generateFromSong(song, beatOptions, hooks));
 }
 
 export const usualAmounts: ExtraAmounts = { arcs: 0, chains: 0 };
@@ -76,6 +90,7 @@ function seedFor(level: Level, part: Part): number {
 
 interface Request {
 	difficulties: string[];
+	densities?: Record<string, number>;
 	environmentName: string;
 	lights: boolean;
 	seed: number;
@@ -83,7 +98,14 @@ interface Request {
 }
 
 function optionsFor(level: Level, request: Request): GenerationOptions {
-	const { difficulties, environmentName, lights, seed, amounts = usualAmounts } = request;
+	const {
+		difficulties,
+		densities,
+		environmentName,
+		lights,
+		seed,
+		amounts = usualAmounts
+	} = request;
 	const cover = level.files.get(level.info.coverFileName);
 	let coverBlob: Blob | undefined;
 	if (cover !== undefined) {
@@ -91,6 +113,7 @@ function optionsFor(level: Level, request: Request): GenerationOptions {
 	}
 	return {
 		difficulties,
+		densities,
 		stage: stageInfo(environmentName).displayName,
 		lights,
 		seed,
@@ -123,22 +146,24 @@ async function generateAgainFor(
 }
 
 /**
- * Generates the named difficulties in one run, to be added with `addGeneratedDifficulties`. They are
- * made without lights if `model` has its own.
+ * Generates difficulties of these densities, to be added with `addGeneratedDifficulties`. They are made
+ * without lights if `model` has its own.
  */
 export async function generateDifficulties(
 	level: Level,
 	model: Difficulty,
-	{ names, amounts }: { names: string[]; amounts: ExtraAmounts },
+	{ densities, amounts }: { densities: Record<string, number>; amounts: ExtraAmounts },
 	environmentName: string,
 	hooks: GenerationHooks
 ): Promise<GeneratedDifficulties> {
+	const names = difficultiesIn(densities);
 	let seed = seedOf(level);
 	if (seed === undefined) {
 		seed = newSeed();
 	}
 	const options = optionsFor(level, {
 		difficulties: names,
+		densities,
 		environmentName,
 		lights: !hasLights(model),
 		seed,
@@ -168,8 +193,14 @@ export async function generatePart(
 	hooks: GenerationHooks
 ): Promise<GeneratedPart> {
 	const seed = seedFor(level, request.part);
+	const density = requestedDensity(difficulty);
+	let densities: Record<string, number> | undefined;
+	if (density !== undefined) {
+		densities = { [difficulty.name]: density };
+	}
 	const options = optionsFor(level, {
 		difficulties: [difficulty.name],
+		densities,
 		environmentName,
 		lights: request.part !== 'notes',
 		seed,

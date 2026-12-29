@@ -2,6 +2,7 @@
 import { RecordId } from 'surrealdb';
 import type { PlayFlag } from '#lib/shared/rankings/playFlags.ts';
 import type { VerificationState } from '#lib/shared/rankings/rankingRules.ts';
+import type { HandResults } from './handResults';
 import type { Measures } from './playChecks';
 
 export interface ChartRow {
@@ -37,6 +38,7 @@ export interface PlayRow {
 	verification?: VerificationState;
 	flags: PlayFlag[];
 	measures: Measures;
+	handResults?: HandResults;
 	recording?: string;
 	recordingBytes: number;
 	receivedAt: { toDate(): Date };
@@ -47,6 +49,9 @@ export interface PlayerRow {
 	user: RecordId;
 	consentVersion: number;
 	trainingAllowedAt?: { toDate(): Date };
+	difficultyAllowedAt?: { toDate(): Date };
+	progressAllowedAt?: { toDate(): Date };
+	hintsAllowedAt?: { toDate(): Date };
 	country?: string;
 	excluded: boolean;
 	groove: number;

@@ -1,6 +1,7 @@
 <!-- @component A labelled range input that shows its value. -->
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
+	import NoteRange from './NoteRange.svelte';
 
 	type Props = Omit<HTMLInputAttributes, 'value' | 'type'> & {
 		label: string;
@@ -30,15 +31,5 @@
 		<label for={sliderId} class="font-semibold">{label}</label>
 		<output for={sliderId} class="text-muted tabular-nums">{format(value)}</output>
 	</div>
-	<input
-		{...rest}
-		id={sliderId}
-		type="range"
-		{min}
-		{max}
-		{step}
-		bind:value
-		aria-valuetext={format(value)}
-		class="h-6 w-full cursor-pointer accent-hand-right"
-	/>
+	<NoteRange {...rest} id={sliderId} {min} {max} {step} bind:value aria-valuetext={format(value)} />
 </div>

@@ -1,6 +1,6 @@
 <!-- @component How an element or a group moves by itself through the whole song. -->
 <script lang="ts">
-	import { Select, Slider } from '#lib/components/ui/index.ts';
+	import { Checkbox, Select, Slider } from '#lib/components/ui/index.ts';
 	import { stillMotion } from '#lib/elements/kinds.ts';
 	import {
 		isGroup,
@@ -86,11 +86,7 @@
 {/if}
 {#if motion.type !== 'still' && hasCopies}
 	<label class="flex items-center gap-2 text-sm">
-		<input
-			type="checkbox"
-			checked={motion.each}
-			onchange={(event) => move({ each: event.currentTarget.checked })}
-		/>
+		<Checkbox checked={motion.each} oncheckedchange={(isEach: boolean) => move({ each: isEach })} />
 		Each copy moves by itself
 	</label>
 {/if}

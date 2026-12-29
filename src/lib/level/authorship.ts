@@ -2,12 +2,19 @@
  * How much of a level a person made. A difficulty keeps a record of what the generator wrote for it, in its
  * file's custom data; what differs from the record was edited by hand. Moments are kept in milliseconds of
  * the song, so that another beat grid changes nothing.
+ *
+ * Objects inserted from a saved pattern are marked if the user did not make them: generated ones (also those of
+ * the site's own starter patterns) count as not edited by hand. Those somebody else made are neither the
+ * generator's nor the user's, and are left out of the count.
  */
 import type { Beatmap, Difficulty, Level } from './model';
 import { TempoMap } from './timing';
 
 /** From this share of edits on, a level with generated parts counts as made by a person. */
 export const handmadeShareNeeded = 0.1;
+
+/** Who made an object that did not come from the user's own hands. */
+export type ObjectSource = 'generated' | 'borrowed';
 
 /** A note, bomb or wall the generator wrote. */
 export interface GeneratedObject {
@@ -18,8 +25,14 @@ export interface GeneratedObject {
 
 /** In the custom data of `Info.dat`: what the generator was seeded with. */
 export const seedKey = '_autoChartSeed';
+/** In a difficulty's custom data: how many moments with notes per second the generator was asked for. */
+const densityKey = '_autoChartDensity';
 /** In the custom data of a difficulty: moments and shapes by turns. */
 const recordKey = 'autoChartGenerated';
+const sourceKeys: Record<ObjectSource, string> = {
+	generated: 'autoChartPatternGenerated',
+	borrowed: 'autoChartPatternBorrowed'
+};
 
 const toleranceMilliseconds = 4;
 
@@ -68,23 +81,60 @@ export function objectsOf(beatmap: Beatmap, beatsPerMinute: number): GeneratedOb
 	];
 }
 
-/** Undefined for a difficulty the generator had nothing to do with. */
-export function recordOf(beatmap: Beatmap): GeneratedObject[] | undefined {
-	const packed = difficultyData(beatmap)[recordKey];
+function entriesOf(beatmap: Beatmap, key: string): GeneratedObject[] | undefined {
+	const packed = difficultyData(beatmap)[key];
 	if (!Array.isArray(packed) || packed.some((value) => typeof value !== 'number')) {
 		return undefined;
 	}
-	const numbers = packed as number[];
+	return unpackObjects(packed as number[]);
+}
+
+/** Moments and shapes by turns. */
+export function packObjects(objects: GeneratedObject[]): number[] {
+	return objects.flatMap(({ milliseconds, shape }) => [milliseconds, shape]);
+}
+
+export function unpackObjects(numbers: number[]): GeneratedObject[] {
 	return Array.from({ length: Math.floor(numbers.length / 2) }, (_, index) => ({
 		milliseconds: numbers[index * 2],
 		shape: numbers[index * 2 + 1]
 	}));
 }
 
-export function withRecord(beatmap: Beatmap, record: GeneratedObject[]): Beatmap {
-	const packed = record.flatMap(({ milliseconds, shape }) => [milliseconds, shape]);
-	const data = { ...difficultyData(beatmap), [recordKey]: packed };
+function withEntries(beatmap: Beatmap, key: string, entries: GeneratedObject[]): Beatmap {
+	const data = { ...difficultyData(beatmap), [key]: packObjects(entries) };
 	return { ...beatmap, unknown: { ...beatmap.unknown, customData: data } };
+}
+
+export function requestedDensity(difficulty: Difficulty): number | undefined {
+	const data = difficulty.unknown._customData as Record<string, unknown> | undefined;
+	const density = data?.[densityKey];
+	if (typeof density !== 'number') {
+		return undefined;
+	}
+	return density;
+}
+
+/** Undefined for a difficulty the generator had nothing to do with. */
+export function recordOf(beatmap: Beatmap): GeneratedObject[] | undefined {
+	return entriesOf(beatmap, recordKey);
+}
+
+export function withRecord(beatmap: Beatmap, record: GeneratedObject[]): Beatmap {
+	return withEntries(beatmap, recordKey, record);
+}
+
+/** Remembers that the objects of `inserted` in this difficulty were not made by the user. */
+export function withSource(
+	beatmap: Beatmap,
+	source: ObjectSource,
+	inserted: GeneratedObject[]
+): Beatmap {
+	if (inserted.length === 0) {
+		return beatmap;
+	}
+	const key = sourceKeys[source];
+	return withEntries(beatmap, key, [...(entriesOf(beatmap, key) || []), ...inserted]);
 }
 
 /** For a level that is just as the generator wrote it. */
@@ -111,8 +161,8 @@ export function recordIfGenerated(level: Level): Level {
 	return level;
 }
 
-/** How many of the objects are in the record, each of whose entries stands for one of them. */
-function untouchedCount(objects: GeneratedObject[], record: GeneratedObject[]): number {
+/** The objects that are not in the record, each of whose entries stands for one of them. */
+function notIn(objects: GeneratedObject[], record: GeneratedObject[]): GeneratedObject[] {
 	const momentsOf = new Map<number, number[]>();
 	for (const { milliseconds, shape } of record) {
 		const moments = momentsOf.get(shape) || [];
@@ -130,14 +180,49 @@ function untouchedCount(objects: GeneratedObject[], record: GeneratedObject[]): 
 		}
 		const isFound = moments[next] <= milliseconds + toleranceMilliseconds;
 		nextOf.set(shape, next + Number(isFound));
-		return isFound;
-	}).length;
+		return !isFound;
+	});
 }
 
-/** `edits` counts an object that was changed once. */
-function editsOf(objects: GeneratedObject[], record: GeneratedObject[]) {
-	const size = Math.max(objects.length, record.length);
-	return { edits: size - untouchedCount(objects, record), size };
+/**
+ * Who made the object, if not the user by hand: `generated` also for what the generator wrote into this
+ * difficulty and nobody changed.
+ */
+export function sourceOf(
+	beatmap: Beatmap,
+	beatsPerMinute: number,
+	object: Partial<Beatmap>
+): ObjectSource | undefined {
+	const empty = { notes: [], bombs: [], walls: [], bpmEvents: beatmap.bpmEvents };
+	const objects = objectsOf({ ...beatmap, ...empty, ...object }, beatsPerMinute);
+	const written = [
+		...(recordOf(beatmap) || []),
+		...(entriesOf(beatmap, sourceKeys.generated) || [])
+	];
+	if (objects.length > 0 && notIn(objects, written).length === 0) {
+		return 'generated';
+	}
+	const borrowed = entriesOf(beatmap, sourceKeys.borrowed) || [];
+	if (objects.length > 0 && notIn(objects, borrowed).length === 0) {
+		return 'borrowed';
+	}
+	return undefined;
+}
+
+/** `edits` counts an object that was changed once. `size` leaves out what somebody else made. */
+function editsOf(beatmap: Beatmap, beatsPerMinute: number) {
+	const objects = objectsOf(beatmap, beatsPerMinute);
+	const record = recordOf(beatmap) || [];
+	const changed = notIn(objects, record);
+	const notGenerated = notIn(changed, entriesOf(beatmap, sourceKeys.generated) || []);
+	const byHand = notIn(notGenerated, entriesOf(beatmap, sourceKeys.borrowed) || []);
+	const own = objects.length - (notGenerated.length - byHand.length);
+	const untouched = objects.length - changed.length;
+	const inserted = changed.length - notGenerated.length;
+	return {
+		edits: Math.max(own - inserted, record.length) - untouched,
+		size: Math.max(own, record.length)
+	};
 }
 
 /** The share of all notes, bombs and walls that a person placed, changed or removed, from 0 to 1. */
@@ -147,8 +232,7 @@ export function handmadeShare(level: Level): number {
 	}
 	let [edits, size] = [0, 0];
 	for (const { beatmap } of level.difficulties) {
-		const objects = objectsOf(beatmap, level.info.beatsPerMinute);
-		const counted = editsOf(objects, recordOf(beatmap) || []);
+		const counted = editsOf(beatmap, level.info.beatsPerMinute);
 		edits += counted.edits;
 		size += counted.size;
 	}
@@ -161,4 +245,37 @@ export function handmadeShare(level: Level): number {
 /** Whether the level carries the label for generated levels. */
 export function isAiGenerated(level: Level): boolean {
 	return handmadeShare(level) < handmadeShareNeeded;
+}
+
+/** The notes, bombs and walls of each difficulty. */
+export function chartsOf(level: Level): GeneratedObject[][] {
+	return level.difficulties.map(({ beatmap }) => objectsOf(beatmap, level.info.beatsPerMinute));
+}
+
+/** `edits` counts an object that was changed once. */
+function differencesFrom(objects: GeneratedObject[], source: GeneratedObject[]) {
+	const untouched = objects.length - notIn(objects, source).length;
+	const size = Math.max(objects.length, source.length);
+	return { edits: size - untouched, size };
+}
+
+/** Compared with the source that is closest to the chart. */
+function editsAgainst(objects: GeneratedObject[], sources: GeneratedObject[][]) {
+	const counted = sources.map((source) => differencesFrom(objects, source));
+	counted.sort((first, second) => first.edits - second.edits);
+	return counted[0] || differencesFrom(objects, []);
+}
+
+/** The share of all objects that differ from what the charts were copied from, from 0 to 1. */
+export function changedShare(charts: GeneratedObject[][], sources: GeneratedObject[][]): number {
+	let [edits, size] = [0, 0];
+	for (const objects of charts) {
+		const counted = editsAgainst(objects, sources);
+		edits += counted.edits;
+		size += counted.size;
+	}
+	if (size === 0) {
+		return 1;
+	}
+	return edits / size;
 }

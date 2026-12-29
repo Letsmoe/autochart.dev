@@ -1,8 +1,16 @@
 /** What the tests of the editor share. */
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import type { BrowserContext, Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { readLevel, type Level } from '../../src/lib/level/index.ts';
+
+/** The side panel remembers its tab, and pressing the icon of the open one would close it. */
+export async function openTab(page: Page, name: string): Promise<void> {
+	const tab = page.getByRole('tab', { name });
+	await expect(tab).toBeVisible();
+	if ((await tab.getAttribute('aria-selected')) === 'true') return;
+	await tab.click();
+}
 
 /** So that neither the welcome nor the first tour lies over what a test uses. */
 export async function skipIntroductions(target: Page | BrowserContext): Promise<void> {

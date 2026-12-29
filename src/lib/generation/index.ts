@@ -1,6 +1,11 @@
 /** Generates levels in the visitor's browser. */
 import { decodeSong } from './decode';
-import type { DecodedSong, GenerationJob, WorkerMessage } from './messages';
+import {
+	onlyBeatWorker,
+	type DecodedSong,
+	type GenerationJob,
+	type WorkerMessage
+} from './messages';
 import { listFiles } from './modelFiles';
 import type { GeneratedLevel, GenerationOptions, GenerationProgress } from './types';
 
@@ -25,13 +30,23 @@ function cancelled(): DOMException {
 	return new DOMException('Generation was cancelled.', 'AbortError');
 }
 
+function startWorker({ onlyBeat }: GenerationOptions): Worker {
+	if (onlyBeat) {
+		return new Worker(new URL('./worker.ts', import.meta.url), {
+			type: 'module',
+			name: onlyBeatWorker
+		});
+	}
+	return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+}
+
 /** The worker gets the generator ready while the song is still being decoded. */
 function runWorker(
 	decoding: Promise<DecodedSong>,
 	options: GenerationOptions,
 	hooks: GenerationHooks
 ) {
-	const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+	const worker = startWorker(options);
 	const abort = new AbortController();
 	const result = new Promise<GeneratedLevel>((resolve, reject) => {
 		hooks.signal.addEventListener('abort', () => reject(cancelled()), { signal: abort.signal });

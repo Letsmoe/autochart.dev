@@ -1,4 +1,4 @@
-/** The form actions with which players agree to the rankings and to training, take that back and set their country. */
+/** The form actions with which players agree to the rankings, training, suggestions, progress and level hints, take that back and set their country. */
 import type { RequestEvent } from '@sveltejs/kit';
 import { services } from '#lib/server/app.ts';
 import { requireConfirmedUser } from '#lib/server/auth/guards.ts';
@@ -16,6 +16,7 @@ export function agreeToRankings({ locals, request }: RequestEvent) {
 		const { rankings } = services();
 		await rankings.agree(user.id, Number(formText(form, 'version')));
 		await rankings.setTraining(user.id, formText(form, 'allowsTraining') === 'yes');
+		await rankings.setHints(user.id, formText(form, 'allowsHints') === 'yes');
 		return { participation: 'agreed' };
 	});
 }
@@ -25,6 +26,33 @@ export function setMovementTraining({ locals, request }: RequestEvent) {
 		const user = requireConfirmedUser(locals);
 		const isAllowed = formText(await request.formData(), 'allowsTraining') === 'yes';
 		await services().rankings.setTraining(user.id, isAllowed);
+		return { participation: 'saved' };
+	});
+}
+
+export function setDifficultyAdvice({ locals, request }: RequestEvent) {
+	return handled(async () => {
+		const user = requireConfirmedUser(locals);
+		const isAllowed = formText(await request.formData(), 'allowsDifficultyAdvice') === 'yes';
+		await services().rankings.setDifficultyAdvice(user.id, isAllowed);
+		return { participation: 'saved' };
+	});
+}
+
+export function setPlayerProgress({ locals, request }: RequestEvent) {
+	return handled(async () => {
+		const user = requireConfirmedUser(locals);
+		const isAllowed = formText(await request.formData(), 'allowsProgress') === 'yes';
+		await services().rankings.setProgress(user.id, isAllowed);
+		return { participation: 'saved' };
+	});
+}
+
+export function setLevelHints({ locals, request }: RequestEvent) {
+	return handled(async () => {
+		const user = requireConfirmedUser(locals);
+		const isAllowed = formText(await request.formData(), 'allowsHints') === 'yes';
+		await services().rankings.setHints(user.id, isAllowed);
 		return { participation: 'saved' };
 	});
 }

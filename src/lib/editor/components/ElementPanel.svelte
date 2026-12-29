@@ -6,7 +6,7 @@
 	import WarningIcon from 'phosphor-svelte/lib/WarningIcon';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox } from '#lib/components/ui/index.ts';
 	import { copyCount, isBuiltIn, isGroup, type Thing } from '#lib/elements/model.ts';
 	import type { BasicShows } from '../basicShows.svelte';
 	import type { EditorState } from '../editorState.svelte';
@@ -71,7 +71,7 @@
 	{/if}
 	{#if elements.sharedWith.length > 0}
 		<label class="flex items-start gap-2 rounded-lg border border-line px-3 py-2.5 text-sm">
-			<input type="checkbox" class="mt-0.5" bind:checked={elements.editsAllSharing} />
+			<Checkbox bind:checked={elements.editsAllSharing} />
 			<span>
 				Also change it in {sharing}
 				<span class="block text-muted"> They share one show until you change this one. </span>

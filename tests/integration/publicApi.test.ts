@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import { surql } from 'surrealdb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SessionUser } from '#lib/server/auth/guards.ts';
+import { levelRecord } from '#lib/server/levels/levelRecords.ts';
 import { findPublicLevel, listPublicLevels } from '#lib/server/levels/publicApi.ts';
 import { createLevelUpload } from '../support/levelFixture';
 import { createTakedownWorld, type TakedownWorld } from '../support/takedownWorld';
@@ -123,6 +125,16 @@ describe('the API for the mod', () => {
 		expect((await list('query=absent&sort=downloads')).levels).toEqual([]);
 		expect((await list('difficulty=Easy')).levels).toEqual([]);
 		expect((await list('page=1')).levels).toEqual([]);
+	});
+
+	it('can leave out levels with the label for generated ones', async () => {
+		await world.surreal.query(surql`UPDATE ${levelRecord(publicId)} SET aiGenerated = true`);
+
+		expect((await list('handmade=1')).levels).toEqual([]);
+		expect((await list('')).levels).toHaveLength(1);
+
+		await world.surreal.query(surql`UPDATE ${levelRecord(publicId)} SET aiGenerated = false`);
+		expect((await list('handmade=1')).levels).toHaveLength(1);
 	});
 
 	it('forgets a level that is taken down', async () => {

@@ -1,6 +1,6 @@
 <!-- @component Copies a group or several things along a line or around a point. Each copy can be changed by itself. -->
 <script lang="ts">
-	import { Button, Field, Select, Slider } from '#lib/components/ui/index.ts';
+	import { Button, Checkbox, Field, Select, Slider } from '#lib/components/ui/index.ts';
 	import type { Triple } from '#lib/elements/model.ts';
 	import type { ElementEditing } from '../elements.svelte';
 	import { tellProblem } from '../tellProblem';
@@ -62,7 +62,7 @@
 		bind:value={degrees}
 	/>
 	<label class="flex items-center gap-2 text-sm">
-		<input type="checkbox" bind:checked={isTurned} />
+		<Checkbox bind:checked={isTurned} />
 		Lean like the spokes of a wheel
 	</label>
 {/if}

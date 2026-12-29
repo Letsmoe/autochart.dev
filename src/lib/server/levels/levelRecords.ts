@@ -17,6 +17,8 @@ export interface LevelRow extends Omit<LevelCard, 'coverAddress'>, SongRights {
 	publishedAt?: unknown;
 	beatsPerMinute: number;
 	environmentName: string;
+	remixAllowed?: boolean;
+	remixOf?: RecordId;
 }
 
 const levelId = /^[a-z0-9]{8,40}$/;

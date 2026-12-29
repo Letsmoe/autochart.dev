@@ -679,6 +679,31 @@ export function parseShow(value: unknown): ElementShow {
 	return { elements, groups, paths, stage: readStage(value.stage, context) };
 }
 
+/**
+ * Checks some elements and groups of a show whose others are known to be right, which is faster than reading all
+ * of it. Throws LevelError.
+ */
+export function checkThings(show: ElementShow, changed: ReadonlySet<Thing>): void {
+	const { shapes } = readPaths(show.paths);
+	const context: Context = { paths: shapes, ids: new Set() };
+	const check = (thing: Thing, read: () => void) => {
+		if (!changed.has(thing)) {
+			context.ids.add(thing.id);
+			return;
+		}
+		read();
+	};
+	show.elements.forEach((element, index) =>
+		check(element, () => readElement(writtenThing(element), index, context))
+	);
+	checkCopies(show.elements);
+	show.groups.forEach((group, index) =>
+		check(group, () => readGroup(writtenThing(group), index, context))
+	);
+	checkMemberships(show.groups);
+	readStage({ cues: show.stage }, context);
+}
+
 const nestedDefaults = {
 	motion: stillMotion,
 	arrangement: plainArrangement

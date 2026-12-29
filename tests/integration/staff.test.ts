@@ -6,6 +6,7 @@ import type { SessionUser } from '#lib/server/auth/guards.ts';
 import { Rankings } from '#lib/server/rankings/rankings.ts';
 import { queryRows } from '#lib/server/db/client.ts';
 import { canView } from '#lib/server/levels/access.ts';
+import { Follows } from '#lib/server/following/follows.ts';
 import { CommentService } from '#lib/server/levels/comments.ts';
 import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { listOpenReports } from '#lib/server/moderation/reportQueue.ts';
@@ -60,6 +61,7 @@ beforeEach(async () => {
 		sabers: world.sabers,
 		profiles: new ProfileService(world.surreal, world.storage),
 		comments: new CommentService(world.surreal),
+		follows: new Follows(world.surreal),
 		ratings: { ratingOf: () => Promise.resolve(0) },
 		rankings: new Rankings(world.surreal, world.storage, () => new Date()),
 		activity: new ActivityLog(world.surreal, () => new Date()),

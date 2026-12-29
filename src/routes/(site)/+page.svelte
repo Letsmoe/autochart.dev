@@ -1,4 +1,4 @@
-<!-- @component The start page: recommended levels, the main menu, featured players and how the site works. -->
+<!-- @component The start page: recommended levels, the main menu, the weekly challenge, featured players and how the site works. -->
 <script lang="ts">
 	import DownloadSimpleIcon from 'phosphor-svelte/lib/DownloadSimpleIcon';
 	import MusicNotesIcon from 'phosphor-svelte/lib/MusicNotesIcon';
@@ -6,10 +6,12 @@
 	import UserIcon from 'phosphor-svelte/lib/UserIcon';
 	import VirtualRealityIcon from 'phosphor-svelte/lib/VirtualRealityIcon';
 	import { resolve } from '$app/paths';
+	import ChallengeBanner from '#lib/components/challenges/ChallengeBanner.svelte';
 	import FeaturedPlayers from '#lib/components/site/FeaturedPlayers.svelte';
 	import LevelRow from '#lib/components/site/LevelRow.svelte';
 	import StepList from '#lib/components/site/StepList.svelte';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
+	import { modAddress } from '#lib/shared/modAddress.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,7 +27,6 @@
 			text: 'On your headset, or publish it.'
 		}
 	];
-	const modAddress = 'https://github.com/Letsmoe/AutoChart/releases/latest';
 </script>
 
 <svelte:head>
@@ -39,7 +40,7 @@
 <h1 class="sr-only">AutoChart: community levels for Beat Saber</h1>
 
 <div
-	class="room fills mt-[17vh] grid grid-cols-1 items-start gap-5 [--eye-height:42%] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] fit:mt-[clamp(4rem,100vh-37rem,28vh)]"
+	class="room fills mt-[17vh] grid grid-cols-1 items-start gap-5 [--eye-height:42%] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] fit:mt-[clamp(2rem,100vh-42rem,24vh)]"
 >
 	<section class="lean-left panel scroll-box max-lg:order-2" aria-labelledby="recommended-heading">
 		<h2 id="recommended-heading" class="mb-2 text-2xl">Recommended</h2>
@@ -80,6 +81,9 @@
 				rel="external"
 			/>
 		</nav>
+		{#if data.challenge}
+			<ChallengeBanner view={data.challenge} />
+		{/if}
 		{#if data.featured.length > 0}
 			<FeaturedPlayers players={data.featured} />
 		{/if}

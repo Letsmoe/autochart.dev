@@ -126,6 +126,9 @@ describe('levels', () => {
 		);
 		expect(await search('sort=new')).toEqual(['Machine Made', 'Neon Rush']);
 		expect(await search('')).toEqual(['Neon Rush', 'Machine Made']);
+		expect(await search('handmade=1&sort=new')).toEqual(['Neon Rush']);
+		expect(await search('handmade=1&q=neon&tags=rock&page=3')).toEqual(['Neon Rush']);
+		expect(await search('handmade=1&q=machine')).toEqual([]);
 
 		await surreal.query(surql`UPDATE ${levelRecord(machineMade)} SET score = 0.7`);
 		expect(await search('')).toEqual(['Machine Made', 'Neon Rush']);

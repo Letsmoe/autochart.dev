@@ -2,7 +2,7 @@
 	@component Cuts a square out of a picture: drag or use the arrow keys to move it, and the slider to zoom.
 -->
 <script lang="ts">
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, NoteRange } from '#lib/components/ui/index.ts';
 	import { limitedCrop, mostZoom, squareOf, wholeCrop, type Crop } from '#lib/shared/cropSquare.ts';
 	import { nightColor } from '#lib/shared/profileColors.ts';
 
@@ -102,12 +102,11 @@
 	</div>
 	<label class="flex w-full items-center gap-3 text-sm font-semibold">
 		Zoom
-		<input
-			type="range"
+		<NoteRange
 			class="flex-1"
-			min="1"
+			min={1}
 			max={mostZoom}
-			step="0.01"
+			step={0.01}
 			bind:value={() => crop.zoom, (zoom) => (crop = limitedCrop(picture, { ...crop, zoom }))}
 		/>
 	</label>

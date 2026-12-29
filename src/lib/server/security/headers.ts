@@ -1,8 +1,25 @@
+/** The one page other websites may frame. It must hold nothing that acts for a visitor. */
+export function isFramable(url: URL): boolean {
+	return /^\/embed\/levels\/[^/]+$/.test(url.pathname);
+}
+
+/** `frame-ancestors` comes from the SvelteKit configuration, which refuses every frame. */
+function applyFramingHeaders(headers: Headers, url: URL) {
+	if (!isFramable(url)) {
+		headers.set('X-Frame-Options', 'DENY');
+		return;
+	}
+	const policy = headers.get('Content-Security-Policy');
+	if (!policy) return;
+	const framable = policy.replace("frame-ancestors 'none'", 'frame-ancestors *');
+	headers.set('Content-Security-Policy', framable);
+}
+
 /** Content-Security-Policy comes from the SvelteKit configuration. */
 export function applySecurityHeaders(headers: Headers, url: URL, hasSession: boolean) {
 	headers.set('X-Content-Type-Options', 'nosniff');
 	headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-	headers.set('X-Frame-Options', 'DENY');
+	applyFramingHeaders(headers, url);
 	headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 	if (url.protocol === 'https:') {
 		headers.set('Strict-Transport-Security', 'max-age=31536000');

@@ -11,10 +11,12 @@
 		type GeneratedDifficulties,
 		type Part
 	} from '../difficulties';
+	import { densityOf, difficultiesIn } from '#lib/generation/density.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import { generateDifficulties } from '../generate';
 	import type { Rewriting } from '../rewriting.svelte';
 	import type { GenerationTask } from '../task.svelte';
+	import DifficultyChoice from './DifficultyChoice.svelte';
 	import ExtraSliders from './ExtraSliders.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
 
@@ -37,20 +39,22 @@
 		{ value: 'span', label: 'The marked span' }
 	];
 
-	/** Undefined until the first tick, so that one is ticked to begin with. */
-	let ticked = $state.raw<string[]>();
 	let source = $state('generate');
+	/** Undefined until something is chosen, so that one that is missing is on to begin with. */
+	let chosenDensities = $state.raw<Record<string, number>>();
 	let part = $state('everything');
 	let scope = $state('whole');
 
 	let missing = $derived(missingNames(editor.level));
-	let chosen = $derived.by(() => {
-		const names = ticked;
-		if (names === undefined) {
-			return missing.slice(0, 1);
+	/** A level has each difficulty once, so those that it has by now do not count. */
+	let densities = $derived.by(() => {
+		const wanted = chosenDensities;
+		if (wanted === undefined) {
+			return Object.fromEntries(missing.slice(0, 1).map((name) => [name, densityOf(name)]));
 		}
-		return missing.filter((name) => names.includes(name));
+		return Object.fromEntries(Object.entries(wanted).filter(([name]) => missing.includes(name)));
 	});
+	let chosen = $derived(difficultiesIn(densities));
 	let sourceOptions = $derived([
 		{ value: 'generate', label: 'Generated from the song' },
 		{ value: 'empty', label: 'Empty' },
@@ -78,22 +82,13 @@
 		editor.selection = new Set();
 	}
 
-	function tickName(name: string, isTicked: boolean): void {
-		const others = chosen.filter((other) => other !== name);
-		if (!isTicked) {
-			ticked = others;
-			return;
-		}
-		ticked = [...others, name];
-	}
-
 	function add(): void {
-		const names = chosen;
-		ticked = undefined;
 		if (source === 'generate') {
-			void generate(names);
+			void generate();
 			return;
 		}
+		const names = chosen;
+		chosenDensities = undefined;
 		let copied: Difficulty | undefined;
 		if (source !== 'empty') {
 			copied = editor.level.difficulties[Number(source)];
@@ -103,11 +98,12 @@
 		show(names[0]);
 	}
 
-	async function generate(names: string[]): Promise<void> {
+	async function generate(): Promise<void> {
 		const before = editor.level;
 		const model = editor.difficulty;
 		const environmentName = editor.content.environmentName;
-		const wanted = { names, amounts: { ...rewriting.amounts } };
+		const wanted = { densities, amounts: { ...rewriting.amounts } };
+		chosenDensities = undefined;
 		const generated = await adding.run((hooks) =>
 			generateDifficulties(before, model, wanted, environmentName, hooks)
 		);
@@ -202,19 +198,12 @@
 			{#if adding.progress}
 				<GenerationProgress progress={adding.progress} oncancel={() => adding.cancel()} />
 			{:else if missing.length > 0}
-				<div class="flex flex-wrap gap-x-4 gap-y-1">
-					{#each missing as name (name)}
-						<label class="flex items-center gap-1">
-							<input
-								type="checkbox"
-								checked={chosen.includes(name)}
-								onchange={(event) => tickName(name, event.currentTarget.checked)}
-							/>
-							{name.replace('Plus', '+')}
-						</label>
-					{/each}
-				</div>
 				<Select label="Start with" options={sourceOptions} bind:value={source} />
+				<DifficultyChoice
+					bind:densities={() => densities, (chosenNow) => (chosenDensities = chosenNow)}
+					available={missing}
+					withDensity={source === 'generate'}
+				/>
 				<Button size="small" disabled={chosen.length === 0 || rewriting.running} onclick={add}>
 					{source === 'generate' ? 'Generate' : 'Add'}
 				</Button>

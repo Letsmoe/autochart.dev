@@ -1,5 +1,6 @@
 /** Who takes part in the rankings. A record exists exactly as long as the player agrees. */
 import { surql, type BoundQuery, type RecordId, type Surreal } from 'surrealdb';
+import { removePlayBadges } from '#lib/server/badges/badgeService.ts';
 import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { levelRecord, userRecord } from '#lib/server/levels/levelRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
@@ -7,6 +8,7 @@ import { consentVersion } from '#lib/shared/rankings/consent.ts';
 import { isCountry } from '#lib/shared/rankings/countries.ts';
 import { playerRecord, type PlayerRow } from './rankingRecords';
 import type { Recordings } from './recordings';
+import { sendRecord } from './scoreLinks';
 import type { Standings } from './standings';
 import { entryRecord } from './verificationQueue';
 
@@ -17,6 +19,12 @@ export interface Participation {
 	country?: string;
 	/** Whether the sabers' movement may be learned from the player's recordings. */
 	allowsTraining: boolean;
+	/** Whether levels may be suggested to the player from their plays. */
+	allowsDifficultyAdvice: boolean;
+	/** Whether the player is shown how they get better. */
+	allowsProgress: boolean;
+	/** Whether makers of levels may see counted together where the player missed. */
+	allowsHints: boolean;
 	isExcluded: boolean;
 }
 
@@ -47,13 +55,23 @@ export class Players {
 			surql`SELECT * FROM ${playerRecord(userId)}`
 		);
 		const isExcluded = await this.isExcluded(userId);
-		if (!player || player.consentVersion !== consentVersion)
-			return { hasAgreed: false, allowsTraining: false, isExcluded };
+		if (!player || player.consentVersion !== consentVersion) {
+			const nothingAllowed = {
+				allowsTraining: false,
+				allowsDifficultyAdvice: false,
+				allowsProgress: false,
+				allowsHints: false
+			};
+			return { hasAgreed: false, ...nothingAllowed, isExcluded };
+		}
 		return {
 			hasAgreed: true,
 			agreedAt: player.consentedAt.toISOString(),
 			country: player.country,
 			allowsTraining: player.trainingAllowedAt !== undefined,
+			allowsDifficultyAdvice: player.difficultyAllowedAt !== undefined,
+			allowsProgress: player.progressAllowedAt !== undefined,
+			allowsHints: player.hintsAllowedAt !== undefined,
 			isExcluded
 		};
 	}
@@ -63,6 +81,41 @@ export class Players {
 		if (isAllowed) allowedAt = new Date();
 		await this.surreal.query(
 			surql`UPDATE ${playerRecord(userId)} SET trainingAllowedAt = ${allowedAt}`
+		);
+	}
+
+	async setDifficultyAdvice(userId: string, isAllowed: boolean): Promise<void> {
+		let allowedAt: Date | undefined;
+		if (isAllowed) allowedAt = new Date();
+		await this.surreal.query(
+			surql`UPDATE ${playerRecord(userId)} SET difficultyAllowedAt = ${allowedAt}`
+		);
+	}
+
+	/** Stopping deletes what was kept for it. */
+	async setProgress(userId: string, isAllowed: boolean): Promise<void> {
+		let allowedAt: Date | undefined;
+		if (isAllowed) allowedAt = new Date();
+		await this.surreal.query(
+			surql`UPDATE ${playerRecord(userId)} SET progressAllowedAt = ${allowedAt}`
+		);
+		if (isAllowed) return;
+		await this.surreal.query(
+			surql`UPDATE play SET handResults = NONE WHERE user = ${userRecord(userId)}`
+		);
+	}
+
+	/** Stopping takes what was kept of the player's plays out again, except on their own levels. */
+	async setHints(userId: string, isAllowed: boolean): Promise<void> {
+		let allowedAt: Date | undefined;
+		if (isAllowed) allowedAt = new Date();
+		await this.surreal.query(
+			surql`UPDATE ${playerRecord(userId)} SET hintsAllowedAt = ${allowedAt}`
+		);
+		if (isAllowed) return;
+		const user = userRecord(userId);
+		await this.surreal.query(
+			surql`UPDATE play SET noteResults = NONE WHERE user = ${user} AND chart.author != ${user}`
 		);
 	}
 
@@ -85,6 +138,7 @@ export class Players {
 		const user = userRecord(userId);
 		await this.surreal.query(surql`DELETE ${playerRecord(userId)}`);
 		await this.surreal.query(surql`DELETE playTicket WHERE user = ${user}`);
+		await removePlayBadges(this.surreal, userId);
 		const plays = await this.removePlays(surql`user = ${user}`);
 		const charts = new Map(plays.map(({ chart }) => [String(chart), chart]));
 		for (const chart of charts.values()) await this.standings.refreshChart(chart);
@@ -116,6 +170,7 @@ export class Players {
 	async removeAllOf(userId: string): Promise<void> {
 		const user = userRecord(userId);
 		await this.withdraw(userId);
+		await this.surreal.query(surql`DELETE ${sendRecord(userId)}`);
 		await this.surreal.query(surql`DELETE rankingExclusion WHERE user = ${user}`);
 		await this.surreal.query(surql`UPDATE playReport SET reporter = NONE WHERE reporter = ${user}`);
 	}
@@ -127,10 +182,19 @@ export class Players {
 		for (const play of plays) {
 			await this.recordings.remove(play);
 			await this.surreal.query(surql`DELETE playReport WHERE play = ${play.id}`);
+			await this.removeLinks(play.id);
 			await this.surreal.query(surql`DELETE ${entryRecord(play.id)}`);
 			await this.surreal.query(surql`DELETE ${play.id}`);
 		}
 		return plays;
+	}
+
+	private async removeLinks(play: RecordId): Promise<void> {
+		await this.surreal.query(
+			surql`DELETE scoreLinkSend
+				WHERE link IN (SELECT VALUE id FROM scoreLink WHERE play = ${play})`
+		);
+		await this.surreal.query(surql`DELETE scoreLink WHERE play = ${play}`);
 	}
 
 	async exclude(userId: string): Promise<void> {

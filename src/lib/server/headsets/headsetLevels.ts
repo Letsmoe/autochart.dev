@@ -85,7 +85,9 @@ export class HeadsetLevels {
 	constructor(
 		private readonly levels: LevelsInProgress,
 		/** Whether a notice or a moderator stands against the recording. */
-		private readonly isRefused: (fingerprint: Uint32Array) => Promise<boolean>
+		private readonly isRefused: (fingerprint: Uint32Array) => Promise<boolean>,
+		/** Keeps a version of the level as it is, before the headset overwrites it. */
+		private readonly keepVersion: (id: string) => Promise<void> = () => Promise.resolve()
 	) {}
 
 	async list(ownerId: string): Promise<HeadsetLevel[]> {
@@ -128,6 +130,7 @@ export class HeadsetLevels {
 		const stored = (await this.levels.list(owner.id)).find((level) => level.id === id);
 		if (stored && stored.revision !== basedOn) return this.confirmSaved(owner, stored, upload);
 		await this.levels.assertSongKeepable(owner, id, upload.song);
+		if (stored) await this.keepVersion(id);
 		const revision = await this.levels.save(owner, id, {
 			content: upload.content,
 			cover: upload.cover,
