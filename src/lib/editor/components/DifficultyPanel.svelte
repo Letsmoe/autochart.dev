@@ -1,7 +1,7 @@
 <!-- @component The level's difficulties: their settings, adding, removing and generating again. -->
 <script lang="ts">
-	import { Button, Field, Select, showToast } from '#lib/components/ui/index.ts';
-	import type { Difficulty, Level } from '#lib/level/index.ts';
+	import { Button, Field, Select, Slider, showToast } from '#lib/components/ui/index.ts';
+	import { requestedDensity, type Difficulty, type Level } from '#lib/level/index.ts';
 	import { labelOf, songOf } from '#lib/preview/levelChoice.ts';
 	import {
 		addDifficulty,
@@ -11,7 +11,14 @@
 		type GeneratedDifficulties,
 		type Part
 	} from '../difficulties';
-	import { densityOf, difficultiesIn } from '#lib/generation/density.ts';
+	import {
+		densityAt,
+		densityLabel,
+		densityOf,
+		densityPosition,
+		densityScale,
+		difficultiesIn
+	} from '#lib/generation/density.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import { generateDifficulties } from '../generate';
 	import type { Rewriting } from '../rewriting.svelte';
@@ -44,6 +51,15 @@
 	let chosenDensities = $state.raw<Record<string, number>>();
 	let part = $state('everything');
 	let scope = $state('whole');
+
+	/** What was chosen for generating again, by the difficulty's name. */
+	let againDensities = $state.raw<Partial<Record<string, number>>>({});
+	let againDensity = $derived(againDensities[editor.difficulty.name]);
+	let againPosition = $derived.by(() => {
+		const { name } = editor.difficulty;
+		const density = againDensity || requestedDensity(editor.difficulty) || densityOf(name);
+		return densityPosition(name, density);
+	});
 
 	let missing = $derived(missingNames(editor.level));
 	/** A level has each difficulty once, so those that it has by now do not count. */
@@ -140,6 +156,11 @@
 		editor.selection = new Set();
 	}
 
+	function chooseAgainDensity(position: number): void {
+		const { name } = editor.difficulty;
+		againDensities = { ...againDensities, [name]: densityAt(name, position) };
+	}
+
 	async function generateAgain(): Promise<void> {
 		let span = undefined;
 		if (scope === 'span') {
@@ -149,7 +170,17 @@
 			showToast('Mark a span first: hold Shift and drag over the ruler of the timeline.');
 			return;
 		}
-		await rewriting.rewrite({ part: part as Part, span });
+		let density: number | undefined;
+		if (part !== 'lights') {
+			density = againDensity;
+		}
+		await rewriting.rewrite({ part: part as Part, span, density });
+	}
+
+	/** A span that nothing was chosen for gets as many notes as there are around it. */
+	function againLabel(position: number): string {
+		if (scope === 'span' && againDensity === undefined) return 'Like around it';
+		return densityLabel(position);
 	}
 </script>
 
@@ -218,6 +249,14 @@
 		<legend class="font-semibold">Generate again</legend>
 		<Select label="What" options={partOptions} bind:value={part} />
 		<Select label="Where" options={scopeOptions} bind:value={scope} />
+		{#if part !== 'lights'}
+			<Slider
+				label="Notes"
+				{...densityScale}
+				format={againLabel}
+				bind:value={() => againPosition, chooseAgainDensity}
+			/>
+		{/if}
 		{#if rewriting.progress}
 			<GenerationProgress progress={rewriting.progress} oncancel={() => rewriting.cancel()} />
 		{:else}

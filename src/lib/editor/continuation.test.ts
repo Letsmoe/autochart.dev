@@ -60,6 +60,14 @@ describe('writing on', () => {
 		expect(densityOf([instant(0), instant(1)])).toBeUndefined();
 	});
 
+	it('asks for as many notes as there are around the span, or as were chosen', () => {
+		const difficulty = difficultyWith(Array.from({ length: 20 }, (_, index) => note(index)));
+		const level = levelWith(difficulty);
+		const span = { firstSeconds: 20, endSeconds: 30 };
+		expect(continuationOf(level, difficulty, span).instantsPerSecond).toBeCloseTo(2);
+		expect(continuationOf(level, difficulty, span, 5).instantsPerSecond).toBe(5);
+	});
+
 	it('hears only what lies around the span', () => {
 		const inSong = { firstSeconds: 60, endSeconds: 70, given: [] };
 		expect(clipAround(inSong, 200)).toEqual({ startSeconds: 52, endSeconds: 72 });

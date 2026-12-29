@@ -92,6 +92,20 @@ test('have parts written again, finish a level in the own style, add difficultie
 	expect(difficulties[1].beatmap.notes.length).toBeGreaterThan(5);
 	expect(difficulties[1].beatmap.arcs).toEqual([]);
 
+	// Writing the shown difficulty again takes the chosen number of notes and remembers it.
+	const [easy, ...others] = difficulties;
+	const cancel = page.getByRole('button', { name: 'Cancel' });
+	await page.getByRole('slider', { name: 'Notes', exact: true }).fill('1');
+	await page.getByRole('button', { name: 'Generate again' }).click();
+	await expect(cancel).toBeVisible();
+	await expect(cancel).toBeHidden({ timeout: generationMilliseconds });
+	const [denseEasy, ...untouched] = (await downloadedLevel(page)).difficulties;
+	expect(requestedDensity(denseEasy)).toBe(3.75);
+	expect(denseEasy.beatmap.notes.length).toBeGreaterThan(easy.beatmap.notes.length);
+	expect(untouched.map(({ beatmap }) => beatmap.notes)).toEqual(
+		others.map(({ beatmap }) => beatmap.notes)
+	);
+
 	// A stage that is lit another way gets the lights carried over or new ones, in every difficulty.
 	await page.getByRole('tab', { name: 'Stage' }).click();
 	await page.getByRole('searchbox', { name: 'Search stages' }).fill('Weeknd');
@@ -106,7 +120,6 @@ test('have parts written again, finish a level in the own style, add difficultie
 	}
 	await undo.click();
 	await page.getByRole('button', { name: 'Generate new ones' }).click();
-	const cancel = page.getByRole('button', { name: 'Cancel' });
 	await expect(cancel).toBeVisible();
 	await expect(cancel).toBeHidden({ timeout: generationMilliseconds });
 	await expect(carryOver).toBeHidden();
