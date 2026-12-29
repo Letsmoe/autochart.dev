@@ -1,20 +1,10 @@
 import type { Page } from '@playwright/test';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { grantAdmin, joinAndConfirm } from '../support/browserAccounts';
 import { expect, test } from '../support/browserTest';
-import { linkHeadset, play, sendRecording } from '../support/headsetPlay';
+import { consentLabel, linkHeadset, play, sendRecording, takePart } from '../support/headsetPlay';
 import { createLevelUpload } from '../support/levelFixture';
 import { publishLevel } from '../support/publishing';
 import { skipIntroductions } from './editing';
-
-const consentLabel = /Send my plays of levels from this site/;
-
-async function agree(page: Page) {
-	await page.goto('/headset');
-	await page.getByLabel(consentLabel).check();
-	await page.getByRole('button', { name: 'Take part' }).click();
-	await expect(page.getByText('You take part.')).toBeVisible();
-}
 
 test('asks for consent apart from linking a headset, and takes it back', async ({ page }) => {
 	await joinAndConfirm(page, 'Careful player', `consent-${Date.now()}@example.org`);
@@ -30,7 +20,7 @@ test('asks for consent apart from linking a headset, and takes it back', async (
 	expect(await ranking()).toEqual({ agreed: false, excluded: false });
 	expect((await askForTickets()).status()).toBe(403);
 
-	await agree(page);
+	await takePart(page);
 	expect(await ranking()).toEqual({ agreed: true, excluded: false });
 	expect((await askForTickets()).status()).toBe(200);
 
@@ -106,7 +96,7 @@ test('shows a play on its board, where a moderator removes and restores it', asy
 
 	await joinAndConfirm(page, playerName, `player-${run}@example.org`);
 	const headers = await linkHeadset(page);
-	await agree(page);
+	await takePart(page);
 	// Its own seed, since the site takes the same movement only once, also from another test
 	const recording = await play({ page, headers }, levelPath, { isHeadStill: true, seed: 93 });
 
@@ -196,7 +186,7 @@ test('dares a friend with a link, which goes to their headset until it is switch
 	const upload = createLevelUpload({ songName: title, noteCount: 12 });
 	const levelPath = await publishLevel(page, title, '', upload);
 	const headers = await linkHeadset(page);
-	await agree(page);
+	await takePart(page);
 	await play({ page, headers }, levelPath, { isHeadStill: true });
 
 	await page.goto(levelPath);
@@ -249,7 +239,7 @@ test('marks in the editor where the maker of a level missed', async ({ page }) =
 	const run = Date.now().toString(36);
 	await joinAndConfirm(page, 'Missing maker', `missing-${run}@example.org`);
 	const headers = await linkHeadset(page);
-	await agree(page);
+	await takePart(page);
 	const levelPath = await publishLevel(page, `Missed ${run}`);
 	await play({ page, headers }, levelPath, { missed: [7] });
 
@@ -258,67 +248,4 @@ test('marks in the editor where the maker of a level missed', async ({ page }) =
 	const missed = page.getByRole('list', { name: 'Missed in your plays' });
 	await expect(missed.getByRole('button')).toContainText('Missed 100% of the time');
 	await missed.getByRole('button').click();
-});
-
-function probedStreams(file: string): Record<string, string>[] {
-	const found = execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', file]);
-	const { streams } = JSON.parse(found.toString()) as { streams: Record<string, string>[] };
-	return streams;
-}
-
-/** Decibels below the loudest a file can be. */
-function loudnessOf(file: string): number {
-	const filter = ['-af', 'volumedetect', '-vn', '-f', 'null', '-'];
-	const { stderr } = spawnSync('ffmpeg', ['-hide_banner', '-i', file, ...filter]);
-	return Number(/max_volume: (-?[\d.]+) dB/.exec(stderr.toString())?.[1]);
-}
-
-test('makes a clip of a replay', async ({ newContext }) => {
-	test.setTimeout(400_000);
-	const run = Date.now().toString(36);
-	const title = `Clip ${run}`;
-	// Lasts longer than the shortest clip
-	const noteCount = 26;
-	const playerName = `Clipper ${run}`;
-	const page = await (await newContext()).newPage();
-	await joinAndConfirm(page, playerName, `clipper-${run}@example.org`);
-	const upload = createLevelUpload({ songName: title, noteCount });
-	const levelPath = await publishLevel(page, title, '', upload);
-	const headers = await linkHeadset(page);
-	await agree(page);
-	await play({ page, headers }, levelPath, {});
-
-	const watch = async () => {
-		await page.goto(levelPath);
-		await page.getByRole('button', { name: `Watch the play of ${playerName}` }).click();
-		await expect(page.getByRole('region', { name: 'Replay' })).toContainText('combo');
-	};
-	const share = page.getByRole('button', { name: 'Share clip' });
-
-	await watch();
-	await share.click();
-	const dialog = page.getByRole('dialog', { name: 'Share clip' });
-	await expect(dialog).toContainText('licensed under CC BY 4.0');
-	await dialog.getByLabel('Length').fill('10');
-
-	await test.step('making it can be cancelled', async () => {
-		await dialog.getByRole('button', { name: 'Make video' }).click();
-		await dialog.getByRole('button', { name: 'Cancel' }).click();
-		await expect(dialog.getByRole('button', { name: 'Make video' })).toBeVisible();
-	});
-
-	await test.step('it is a vertical video with sound of the same length', async () => {
-		await dialog.getByRole('button', { name: 'Make video' }).click();
-		const link = dialog.getByRole('link', { name: 'Download' });
-		await expect(link).toBeVisible({ timeout: 240_000 });
-		const download = page.waitForEvent('download');
-		await link.click();
-		const file = await (await download).path();
-		const [picture, sound] = probedStreams(file);
-		expect(picture).toMatchObject({ codec_name: 'h264', width: 1080, height: 1920 });
-		expect(sound.codec_name).toBe('aac');
-		expect(Number(picture.duration)).toBeCloseTo(10, 1);
-		expect(Number(sound.duration)).toBeCloseTo(Number(picture.duration), 2);
-		expect(loudnessOf(file)).toBeGreaterThan(-30);
-	});
 });

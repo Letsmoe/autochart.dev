@@ -25,6 +25,16 @@ export async function linkHeadset(page: Page): Promise<Player['headers']> {
 	return { authorization: `Bearer ${token}` };
 }
 
+export const consentLabel = /Send my plays of levels from this site/;
+
+/** Agrees to the leaderboards, without which no play is taken. */
+export async function takePart(page: Page): Promise<void> {
+	await page.goto('/headset');
+	await page.getByLabel(consentLabel).check();
+	await page.getByRole('button', { name: 'Take part' }).click();
+	await expect(page.getByText('You take part.')).toBeVisible();
+}
+
 export function sendRecording(
 	request: APIRequestContext,
 	headers: Player['headers'],

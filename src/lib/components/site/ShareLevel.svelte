@@ -62,10 +62,15 @@
 	function open(): void {
 		isOpen = true;
 		plays = [];
-		if (onclip) {
-			loadPlays().catch((failure: unknown) => console.warn('No plays to share', failure));
-		}
 	}
+
+	let mayMakeClips = $derived(onclip !== undefined);
+
+	// Whether clips can be made may only be known after the window was opened
+	$effect(() => {
+		if (!isOpen || !mayMakeClips) return;
+		loadPlays().catch((failure: unknown) => console.warn('No plays to share', failure));
+	});
 
 	function makeClip({ place, difficultyIndex }: SharedPlay): void {
 		isOpen = false;
