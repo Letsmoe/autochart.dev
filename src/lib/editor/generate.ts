@@ -10,6 +10,7 @@ import {
 	recordGenerated,
 	requestedDensity,
 	seedOf,
+	withRequestedDensity,
 	type Difficulty,
 	type Level
 } from '#lib/level/index.ts';
@@ -73,6 +74,8 @@ export interface Regeneration {
 	span?: Span;
 	/** The usual ones if missing. */
 	amounts?: ExtraAmounts;
+	/** If missing, that of the notes around the span, or what the difficulty was generated with before. */
+	density?: number;
 }
 
 function newSeed(): number {
@@ -181,6 +184,17 @@ export interface GeneratedPart extends Regeneration {
 	seed: number;
 }
 
+/** Undefined leaves it to the generator. */
+function densitiesFor(
+	difficulty: Difficulty,
+	{ density = requestedDensity(difficulty) }: Regeneration
+): Record<string, number> | undefined {
+	if (density === undefined) {
+		return undefined;
+	}
+	return { [difficulty.name]: density };
+}
+
 /**
  * Generates a part of the difficulty anew, to be put in with `withGeneratedPart`. New notes for a span
  * follow the style of the notes around it.
@@ -193,21 +207,16 @@ export async function generatePart(
 	hooks: GenerationHooks
 ): Promise<GeneratedPart> {
 	const seed = seedFor(level, request.part);
-	const density = requestedDensity(difficulty);
-	let densities: Record<string, number> | undefined;
-	if (density !== undefined) {
-		densities = { [difficulty.name]: density };
-	}
 	const options = optionsFor(level, {
 		difficulties: [difficulty.name],
-		densities,
+		densities: densitiesFor(difficulty, request),
 		environmentName,
 		lights: request.part !== 'notes',
 		seed,
 		amounts: request.amounts
 	});
 	if (request.span !== undefined && request.part !== 'lights') {
-		options.continuation = continuationOf(level, difficulty, request.span);
+		options.continuation = continuationOf(level, difficulty, request.span, request.density);
 	}
 	const generated = await generateAgainFor(level, environmentName, options, hooks);
 	return { ...request, ...generated, target: difficulty, seed };
@@ -219,14 +228,24 @@ export function withGeneratedPart(
 	difficulty: Difficulty,
 	generated: GeneratedPart
 ): Level {
-	const { source, part, span, seed } = generated;
+	const { source, part, span, seed, density } = generated;
 	const sourceDifficulty =
 		source.difficulties.find((other) => sameDifficulty(other, difficulty)) ||
 		source.difficulties[0];
 	const result = takeOver(level, difficulty, { ...generated, sourceDifficulty });
-	// The seed stands for all of the notes, not for some of them.
+	// The seed and the density stand for all of the notes, not for some of them.
 	if (part === 'lights' || span !== undefined) {
 		return result;
 	}
-	return withSeed(result, seed);
+	const seeded = withSeed(result, seed);
+	if (density === undefined) {
+		return seeded;
+	}
+	const difficulties = seeded.difficulties.map((other) => {
+		if (!sameDifficulty(other, difficulty)) {
+			return other;
+		}
+		return withRequestedDensity(other, density);
+	});
+	return { ...seeded, difficulties };
 }

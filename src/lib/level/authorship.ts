@@ -115,6 +115,12 @@ export function requestedDensity(difficulty: Difficulty): number | undefined {
 	return density;
 }
 
+export function withRequestedDensity(difficulty: Difficulty, density: number): Difficulty {
+	const data = difficulty.unknown._customData as Record<string, unknown> | undefined;
+	const customData = { ...data, [densityKey]: density };
+	return { ...difficulty, unknown: { ...difficulty.unknown, _customData: customData } };
+}
+
 /** Undefined for a difficulty the generator had nothing to do with. */
 export function recordOf(beatmap: Beatmap): GeneratedObject[] | undefined {
 	return entriesOf(beatmap, recordKey);

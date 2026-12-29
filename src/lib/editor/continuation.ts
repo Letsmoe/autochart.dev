@@ -71,10 +71,21 @@ export function densityOf(instants: GivenInstant[]): number | undefined {
 	return gaps.length / seconds;
 }
 
-/** Notes are expected in time order, as every beatmap in the editor has them. */
-export function continuationOf(level: Level, difficulty: Difficulty, span: Span): Continuation {
+/**
+ * Notes are expected in time order, as every beatmap in the editor has them. Without a density, the span gets that
+ * of the notes around it.
+ */
+export function continuationOf(
+	level: Level,
+	difficulty: Difficulty,
+	span: Span,
+	density?: number
+): Continuation {
 	const { notes, bpmEvents } = difficulty.beatmap;
 	const tempo = new TempoMap(level.info.beatsPerMinute, bpmEvents);
 	const given = instantsOf(notes, tempo).filter(({ seconds }) => !isInSpan(seconds, span));
+	if (density !== undefined) {
+		return { ...span, given, instantsPerSecond: density };
+	}
 	return { ...span, given, instantsPerSecond: densityOf(given) };
 }
