@@ -8,11 +8,11 @@
 
 /* A window too narrow for the header's links on one line; a signed-in account has more of them */
 @custom-variant folded {
-	@media (width < 48rem) {
+	@media (width < 52rem) {
 		@slot;
 	}
 
-	@media (width < 64rem) {
+	@media (width < 72rem) {
 		[data-signed-in] & {
 			@slot;
 		}

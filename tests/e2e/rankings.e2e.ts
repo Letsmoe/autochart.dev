@@ -200,7 +200,7 @@ test('dares a friend with a link, which goes to their headset until it is switch
 
 	await visitor.goto(linkPath);
 	await expect(visitor.getByRole('heading', { name: `Beat ${playerName}` })).toBeVisible();
-	await expect(visitor.getByRole('link', { name: 'Get the mod' })).toBeVisible();
+	await expect(visitor.getByRole('main').getByRole('link', { name: 'Get the mod' })).toBeVisible();
 	await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute(
 		'content',
 		new RegExp(`^Beat ${playerName}: [\\d,]+ on ${title}$`)

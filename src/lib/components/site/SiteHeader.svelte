@@ -187,6 +187,7 @@
 		<a href={resolve('playlists')} class={linkClass} aria-current={sectionMarker('/playlists')}>
 			Playlists
 		</a>
+		<a href={resolve('mod')} class={linkClass} aria-current={currentMarker('/mod')}>Get the mod</a>
 		{#if user}
 			{#if isStaff(user)}
 				<a href={resolve('admin')} class={linkClass} aria-current={sectionMarker('/admin')}>

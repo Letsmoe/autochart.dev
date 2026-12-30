@@ -51,3 +51,16 @@ test('keeps the links of a phone in a menu', async ({ page }) => {
 		await expect(menu.getByRole('link', { name: 'Settings' })).toBeHidden();
 	});
 });
+
+test('leads to the mod and fits into the narrowest window without a menu', async ({ page }) => {
+	await page.setViewportSize({ width: 832, height: 720 });
+	await page.goto('/browse');
+	const menu = page.getByRole('navigation', { name: 'Main' });
+	await expect(menu.getByRole('link', { name: 'Join' })).toBeInViewport({ ratio: 1 });
+	await menu.getByRole('link', { name: 'Get the mod' }).click();
+	await expect(page.getByRole('heading', { name: 'Get the mod' })).toBeVisible();
+	for (const version of ['Quest', 'PC']) {
+		const section = page.getByRole('region', { name: `AutoChart for ${version}` });
+		await expect(section.getByRole('link', { name: 'Download' })).toBeVisible();
+	}
+});
