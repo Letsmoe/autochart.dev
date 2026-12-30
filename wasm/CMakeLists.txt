@@ -30,8 +30,8 @@ target_include_directories(vorbis PRIVATE ${TOOLS_DIR}/libvorbis/lib)
 target_compile_options(vorbis PRIVATE -w -O3 -msimd128)
 
 file(GLOB_RECURSE coreSources ${AUTOCHART_ROOT}/core/src/*.cpp)
-# Replaced by the files in bridge/, or needing what a page does not have (threads, native ONNX Runtime, zlib).
-list(FILTER coreSources EXCLUDE REGEX "/(onnx_graphs|onnx_session|event_graphs|parallel|import_queue|level_archive|community_levels|play_recording|play_sync)\\.cpp$")
+# Replaced by the files in bridge/, or needing what a page does not have (threads, native ONNX Runtime, zlib, signatures).
+list(FILTER coreSources EXCLUDE REGEX "/(onnx_graphs|onnx_session|event_graphs|parallel|import_queue|level_archive|mod_update|zip_reader|community_levels|play_file_reader|play_recording|play_sync)\\.cpp$")
 file(GLOB bridgeSources ${CMAKE_CURRENT_SOURCE_DIR}/bridge/*.cpp)
 
 add_executable(generator ${coreSources} ${bridgeSources})

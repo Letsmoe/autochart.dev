@@ -6,7 +6,7 @@ const sampleSize = 48;
 export interface Cover {
 	fileName: string;
 	bytes: Uint8Array;
-	/** Red, green and blue from 0 to 1; empty for a drawn cover, which keeps the game's usual colours. */
+	/** Red, green and blue from 0 to 1. */
 	pixels: [number, number, number][];
 }
 
@@ -19,7 +19,10 @@ function canvasContext(size: number): OffscreenCanvasRenderingContext2D {
 }
 
 /** Fills the square with the middle of the picture. */
-function drawCentred(context: OffscreenCanvasRenderingContext2D, picture: ImageBitmap): void {
+function drawCentred(
+	context: OffscreenCanvasRenderingContext2D,
+	picture: ImageBitmap | OffscreenCanvas
+): void {
 	const side = Math.min(picture.width, picture.height);
 	const left = (picture.width - side) / 2;
 	const top = (picture.height - side) / 2;
@@ -27,7 +30,7 @@ function drawCentred(context: OffscreenCanvasRenderingContext2D, picture: ImageB
 	context.drawImage(picture, left, top, side, side, 0, 0, size, size);
 }
 
-function pixelsOf(picture: ImageBitmap): [number, number, number][] {
+function pixelsOf(picture: ImageBitmap | OffscreenCanvas): [number, number, number][] {
 	const context = canvasContext(sampleSize);
 	drawCentred(context, picture);
 	const { data } = context.getImageData(0, 0, sampleSize, sampleSize);
@@ -55,12 +58,13 @@ async function drawnCover(title: string): Promise<Cover> {
 	gradient.addColorStop(1, `hsl(${(hue + 70) % 360}, 70%, 15%)`);
 	context.fillStyle = gradient;
 	context.fillRect(0, 0, coverSize, coverSize);
+	const pixels = pixelsOf(context.canvas);
 	context.fillStyle = 'white';
 	context.font = 'bold 44px sans-serif';
 	context.textAlign = 'center';
 	context.textBaseline = 'middle';
 	context.fillText(title, coverSize / 2, coverSize / 2, coverSize - 40);
-	return { fileName: 'cover.png', bytes: await encode(context, 'image/png'), pixels: [] };
+	return { fileName: 'cover.png', bytes: await encode(context, 'image/png'), pixels };
 }
 
 export async function makeCover(title: string, picture: Blob | undefined): Promise<Cover> {
