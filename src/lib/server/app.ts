@@ -27,6 +27,7 @@ import { RatingService } from './levels/ratings';
 import { Remixes } from './levels/remixes';
 import { remixSourceFinder } from './levels/remixSources';
 import { createMailer, type Mailer } from './mail/mailer';
+import { createModReleases, type ModReleases } from './modReleases';
 import { PatternService } from './patterns/patternService';
 import { HeadsetPlaylists } from './playlists/headsetPlaylists';
 import { PlaylistService } from './playlists/playlistService';
@@ -106,6 +107,7 @@ export interface Services {
 	takedowns: TakedownService;
 	/** Absent when no repository is configured for it. */
 	feedback: FeedbackIssues | undefined;
+	modReleases: ModReleases;
 	mailer: Mailer;
 	auth: Auth;
 	limits: {
@@ -142,6 +144,7 @@ export interface Services {
 		takedownsByAddress: RateLimiter;
 		takedownsByEmail: RateLimiter;
 		modApi: RateLimiter;
+		modPackages: RateLimiter;
 		scoreLinks: RateLimiter;
 	};
 }
@@ -341,6 +344,7 @@ export async function startServices(environment: Environment, framework: BetterA
 		badges,
 		takedowns,
 		feedback: createFeedback(settings),
+		modReleases: createModReleases(),
 		mailer,
 		auth,
 		limits: {
@@ -377,6 +381,7 @@ export async function startServices(environment: Environment, framework: BetterA
 			takedownsByAddress: new RateLimiter(5, hour),
 			takedownsByEmail: new RateLimiter(5, 24 * hour),
 			modApi: new RateLimiter(120, 60_000),
+			modPackages: new RateLimiter(20, hour),
 			scoreLinks: new RateLimiter(60, hour)
 		}
 	};

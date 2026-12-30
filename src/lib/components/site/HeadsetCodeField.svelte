@@ -1,5 +1,6 @@
 <!-- @component One box for each character of a headset's code. The form gets the whole code as `code`. -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { on } from 'svelte/events';
 	import {
 		boxAfter,
@@ -11,6 +12,12 @@
 
 	let boxes = $state.raw(emptyHeadsetCode);
 	const inputs: HTMLInputElement[] = $state([]);
+	/** What was typed into one box before the page had started. */
+	let typedEarly = { index: 0, typed: '' };
+
+	onMount(() => {
+		if (typedEarly.typed !== '') enter(typedEarly.index, typedEarly.typed);
+	});
 
 	function moveTo(index: number): void {
 		const last = headsetCodeLength - 1;
@@ -27,6 +34,10 @@
 	}
 
 	function handleInput(index: number, typed: string): void {
+		if (inputs[index] === undefined) {
+			typedEarly = { index, typed };
+			return;
+		}
 		if (typed === '') {
 			boxes = withoutBox(boxes, index);
 			return;
@@ -74,14 +85,13 @@
 			<input
 				bind:this={inputs[index]}
 				class="control h-14 max-w-12 min-w-0 flex-1 px-0! text-center text-2xl font-semibold uppercase"
-				value={box}
+				bind:value={() => box, (typed: string) => handleInput(index, typed)}
 				aria-label="Character {index + 1} of {headsetCodeLength}"
 				autocomplete="off"
 				autocapitalize="characters"
 				spellcheck="false"
 				required
 				onfocus={(event) => event.currentTarget.select()}
-				oninput={(event) => handleInput(index, event.currentTarget.value)}
 				onpaste={(event) => handlePaste(index, event)}
 				onkeydown={(event) => handleKey(index, event)}
 			/>

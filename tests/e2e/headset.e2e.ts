@@ -58,3 +58,23 @@ test('links a headset, which then gets the songs of the account', async ({ page,
 	await expect(page.getByText('Headset 1')).toBeHidden();
 	expect((await request.get('/api/v1/headset', { headers })).status()).toBe(401);
 });
+
+test('keeps a code that is typed before the page has started', async ({ page }) => {
+	await joinAndConfirm(page, 'Fast typist', `typist-${Date.now()}@example.org`);
+	let start = (): void => {};
+	const started = new Promise<void>((resolve) => (start = resolve));
+	await page.route(/\.js$/, async (route) => {
+		await started;
+		await route.continue();
+	});
+	await page.goto('/headset', { waitUntil: 'commit' });
+	const firstBox = page.getByLabel('Character 1 of 8');
+	await firstBox.pressSequentially('ABC');
+	await expect(firstBox).toHaveValue('ABC');
+	start();
+	await expect(page.getByLabel('Character 3 of 8')).toHaveValue('C');
+	await expect(page.getByLabel('Character 4 of 8')).toBeFocused();
+	await page.keyboard.type('DEFGH');
+	await expect(page.getByLabel('Character 1 of 8')).toHaveValue('A');
+	await expect(page.getByLabel('Character 8 of 8')).toHaveValue('H');
+});
