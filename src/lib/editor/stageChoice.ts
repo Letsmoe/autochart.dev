@@ -1,7 +1,8 @@
 /** Choosing the stage and the colours of a level, for all its difficulties. */
 import type { Color, ColorScheme, Difficulty, Level } from '#lib/level/index.ts';
 import type { LevelColors } from '#lib/preview/colors.ts';
-import { coverColors, type Rgb } from './media';
+import { coverColors } from './coverColors';
+import { withCover } from './media';
 
 /** Names in a colour scheme by the names the preview uses. */
 export const schemeNames = {
@@ -80,24 +81,20 @@ export function withoutColors(level: Level): Level {
 	return withScheme(level, []);
 }
 
-function solid({ r, g, b }: Rgb): Color {
-	return { r, g, b, a: 1 };
-}
-
-/** The cover's colours for the lights; the sabers keep theirs. */
+/** The cover's colours for the notes, the sabers and the lights; the walls keep theirs. */
 export async function withCoverColors(level: Level, current: LevelColors): Promise<Level> {
 	const cover = level.files.get(level.info.coverFileName);
 	if (cover === undefined) {
 		throw new Error('The level has no cover.');
 	}
-	const [first, second, third, fourth] = await coverColors(cover);
-	if (first === undefined) {
-		throw new Error('The cover has no colours that would show as light.');
-	}
-	return withColors(level, current, {
-		environmentLeft: solid(first),
-		environmentRight: solid(second || first),
-		boostLeft: solid(third || second || first),
-		boostRight: solid(fourth || first)
-	});
+	return withColors(level, current, { ...(await coverColors(cover)) });
+}
+
+/** The level with this picture as its cover and in its colours. */
+export async function withCoverAndColors(
+	level: Level,
+	picture: File,
+	current: LevelColors
+): Promise<Level> {
+	return withCoverColors(await withCover(level, picture), current);
 }

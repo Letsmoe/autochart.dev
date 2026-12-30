@@ -4,8 +4,9 @@
 	import { Button, Field, showToast } from '#lib/components/ui/index.ts';
 	import type { LevelInfo } from '#lib/level/index.ts';
 	import type { EditorState } from '../editorState.svelte';
-	import { sectionsOfSound, withCover, type Section } from '../media';
+	import { sectionsOfSound, type Section } from '../media';
 	import { sectionsOf, withSections } from '../sections';
+	import { withCoverAndColors } from '../stageChoice';
 
 	interface Props {
 		editor: EditorState;
@@ -51,7 +52,8 @@
 			return;
 		}
 		try {
-			editor.setLevel(await withCover(editor.level, file));
+			const { level } = editor;
+			editor.setLevelFrom(level, await withCoverAndColors(level, file, editor.content.colors));
 		} catch {
 			showToast('This picture could not be read.', 'error');
 		}

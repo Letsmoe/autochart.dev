@@ -50,67 +50,6 @@ export function sectionsOfSound(peaks: Float32Array): Section[] {
 	return sections;
 }
 
-export interface Rgb {
-	r: number;
-	g: number;
-	b: number;
-}
-
-async function pixelsOf(picture: Uint8Array, size: number): Promise<Uint8ClampedArray> {
-	const bitmap = await createImageBitmap(new Blob([picture as BlobPart]));
-	const canvas = new OffscreenCanvas(size, size);
-	const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
-	context.drawImage(bitmap, 0, 0, size, size);
-	bitmap.close();
-	return context.getImageData(0, 0, size, size).data;
-}
-
-interface HueBucket {
-	weight: number;
-	sum: [number, number, number];
-}
-
-const hueBuckets = 12;
-
-function hueOf(red: number, green: number, blue: number): number {
-	const angle = Math.atan2(Math.sqrt(3) * (green - blue), 2 * red - green - blue);
-	const turns = angle / (2 * Math.PI);
-	return Math.floor((turns + 1) * hueBuckets + 0.5) % hueBuckets;
-}
-
-function addPixel(buckets: HueBucket[], red: number, green: number, blue: number): void {
-	const strongest = Math.max(red, green, blue);
-	const colorfulness = strongest - Math.min(red, green, blue);
-	if (colorfulness < 0.15) {
-		return;
-	}
-	const bucket = buckets[hueOf(red, green, blue)];
-	bucket.weight += colorfulness;
-	bucket.sum[0] += (red / strongest) * colorfulness;
-	bucket.sum[1] += (green / strongest) * colorfulness;
-	bucket.sum[2] += (blue / strongest) * colorfulness;
-}
-
-/** Up to four colours that stand out in a picture, made bright enough for lights. */
-export async function coverColors(picture: Uint8Array): Promise<Rgb[]> {
-	const pixels = await pixelsOf(picture, 48);
-	const buckets: HueBucket[] = Array.from({ length: hueBuckets }, () => ({
-		weight: 0,
-		sum: [0, 0, 0]
-	}));
-	for (let index = 0; index < pixels.length; index += 4) {
-		addPixel(buckets, pixels[index] / 255, pixels[index + 1] / 255, pixels[index + 2] / 255);
-	}
-	const strong = buckets
-		.filter((bucket) => bucket.weight > 1)
-		.sort((first, second) => second.weight - first.weight);
-	return strong.slice(0, 4).map(({ weight, sum }) => ({
-		r: sum[0] / weight,
-		g: sum[1] / weight,
-		b: sum[2] / weight
-	}));
-}
-
 const coverSize = 512;
 const maxCoverBytes = 1_000_000;
 

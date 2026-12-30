@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { handmadeShare } from '../../src/lib/level/index.ts';
 import { expect, test } from '../support/browserTest';
+import { tinyPng } from '../support/levelFixture';
 import { downloadedLevel, noteCount, testSong } from './editing';
 
 test.skip(
@@ -45,6 +46,27 @@ test('drop a song, generate, edit, undo, download and read the level again', asy
 	expect(generated.info.beatsPerMinute).toBeCloseTo(120, 0);
 	expect(handmadeShare(generated)).toBe(0);
 	await expect(page.getByText('0% by hand')).toBeVisible();
+
+	// The song has no cover, so the notes are coloured like the drawn one, and then like the chosen one.
+	const [ofDrawnCover] = generated.info.colorSchemes;
+	expect([ofDrawnCover.saberAColor, ofDrawnCover.saberBColor]).toContainEqual(
+		ofDrawnCover.environmentColor0
+	);
+	await page.getByRole('tab', { name: 'Song' }).click();
+	await page.getByLabel('Cover', { exact: true }).setInputFiles({
+		name: 'cover.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from(tinyPng())
+	});
+	const undoCover = page.getByRole('button', { name: 'Undo' });
+	await expect(undoCover).toBeEnabled();
+	const [ofChosenCover] = (await downloadedLevel(page)).info.colorSchemes;
+	expect(ofChosenCover.saberAColor).toMatchObject({ r: 1 });
+	expect(ofChosenCover.saberBColor).toMatchObject({ b: 1 });
+	expect(ofChosenCover.saberAColor).not.toEqual(ofDrawnCover.saberAColor);
+	await undoCover.click();
+	expect((await downloadedLevel(page)).info.colorSchemes).toEqual([ofDrawnCover]);
+	await page.getByRole('tab', { name: 'Edit' }).click();
 
 	// The cursor is at the song's start, where no note is.
 	await page.getByRole('button', { name: 'Column 1, row 1: empty' }).click();
