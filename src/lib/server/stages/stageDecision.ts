@@ -1,11 +1,11 @@
-/** Hiding, removing and restoring stages, with the mail their owner is owed. */
+/** Hiding, removing and restoring stages, with the reasons their owner is owed. */
 import { surql } from 'surrealdb';
 import { services } from '#lib/server/app.ts';
 import { assertImpartial, assertMay } from '#lib/server/auth/guards.ts';
 import { queryFirst, type Queryable } from '#lib/server/db/client.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
 import { settleReports } from '#lib/server/moderation/settleReports.ts';
-import { statementOfReasons } from '#lib/server/moderation/statements.ts';
+import { tellOwner, type RestrictedOwner } from '#lib/server/moderation/statements.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { ModerationState } from '#lib/shared/catalogue.ts';
 import { findStage, stageRecord } from './stageRecords';
@@ -32,16 +32,14 @@ export async function setStageModeration(
 }
 
 async function explain(decision: Decision, state: ModerationState): Promise<void> {
-	const { surreal, settings, mailer } = services();
-	const target = await queryFirst<{ email: string; target: string }>(
-		surreal,
-		surql`SELECT owner.email AS email, name AS target FROM ${stageRecord(decision.targetId)}`
+	const owner = await queryFirst<RestrictedOwner>(
+		services().surreal,
+		surql`SELECT record::id(owner) AS id, owner.email AS email, name AS target
+			FROM ${stageRecord(decision.targetId)}`
 	);
-	if (!target) return;
+	if (!owner) return;
 	const restriction = { action: `your stage was ${state}:`, note: decision.note };
-	const contact = settings.operator.email;
-	const statement = statementOfReasons(settings.takedownTexts, target, restriction, contact);
-	mailer.send(statement.recipient, statement.content);
+	await tellOwner(services(), owner, restriction);
 }
 
 /** `decision.targetId` is the stage, `state` comes from a form. */

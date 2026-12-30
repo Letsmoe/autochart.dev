@@ -23,10 +23,10 @@ import { takePlaces } from './placeHistory';
 import { Players, type ExcludedPlayer, type Participation } from './players';
 import { PlayProgress } from './playProgress';
 import { Plays, type AcceptedPlay } from './plays';
-import { chartRecord, playRecord, type PlayRow } from './rankingRecords';
+import { chartRecord, playRecord, type ChartRow, type PlayRow } from './rankingRecords';
 import { Recordings } from './recordings';
 import { Standings } from './standings';
-import { Verification } from './verification';
+import { Verification, type Addressee } from './verification';
 import { VerificationQueue } from './verificationQueue';
 
 export const reportLength = 500;
@@ -157,6 +157,11 @@ export class Rankings {
 		return this.withLock(() => this.verification.undo(decision));
 	}
 
+	/** `decision.targetId` is the entry. */
+	addresseeOf(decision: Decision): Promise<Addressee> {
+		return this.verification.addresseeOf(decision);
+	}
+
 	/** `decision.targetId` is the play. */
 	removePlay(decision: Decision): Promise<void> {
 		return this.withLock(() => this.verification.removePlay(decision));
@@ -215,6 +220,16 @@ export class Rankings {
 		);
 		if (play?.recording === undefined) return undefined;
 		return this.storage.get(play.recording);
+	}
+
+	/** The zip of the version a chart belongs to, for admins, also once the level has changed or is hidden. */
+	async archiveOf(chartId: string): Promise<Uint8Array | undefined> {
+		const chart = await queryFirst<ChartRow>(
+			this.surreal,
+			surql`SELECT archiveHash FROM ${chartRecord(chartId)}`
+		);
+		if (!chart) return undefined;
+		return this.storage.get(chart.archiveHash);
 	}
 
 	/** The file of a play that everybody may watch. */

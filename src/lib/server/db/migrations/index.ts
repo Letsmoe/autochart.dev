@@ -32,6 +32,8 @@ import levelVersions from './0035_level_versions.surql?raw';
 import yourProgress from './0036_your_progress.surql?raw';
 import scoreLinks from './0038_score_links.surql?raw';
 import stages from './0039_stages.surql?raw';
+import teamMessages from './0040_team_messages.surql?raw';
+import nearestPlay from './0041_nearest_play.surql?raw';
 
 export interface Migration {
 	name: string;
@@ -73,5 +75,7 @@ export const migrations: Migration[] = [
 	{ name: '0035_level_versions', statements: levelVersions },
 	{ name: '0036_your_progress', statements: yourProgress },
 	{ name: '0038_score_links', statements: scoreLinks },
-	{ name: '0039_stages', statements: stages }
+	{ name: '0039_stages', statements: stages },
+	{ name: '0040_team_messages', statements: teamMessages },
+	{ name: '0041_nearest_play', statements: nearestPlay }
 ];

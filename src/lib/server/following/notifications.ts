@@ -11,25 +11,40 @@ import { listable } from '#lib/server/levels/search.ts';
 import { readBadges } from '#lib/server/profiles/profileRecords.ts';
 import { createLock } from '#lib/server/storage/lock.ts';
 import type { Clock } from '#lib/server/takedowns/time.ts';
-import { notificationCovers, type NotificationEntry } from '#lib/shared/following.ts';
-import { emptyBadge } from '#lib/shared/profiles.ts';
+import {
+	notificationCovers,
+	type MessageNotification,
+	type NotificationEntry
+} from '#lib/shared/following.ts';
+import { emptyBadge, type ProfileBadge } from '#lib/shared/profiles.ts';
 import { coverLevelOf, type CoverRow } from './coverLevels';
+import { messageStatement, type PlayerMessage } from './playerMessage';
 
 /** Levels that a mapper publishes within this time join one unread notification. */
 const groupMilliseconds = 24 * 3_600_000;
 const entriesShown = 50;
 
 /** What may be shown of each kind; a further kind adds its condition here. */
-const shown = `(kind = 'newLevel' AND count(levels[WHERE ${listable}]) > 0)`;
+const shown = `(kind = 'message'
+	OR (kind = 'newLevel' AND count(levels[WHERE ${listable}]) > 0))`;
 
 interface NotificationRow {
 	id: string;
-	kind: 'newLevel';
-	actorId: string;
-	actorName: string;
+	kind: NotificationEntry['kind'];
+	/** Missing for messages. */
+	actor?: RecordId;
+	actorName?: string;
+	title?: string;
+	text?: string;
+	link?: MessageNotification['link'];
 	levelIds: RecordId[];
 	readAt?: unknown;
 	updatedAt: unknown;
+}
+
+function actorIds(actor: RecordId | undefined): string[] {
+	if (actor === undefined) return [];
+	return [idOf(actor)];
 }
 
 export class Notifications {
@@ -56,6 +71,11 @@ export class Notifications {
 		});
 	}
 
+	/** Writes to one player in the name of the site. */
+	async sendMessage(userId: string, message: PlayerMessage): Promise<void> {
+		await this.surreal.query(messageStatement(userId, message, this.clock()));
+	}
+
 	async unreadCount(userId: string): Promise<number> {
 		const query = await this.visibleTo(userId, 'SELECT VALUE id');
 		const unread = await queryRows(this.surreal, query.append(surql` AND readAt = NONE`));
@@ -66,16 +86,16 @@ export class Notifications {
 	async list(userId: string): Promise<NotificationEntry[]> {
 		const query = await this.visibleTo(
 			userId,
-			`SELECT record::id(id) AS id, kind, record::id(actor) AS actorId, actor.name AS actorName,
-				levels[WHERE ${listable}].id AS levelIds, readAt, updatedAt`
+			`SELECT record::id(id) AS id, kind, actor, actor.name AS actorName,
+				title, text, link, levels[WHERE ${listable}].id AS levelIds, readAt, updatedAt`
 		);
 		query.append(surql` ORDER BY updatedAt DESC LIMIT ${entriesShown}`);
 		const rows = await queryRows<NotificationRow>(this.surreal, query);
 		const badges = await readBadges(
 			this.surreal,
-			rows.map((row) => row.actorId)
+			rows.flatMap(({ actor }) => actorIds(actor))
 		);
-		return Promise.all(rows.map((row) => this.entryOf(row, badges.get(row.actorId))));
+		return Promise.all(rows.map((row) => this.entryOf(row, badges)));
 	}
 
 	/** One of somebody's notifications, or all of them without `notificationId`. */
@@ -112,16 +132,24 @@ export class Notifications {
 		);
 	}
 
-	private async entryOf(row: NotificationRow, badge = emptyBadge): Promise<NotificationEntry> {
-		return {
+	private async entryOf(
+		row: NotificationRow,
+		badges: Map<string, ProfileBadge>
+	): Promise<NotificationEntry> {
+		const entry = {
 			id: row.id,
-			kind: row.kind,
-			actor: { id: row.actorId, name: row.actorName, badge },
 			levels: await this.newestCovers(row.levelIds),
 			levelCount: row.levelIds.length,
 			isRead: row.readAt !== undefined,
 			date: String(row.updatedAt)
 		};
+		if (row.kind === 'message') {
+			const { kind, title, text = '', link } = row;
+			return { ...entry, kind, title, text, link };
+		}
+		const [id = ''] = actorIds(row.actor);
+		const actor = { id, name: row.actorName || '', badge: badges.get(id) || emptyBadge };
+		return { ...entry, kind: row.kind, actor };
 	}
 
 	private async newestCovers(levelIds: RecordId[]) {

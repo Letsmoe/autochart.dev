@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { emptyBeatmap, type Beatmap } from '#lib/level/index.ts';
 import { chartObjects, maxScoreOf, mirroredObjects } from '#lib/server/rankings/chartObjects.ts';
-import { checkPlay, isNearCopy } from '#lib/server/rankings/playChecks.ts';
+import { framesOver } from '#lib/preview/ghostFrames.ts';
+import { mostAlike, signatureOf } from '#lib/server/rankings/movementLikeness.ts';
+import { checkPlay } from '#lib/server/rankings/playChecks.ts';
 import { recalculatedScore } from '#lib/server/rankings/recalculatedScore.ts';
-import { readRecording, type Recording } from '#lib/server/rankings/recording.ts';
+import { readRecording, type Frame, type Recording } from '#lib/server/rankings/recording.ts';
 import { recordedPlay, recordingFile, type PlayOptions } from '../support/recordedPlay';
 
 function chart(beatmap: Partial<Beatmap>) {
@@ -174,12 +176,58 @@ describe('checks of a play', () => {
 		expect(flags).toEqual(expect.arrayContaining(['exactTiming', 'exactCuts', 'stillHead']));
 	});
 
-	it('recognise a movement whatever its head says, and near copies', () => {
+	it('recognise a movement whatever its head says', () => {
 		const known = check(play());
 		const renamed = check(play({ head: { ticket: 'other' } }));
 		expect(renamed.movementHash).toBe(known.movementHash);
-		const shifted = known.signature.map((value) => value + 3);
-		expect(isNearCopy(shifted, [known.signature])).toBe(true);
-		expect(isNearCopy(check(play({ seed: 9, cutDistance: 0.1 })).signature, [])).toBe(false);
+	});
+});
+
+describe('the most similar play', () => {
+	const span = { start: 0, end: 49.5 };
+	const { frames } = play();
+	const original = { name: 'original', signature: signatureOf(frames, span) };
+
+	function find(movement: Frame[], known = [original]) {
+		return mostAlike(movement, span, known);
+	}
+
+	it('is found although it was moved to the side and delayed', () => {
+		const moved = frames.map(({ seconds, head: ofHead, sabers }) => ({
+			seconds: seconds + 0.1,
+			head: ofHead,
+			sabers: sabers.map(({ position: [x, y, z], rotation }) => ({
+				position: [x + 0.3, y - 0.1, z],
+				rotation
+			})) as Frame['sabers']
+		}));
+		const found = find(moved);
+		expect(found?.distance).toBeLessThan(0.01);
+		expect(found).toMatchObject({ isMirrored: false, known: { name: 'original' } });
+		expect(found?.seconds).toBeCloseTo(0.1);
+		expect(found?.shift[0]).toBeCloseTo(-0.3, 2);
+	});
+
+	it('is found although it was mirrored, and lies on it once it is turned back', () => {
+		const alignment = {
+			seconds: 0,
+			isMirrored: true,
+			shift: [0, 0, 0] as [number, number, number]
+		};
+		const mirrored = framesOver(frames, alignment);
+		const found = find(mirrored);
+		expect(found?.isMirrored).toBe(true);
+		expect(found?.distance).toBeLessThan(0.01);
+		if (found === undefined) throw new Error('Nothing found');
+		const laidOver = framesOver(frames, found);
+		const [expected, seen] = [mirrored[700].sabers[0], laidOver[700].sabers[0]];
+		seen.position.forEach((value, axis) => expect(value).toBeCloseTo(expected.position[axis], 1));
+	});
+
+	it('is the closest of several, and nothing without any', () => {
+		const other = { name: 'other', signature: original.signature.map((value, at) => value + at) };
+		expect(find(frames, [other, original])?.known.name).toBe('original');
+		expect(find(frames, [])).toBeUndefined();
+		expect(find(frames, [{ name: 'old', signature: [] }])).toBeUndefined();
 	});
 });

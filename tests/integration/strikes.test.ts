@@ -6,6 +6,7 @@ import { findAnyLevels } from '#lib/server/admin/levels.ts';
 import { countOpenWork, readOverview } from '#lib/server/admin/overview.ts';
 import type { SessionUser } from '#lib/server/auth/guards.ts';
 import { queryRows } from '#lib/server/db/client.ts';
+import { Notifications } from '#lib/server/following/notifications.ts';
 import { parseSearchFilters, searchLevels } from '#lib/server/levels/search.ts';
 import { claimant, createTakedownWorld, type TakedownWorld } from '../support/takedownWorld';
 
@@ -56,6 +57,10 @@ describe("a moderator's strike", () => {
 
 		const [mail] = await mailsToPlayer();
 		expect(mail.text).toContain('Reason 1');
+		const notifications = new Notifications(world.surreal, () => new Date());
+		const [message] = await notifications.list(player.id);
+		expect(message).toMatchObject({ kind: 'message', title: 'Your account received a strike' });
+		expect(message).toHaveProperty('text', expect.stringContaining('Reason 1'));
 		expect(await world.takedowns.strikesOf(player.id)).toMatchObject([
 			{ source: 'moderator', reason: 'Reason 1', counts: true }
 		]);

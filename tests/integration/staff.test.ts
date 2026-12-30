@@ -140,6 +140,7 @@ const actions: { name: string; handler: unknown; right: Permission }[] = [
 	{ name: 'show featured', handler: accountPage.actions.showFeatured, right: 'profiles' },
 	{ name: 'decide on a play', handler: verificationPage.actions.decide, right: 'scores' },
 	{ name: 'undo a decision', handler: verificationPage.actions.undo, right: 'scores' },
+	{ name: 'message a player', handler: verificationPage.actions.message, right: 'scores' },
 	{ name: 'exclude', handler: verificationPage.actions.exclude, right: 'scores' },
 	{ name: 'readmit', handler: verificationPage.actions.readmit, right: 'scores' }
 ];

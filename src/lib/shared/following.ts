@@ -24,16 +24,30 @@ export interface FollowedMapper extends Mapper {
 	newestLevels: CoverLevel[];
 }
 
-export interface NotificationEntry {
+interface NotificationBase {
 	id: string;
-	kind: 'newLevel';
-	actor: Mapper;
 	/** The newest first, up to `notificationCovers`. */
 	levels: CoverLevel[];
 	levelCount: number;
 	isRead: boolean;
 	date: string;
 }
+
+export interface NewLevelNotification extends NotificationBase {
+	kind: 'newLevel';
+	actor: Mapper;
+}
+
+/** From the site and its moderators to this account alone. */
+export interface MessageNotification extends NotificationBase {
+	kind: 'message';
+	title?: string;
+	text: string;
+	/** On this site. */
+	link?: { label: string; path: string };
+}
+
+export type NotificationEntry = NewLevelNotification | MessageNotification;
 
 function counted(count: number, word: string): string {
 	if (count === 1) return `1 ${word}`;

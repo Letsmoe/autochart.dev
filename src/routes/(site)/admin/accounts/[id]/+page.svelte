@@ -126,7 +126,7 @@
 								name="note"
 								required
 								maxlength={1000}
-								hint="The account holder gets it by mail."
+								hint="The account holder gets it as a message on the site and by mail."
 							/>
 							<Button type="submit" variant="danger" size="small">Give a strike</Button>
 						</form>

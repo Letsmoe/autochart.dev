@@ -10,8 +10,9 @@
 	import { LevelError, readLevel, type Level } from '#lib/level/index.ts';
 	import { restRoom } from '#lib/menu/roomRest.svelte.ts';
 	import type { ClipRights } from '#lib/shared/clips/clipRights.ts';
-	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
-	import type { Recording } from '#lib/shared/rankings/recording.ts';
+	import type { GhostPlay, WatchedPlay } from '#lib/shared/rankings/boards.ts';
+	import type { Frame, Recording } from '#lib/shared/rankings/recording.ts';
+	import { framesOver } from './ghostFrames';
 	import { chosenDifficulty, labelOf, previewContent, songOf, timeText } from './levelChoice';
 	import { loadRecording } from './loadRecording';
 	import { Playback } from './playback.svelte';
@@ -37,13 +38,15 @@
 		/** A name, or characteristic and name as of `keyOf`. The hardest one if it is left out. */
 		difficulty?: string;
 		/** A play of this difficulty to watch. */
-		watched?: ChartPlace;
+		watched?: WatchedPlay;
+		/** Another play of it to show with the watched one. */
+		ghost?: GhostPlay;
 		onunwatch?: () => void;
 		/** Set where clips of the watched plays may be made. */
 		clip?: { levelId: string; rights: ClipRights; opensAtOnce?: boolean };
 	}
 
-	let { source, difficulty, watched, onunwatch, clip }: Props = $props();
+	let { source, difficulty, watched, ghost, onunwatch, clip }: Props = $props();
 
 	const idleMilliseconds = 2200;
 	const playback = new Playback();
@@ -59,6 +62,7 @@
 	let isIdle = $state(false);
 	let idleTimer = 0;
 	let recording = $state.raw<Recording>();
+	let ghostFrames = $state.raw<Frame[]>();
 	let replayMessage = $state('');
 	let shownCameras = $derived.by(() => {
 		if (recording === undefined) return cameraOptions;
@@ -104,13 +108,19 @@
 		await playback.autoplay();
 	}
 
-	async function watch({ playId }: ChartPlace, signal: AbortSignal): Promise<void> {
-		const loaded = await loadRecording(playId, signal);
+	async function watch(play: WatchedPlay, signal: AbortSignal): Promise<void> {
+		const address = play.recordingAddress || `/api/plays/${play.playId}/replay`;
+		const loaded = await loadRecording(address, signal);
 		if (signal.aborted) return;
 		recording = loaded;
 		playback.seek(0);
 		// Without the level there is no song yet, and it starts by itself
 		if (level !== undefined) await playback.autoplay();
+	}
+
+	async function loadGhost(play: GhostPlay, signal: AbortSignal): Promise<void> {
+		const { frames } = await loadRecording(play.recordingAddress, signal);
+		if (!signal.aborted) ghostFrames = framesOver(frames, play.alignment);
 	}
 
 	function endReplay(): void {
@@ -167,6 +177,18 @@
 	});
 
 	$effect(() => {
+		if (ghost === undefined) return;
+		const abort = new AbortController();
+		loadGhost(ghost, abort.signal).catch(() => {
+			if (!abort.signal.aborted) replayMessage = 'The other play could not be loaded.';
+		});
+		return () => {
+			abort.abort();
+			ghostFrames = undefined;
+		};
+	});
+
+	$effect(() => {
 		if (playback.playing) return restRoom();
 	});
 </script>
@@ -192,6 +214,7 @@
 			cameraMode={cameraMode as CameraMode}
 			quality={quality as Quality}
 			{recording}
+			ghost={ghostFrames}
 		/>
 		{#if cameraMode !== 'free'}
 			<!-- The picture as one large play button for the pointer; the keyboard has the small one -->

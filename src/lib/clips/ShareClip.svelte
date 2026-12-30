@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { PreviewContent } from '#lib/preview/content.ts';
-	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
+	import type { WatchedPlay } from '#lib/shared/rankings/boards.ts';
 	import { creditLine, creditText, type ClipRights } from '#lib/shared/clips/clipRights.ts';
 	import type { Recording } from '#lib/shared/rankings/recording.ts';
 	import { clipFormat, type ClipFormat } from './encoding';
@@ -15,7 +15,7 @@
 		content: PreviewContent;
 		song: Uint8Array;
 		recording: Recording;
-		place: ChartPlace;
+		place: WatchedPlay;
 		difficulty: string;
 		onopen: () => void;
 		/** Opens the window by itself once the play is there. */

@@ -224,7 +224,8 @@
 			hit and missed, to show you in the editor where you miss. For nothing else are they used unless
 			you allow your progress, the level hints or the training below. The site works out the score from
 			them, compares them with other recordings to find copies, and looks for movement that people cannot
-			make. Moderators can open all of them. The site does not use them to recognise you or to learn anything
+			make. Recordings a moderator has confirmed also teach a small model to tell genuine plays from cheated
+			ones. Moderators can open all of them. The site does not use them to recognise you or to learn anything
 			about your body or health.
 		</li>
 		<li>
@@ -291,8 +292,9 @@
 {#snippet following()}
 	<p>
 		To let you follow mappers and to tell you about their new levels, as agreed in the terms
-		(article 6(1)(b) GDPR), the site stores whom you follow and your notifications. Everybody can
-		see how many followers a player has, but nobody sees who they are, not even that player.
+		(article 6(1)(b) GDPR), the site stores whom you follow and your notifications. Messages from us
+		and the moderators about your account, plays and uploads are among them. Everybody can see how
+		many followers a player has, but nobody sees who they are, not even that player.
 	</p>
 {/snippet}
 
@@ -429,7 +431,8 @@
 			<strong>Recordings of plays:</strong> while the play is one of your 30 best, among the first ten
 			of its leaderboard, or waits for a moderator; other best plays for a week. Plays you have beaten
 			lose theirs within an hour or so, plays a moderator removed after 30 days. A play with a dare link
-			keeps its recording while the link is on. Taking back your agreement deletes all of them at once.
+			keeps its recording while the link is on, and a play a moderator has confirmed keeps it as long
+			as the score. Taking back your agreement deletes all of them at once.
 		</li>
 		<li>
 			<strong>Dare links:</strong> until you switch them off, take back your agreement or delete your

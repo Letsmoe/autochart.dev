@@ -5,13 +5,13 @@
 import { surql, type BoundQuery } from 'surrealdb';
 import { assertAbove } from '#lib/server/auth/guards.ts';
 import { queryRows } from '#lib/server/db/client.ts';
+import { messageAndMail } from '#lib/server/following/playerMessage.ts';
 import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { commit, logEntry, type TakedownContext } from './context';
-import { composeMail, type MailParts } from './mails';
+import { composeMessage, type MailParts } from './mails';
 import { accountMailValues, formatDay } from './notifications';
-import { queueMail } from './outbox';
 import { findAccount, requireAccount, type Account } from './records';
 import { countStrikes } from './strikes';
 
@@ -55,12 +55,11 @@ function suspensionMail(
 	account: Account,
 	parts: MailParts,
 	values: Record<string, string> = {}
-): BoundQuery {
+): BoundQuery[] {
 	const now = context.clock();
 	const allValues = { ...accountMailValues(context), ...values };
-	const content = composeMail(context.texts, parts, allValues);
 	const key = `${account.id}-${parts.subject}-${now.getTime()}`;
-	return queueMail(key, account.email, content, now);
+	return messageAndMail(account, composeMessage(context.texts, parts, allValues), key, now);
 }
 
 async function suspendForStrikes(context: TakedownContext, account: Account): Promise<void> {
@@ -68,7 +67,7 @@ async function suspendForStrikes(context: TakedownContext, account: Account): Pr
 	const reason = `${strikeLimit} strikes within ${strikeDays} days`;
 	await commit(context, [
 		...suspendStatements(account.id, { by: 'strikes', reason }),
-		suspensionMail(context, account, strikesMail),
+		...suspensionMail(context, account, strikesMail),
 		logEntry(context, '', 'suspend account', 'system', `${account.name}, ${reason}`)
 	]);
 }
@@ -76,7 +75,7 @@ async function suspendForStrikes(context: TakedownContext, account: Account): Pr
 async function lift(context: TakedownContext, account: Account): Promise<void> {
 	await commit(context, [
 		liftStatement(account.id),
-		suspensionMail(context, account, liftedMail),
+		...suspensionMail(context, account, liftedMail),
 		logEntry(context, '', 'lift suspension', 'system', account.name)
 	]);
 }
@@ -119,7 +118,7 @@ export async function suspendAccount(
 	};
 	await commit(context, [
 		...suspendStatements(account.id, { by: 'moderator', until, reason }),
-		suspensionMail(context, account, decisionMail, values),
+		...suspensionMail(context, account, decisionMail, values),
 		logDecision(decision, `suspend account ${period}`, account.name)
 	]);
 }
@@ -131,7 +130,7 @@ export async function liftSuspension(context: TakedownContext, decision: Decisio
 	if (!account.suspended) throw new RequestError(409, 'This account is not suspended.');
 	const statements = [
 		liftStatement(account.id),
-		suspensionMail(context, account, liftedMail),
+		...suspensionMail(context, account, liftedMail),
 		logDecision(decision, 'lift suspension', account.name)
 	];
 	if ((await countStrikes(context, account.id)) >= context.rules.strikeLimit) {

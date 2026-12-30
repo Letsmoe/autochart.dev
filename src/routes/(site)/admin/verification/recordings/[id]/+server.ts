@@ -10,7 +10,6 @@ export const GET: RequestHandler = ({ locals, params }) => {
 	return answer(async () => {
 		const content = await services().rankings.recordingOf(params.id);
 		return fileResponse(content, 'application/octet-stream', {
-			'Content-Disposition': 'attachment; filename="play.acrp"',
 			'Cache-Control': 'private, no-store'
 		});
 	});

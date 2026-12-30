@@ -5,7 +5,8 @@ export interface MailContent {
 	html: string;
 }
 
-interface Message {
+/** All plain text. */
+export interface Message {
 	subject: string;
 	paragraphs: string[];
 	action?: { label: string; url: string };
@@ -50,9 +51,9 @@ function render({ subject, paragraphs, action }: Message): MailContent {
 	return { subject, text, html };
 }
 
-/** Subject and paragraphs are plain text; they are escaped for the HTML version. */
-export function textMail(subject: string, paragraphs: string[], action?: Message['action']) {
-	return render({ subject, paragraphs, action });
+/** The text is escaped for the HTML version. */
+export function mailOf(message: Message): MailContent {
+	return render(message);
 }
 
 export function verificationMail(url: string): MailContent {

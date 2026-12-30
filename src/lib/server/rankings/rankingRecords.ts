@@ -1,9 +1,10 @@
 /** The records of the rankings as they are stored. */
 import { RecordId } from 'surrealdb';
 import type { PlayFlag } from '#lib/shared/rankings/playFlags.ts';
+import type { Measures } from '#lib/shared/rankings/playLimits.ts';
 import type { VerificationState } from '#lib/shared/rankings/rankingRules.ts';
+import type { PlayAlignment } from '#lib/shared/rankings/verification.ts';
 import type { HandResults } from './handResults';
-import type { Measures } from './playChecks';
 
 export interface ChartRow {
 	id: RecordId;
@@ -23,6 +24,11 @@ export interface ChartRow {
 	verification?: VerificationState;
 }
 
+/** The play of somebody else whose movement is the most similar, which may be deleted by now. */
+export interface NearestPlay extends PlayAlignment {
+	play: RecordId;
+}
+
 export interface PlayRow {
 	id: RecordId;
 	chart: RecordId;
@@ -38,6 +44,7 @@ export interface PlayRow {
 	verification?: VerificationState;
 	flags: PlayFlag[];
 	measures: Measures;
+	nearestPlay?: NearestPlay;
 	handResults?: HandResults;
 	recording?: string;
 	recordingBytes: number;

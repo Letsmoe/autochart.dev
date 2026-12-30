@@ -99,7 +99,9 @@ it('keeps what a used database holds, and rates the levels that were there', asy
 		'0035_level_versions',
 		'0036_your_progress',
 		'0038_score_links',
-		'0039_stages'
+		'0039_stages',
+		'0040_team_messages',
+		'0041_nearest_play'
 	]);
 	expect(await readAll()).toEqual(known);
 

@@ -5,7 +5,9 @@
 import { createHash } from 'node:crypto';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { PlayFlag } from '#lib/shared/rankings/playFlags.ts';
+import { flagsOf, type Measures } from '#lib/shared/rankings/playLimits.ts';
 import { closestBlade, frameAt, lengthOf, minus, swingAngle, tipOf, tipSpeed } from './movement';
+import { signatureOf, type NoteSpan } from './movementLikeness';
 import type { ScoredPlay } from './recalculatedScore';
 import type { Frame, PlayEvent, Recording, Vector } from './recording';
 
@@ -27,32 +29,13 @@ const limits = {
 	metresFromHead: 2
 };
 
-const unusual = {
-	fewestCuts: 60,
-	oddCuts: 5,
-	oddCutShare: 0.08,
-	timingSpread: 0.008,
-	exactCuts: 0.006,
-	fullSwingShare: 0.995,
-	fullSwingAccuracy: 0.985,
-	tipSpeed: 80,
-	smoothJerk: 300,
-	wildJerk: 40_000,
-	headSpread: 0.005,
-	metresFromOther: 0.015
-};
-
-export type Measures = Record<string, number>;
-
 export interface CheckedPlay {
 	flags: PlayFlag[];
 	measures: Measures;
 	movementHash: string;
-	/** Where the sabers were at evenly spaced moments, in millimetres, to find near copies. */
+	/** Where the sabers were at some moments, to find near copies. */
 	signature: number[];
 }
-
-const signatureMoments = 32;
 
 function refuse(reason: string): never {
 	throw new RequestError(422, `This play cannot have happened as recorded: ${reason}.`);
@@ -147,25 +130,10 @@ function headSpread(frames: Frame[]): number {
 	return lengthOf(spreads as Vector);
 }
 
-function signatureOf(frames: Frame[], hits: ScoredPlay['hits']): number[] {
+export function noteSpanOf(hits: ScoredPlay['hits']): NoteSpan {
 	const moments = hits.map(({ event }) => event.noteSeconds);
 	const start = Math.min(...moments.slice(0, 1));
-	const end = Math.max(start, ...moments.slice(-1));
-	return Array.from({ length: signatureMoments }, (_, index) => {
-		const moment = start + ((end - start) * index) / (signatureMoments - 1);
-		const frame = frames[Math.min(frames.length - 1, frameAt(frames, moment))];
-		return frame.sabers.flatMap((saber) => tipOf(saber).map((value) => Math.round(value * 1000)));
-	}).flat();
-}
-
-/** Metres between the sabers of two plays of one chart, at the same moments. */
-export function signatureDistance(first: number[], second: number[]): number {
-	if (first.length !== second.length || first.length === 0) return Infinity;
-	return mean(first.map((value, index) => Math.abs(value - second[index]))) / 1000;
-}
-
-export function isNearCopy(signature: number[], others: number[][]): boolean {
-	return others.some((other) => signatureDistance(signature, other) < unusual.metresFromOther);
+	return { start, end: Math.max(start, ...moments.slice(-1)) };
 }
 
 /** Of the movement alone, so that another head on the same movement is recognised. */
@@ -176,23 +144,6 @@ function movementHashOf(frames: Frame[]): string {
 		hash.update(positions.map((value) => Math.round(value * 1000)).join());
 	}
 	return hash.digest('hex');
-}
-
-function flagsOf(measures: Measures, accuracy: number): PlayFlag[] {
-	const hasManyCuts = measures.cutCount >= unusual.fewestCuts;
-	const isPerfect =
-		measures.fullSwingShare > unusual.fullSwingShare && accuracy > unusual.fullSwingAccuracy;
-	const isRaised: Partial<Record<PlayFlag, boolean>> = {
-		oddCuts: measures.oddCuts > Math.max(unusual.oddCuts, measures.cutCount * unusual.oddCutShare),
-		exactTiming: hasManyCuts && measures.timingSpread < unusual.timingSpread,
-		exactCuts: hasManyCuts && measures.meanCutDistance < unusual.exactCuts,
-		perfectSwings: hasManyCuts && isPerfect,
-		fastSabers: measures.fastestTip > unusual.tipSpeed,
-		smoothMovement: measures.usualJerk < unusual.smoothJerk,
-		wildMovement: measures.usualJerk > unusual.wildJerk,
-		stillHead: measures.headSpread < unusual.headSpread
-	};
-	return (Object.keys(isRaised) as PlayFlag[]).filter((flag) => isRaised[flag]);
 }
 
 /** Throws RequestError for a play that contradicts itself. */
@@ -227,6 +178,6 @@ export function checkPlay(recording: Recording, scored: ScoredPlay, accuracy: nu
 		flags: flagsOf(measures, accuracy),
 		measures,
 		movementHash: movementHashOf(frames),
-		signature: signatureOf(frames, scored.hits)
+		signature: signatureOf(frames, noteSpanOf(scored.hits))
 	};
 }

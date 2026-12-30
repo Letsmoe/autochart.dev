@@ -1,7 +1,7 @@
 <!-- @component The 3D view of a difficulty at one moment of its song. It fills its parent. -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import type { Recording } from '#lib/shared/rankings/recording.ts';
+	import type { Frame, Recording } from '#lib/shared/rankings/recording.ts';
 	import type { ScreenBox } from './chosenBox';
 	import type { PreviewContent } from './content';
 	import type { ElementTool } from './elementGizmo';
@@ -19,6 +19,8 @@
 		quality: Quality;
 		/** A play of the content, shown instead of made-up movement. */
 		recording?: Recording;
+		/** The movement of another play, shown beside the recording with white sabers. */
+		ghost?: Frame[];
 		/** Leaves out sabers and cuts, which would hide the grid being worked on. */
 		editing?: boolean;
 		/** Lights up the room, however dark the level is at the moment. */
@@ -41,6 +43,7 @@
 		cameraMode,
 		quality,
 		recording,
+		ghost,
 		editing = false,
 		workLight = false,
 		elementTool,
@@ -121,7 +124,7 @@
 		scene.setWorkLight(workLight);
 		scene.setQuality(quality);
 		scene.setCameraMode(cameraMode);
-		scene.setRecording(recording);
+		scene.setRecording(recording, ghost);
 		scene.setContent(content);
 		scene.setSong(song);
 		scene.setElementTool(elementTool);
