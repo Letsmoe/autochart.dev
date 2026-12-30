@@ -8,6 +8,11 @@
 		playVerification,
 		rankedChart
 	} from '#lib/shared/rankings/rankingRules.ts';
+
+	function playersNeeded(): string {
+		if (rankedChart.fewestPlayers === 1) return 'Someone besides the mapper has';
+		return `${rankedChart.fewestPlayers} players besides the mapper have`;
+	}
 </script>
 
 <PageTitle title="How rankings work" back="/rankings" />
@@ -49,7 +54,7 @@
 					At least {rankedChart.shortestSeconds} seconds and {rankedChart.fewestNotes} notes long.
 				</li>
 				<li>
-					{rankedChart.fewestPlayers} players besides the mapper have finished it.
+					{playersNeeded()} finished it.
 				</li>
 				<li>Not your own levels.</li>
 				<li>Played to the end, without modifiers or practice mode.</li>
