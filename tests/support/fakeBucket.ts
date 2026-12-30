@@ -32,7 +32,7 @@ export async function startFakeBucket() {
 		}
 		const file = files.get(path);
 		if (!file) return response.writeHead(404).end();
-		return response.writeHead(200).end(file);
+		return response.writeHead(200, { 'Content-Length': file.length }).end(file);
 	}
 
 	async function handle(request: IncomingMessage, response: ServerResponse) {

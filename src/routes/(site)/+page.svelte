@@ -11,7 +11,6 @@
 	import LevelRow from '#lib/components/site/LevelRow.svelte';
 	import StepList from '#lib/components/site/StepList.svelte';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
-	import { modAddress } from '#lib/shared/modAddress.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -24,7 +23,7 @@
 		{ title: 'Make it yours', text: 'Change notes and lights in 3D.' },
 		{
 			title: 'Play it',
-			text: 'On your headset, or publish it.'
+			text: 'In the game on Quest or PC, or publish it.'
 		}
 	];
 </script>
@@ -74,11 +73,10 @@
 			{/if}
 			<MenuTile
 				icon={DownloadSimpleIcon}
-				href={modAddress}
+				href={resolve('mod')}
 				label="Get the mod"
 				color="red"
 				small
-				rel="external"
 			/>
 		</nav>
 		{#if data.challenge}

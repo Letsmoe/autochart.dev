@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://autochart.dev"><b>autochart.dev</b></a> ·
-  <a href="https://github.com/Letsmoe/AutoChart"><b>The mod for Quest</b></a>
+  <a href="https://github.com/Letsmoe/AutoChart"><b>The mod for Quest and PC</b></a>
 </p>
 
 Drop in a song and AutoChart writes a level for it. Play it as it is, or change whatever you don't like.
@@ -20,7 +20,7 @@ Drop in a song and AutoChart writes a level for it. Play it as it is, or change 
 - **Play levels from others.** Watch them in the browser first, then download the ones you like.
 - **Bring your own sabers**, or pick one somebody else made.
 - **Compete with friends** on the leaderboards and watch their replays.
-- **Connect your Quest.** With [the mod](https://github.com/Letsmoe/AutoChart), your songs and levels show up on your headset.
+- **Connect your game.** With [the mod](https://autochart.dev/mod) for Quest or PC, your songs and levels show up in Beat Saber.
 
 ## Something wrong, or an idea?
 

@@ -8,7 +8,6 @@
 	import LevelPreviewSlot from '#lib/components/site/LevelPreviewSlot.svelte';
 	import Notice from '#lib/components/site/Notice.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { modAddress } from '#lib/shared/modAddress.ts';
 	import { scoreLinkConsentText, scoreLinkPath } from '#lib/shared/rankings/scoreLinks.ts';
 	import type { PageProps } from './$types';
 
@@ -78,7 +77,7 @@
 					<Notice kind="success">Sent. Open AutoChart on your headset.</Notice>
 				{/if}
 			{:else}
-				<Button href={modAddress} rel="external">Get the mod</Button>
+				<Button href="/mod">Get the mod</Button>
 				{#if data.user}
 					<Button href="/headset" variant="secondary">Link your headset</Button>
 				{:else}
