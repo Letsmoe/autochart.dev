@@ -4,7 +4,7 @@ export const rankedChart = {
 	shortestSeconds: 45,
 	fewestNotes: 50,
 	/** Different players other than the author. */
-	fewestPlayers: 3
+	fewestPlayers: 1
 };
 
 /** When a person has to look at a chart before it gives groove. */

@@ -20,6 +20,7 @@ import { Staydown } from '#lib/server/takedowns/staydown.ts';
 import { consentVersion } from '#lib/shared/rankings/consent.ts';
 import { grooveOf, totalGroove } from '#lib/shared/rankings/groove.ts';
 import type { VerificationKind, VerificationState } from '#lib/shared/rankings/rankingRules.ts';
+import type { VerificationEntry } from '#lib/shared/rankings/verification.ts';
 import { createLevelUpload, ownSong } from '../support/levelFixture';
 import { recordedPlay, recordingFile, type PlayOptions } from '../support/recordedPlay';
 import { createTestDatabase } from '../support/testDatabase';
@@ -113,7 +114,13 @@ async function grooveOfPlayer(player: SessionUser): Promise<number> {
 }
 
 async function entriesFor(kind: VerificationKind, title: string, state: VerificationState) {
-	const { entries } = await rankings.listVerification({ kind, state, page: 0 });
+	const entries: VerificationEntry[] = [];
+	let hasMore = true;
+	for (let page = 0; hasMore; page++) {
+		const found = await rankings.listVerification({ kind, state, page });
+		entries.push(...found.entries);
+		hasMore = found.hasMore;
+	}
 	return entries.filter((entry) => {
 		if (entry.kind === 'chart') return entry.chart.title === title;
 		return entry.play.title === title;
@@ -173,10 +180,11 @@ describe('submitting a play', () => {
 		});
 		const player = await createPlayer('player');
 		const accepted = await submit(player, chart);
-		expect(accepted).toMatchObject({ isBest: true, isBeingChecked: false });
+		expect(accepted).toMatchObject({ isBest: true, isBeingChecked: true });
 		const shown = await board(chart, player);
-		expect(shown).toMatchObject({ playerCount: 1, isRanked: false, own: { place: 1 } });
-		expect(shown?.places[0]).toMatchObject({ score: accepted.score, groove: 0 });
+		expect(shown).toMatchObject({ playerCount: 1, isRanked: true, own: { place: 1 } });
+		expect(shown?.places[0].score).toBe(accepted.score);
+		expect(await grooveOfPlayer(player)).toBe(0);
 	});
 
 	it('takes a ticket once, from its own player only', async () => {
@@ -237,18 +245,16 @@ describe('submitting a play', () => {
 });
 
 describe('groove', () => {
-	it('comes after three players other than the author, once the top plays are checked', async () => {
+	it('comes after a player other than the author, once the top plays are checked', async () => {
 		const chart = await publish('Ranked');
 		await rankings.agree(chart.author.id, consentVersion);
-		const [first, second, third] = await createPlayers('first', 'second', 'third');
+		const first = await createPlayer('first');
 		await submit(chart.author, chart);
+		expect(await board(chart)).toMatchObject({ isRanked: false, playerCount: 0 });
 		await submit(first, chart);
-		await submit(second, chart, { missed: [50] });
-		expect(await board(chart)).toMatchObject({ isRanked: false, playerCount: 2 });
-		await submit(third, chart, { missed: [30, 60, 90] });
 
 		const waiting = await board(chart, first);
-		expect(waiting).toMatchObject({ isRanked: true, playerCount: 3 });
+		expect(waiting).toMatchObject({ isRanked: true, playerCount: 1 });
 		expect(waiting?.own?.isBeingChecked).toBe(true);
 		expect(await grooveOfPlayer(first)).toBe(0);
 
@@ -578,6 +584,7 @@ describe('players', () => {
 		const first = await submit(player, chart, { missed: [7, 30] });
 		const best = await submit(player, chart);
 		const removed = await submit(cheater, chart, { missed: [9] });
+		await confirmAll('Kept');
 		await rankings.removePlay(decisionOn(removed.id, 'Robot'));
 		await rankings.removeOldRecordings();
 		expect(await rankings.recordingOf(first.id)).toBeUndefined();
