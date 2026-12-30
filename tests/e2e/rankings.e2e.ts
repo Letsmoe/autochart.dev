@@ -1,10 +1,23 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { grantAdmin, joinAndConfirm } from '../support/browserAccounts';
 import { expect, test } from '../support/browserTest';
 import { consentLabel, linkHeadset, play, sendRecording, takePart } from '../support/headsetPlay';
 import { createLevelUpload } from '../support/levelFixture';
 import { publishLevel } from '../support/publishing';
 import { skipIntroductions } from './editing';
+
+/** Goes through the queue, since plays of other tests can be ahead of this one. */
+async function openEntry(entry: Locator, state: string): Promise<void> {
+	const page = entry.page();
+	const pages = page.getByRole('navigation', { name: 'Pages' });
+	await page.goto(`/admin/verification?kind=play&state=${state}`);
+	const total = Number((await pages.innerText()).split(' of ')[1]);
+	for (let number = 1; number < total && (await entry.count()) === 0; number++) {
+		await pages.getByRole('link', { name: 'Next' }).click();
+		await expect(pages).toContainText(`${number + 1} of`);
+	}
+	await expect(entry).toBeVisible();
+}
 
 test('asks for consent apart from linking a headset, and takes it back', async ({ page }) => {
 	await joinAndConfirm(page, 'Careful player', `consent-${Date.now()}@example.org`);
@@ -138,25 +151,41 @@ test('shows a play on its board, where a moderator removes and restores it', asy
 		await joinAndConfirm(admin, 'Moderator', `moderator-${run}@example.org`);
 		expect((await admin.request.get('/admin/verification')).status()).toBe(404);
 		await grantAdmin(`moderator-${run}@example.org`);
-		await admin.goto('/admin/verification?kind=play');
-		await expect(entry).toContainText('The head does not move');
+		await openEntry(entry, 'waiting');
 		await expect(entry).toContainText('The head never moves');
-		const download = admin.waitForEvent('download');
-		await entry.getByRole('link', { name: 'Download the recording' }).click();
-		expect((await download).suggestedFilename()).toBe('play.acrp');
-		await entry.getByLabel('Reason, for the log').first().fill('A program');
-		await entry.getByRole('button', { name: 'Remove play' }).click();
+		await expect(entry.getByRole('listitem').filter({ hasText: 'Head movement' })).toContainText(
+			'Unusual'
+		);
+		await entry.getByRole('button', { name: 'Show preview' }).click();
+		await expect(entry.getByRole('region', { name: 'Replay' })).toContainText('combo');
+		await entry.getByRole('button', { name: 'Remove', exact: true }).click();
+		await entry.getByRole('button', { name: 'Tracking trouble' }).click();
+		const message = entry.getByLabel(`Message to ${playerName}`);
+		await expect(message).toHaveValue(new RegExp(title));
+		await message.fill('Your play is gone. Try it again.');
+		await entry.getByLabel('Reason, for the log').fill('A program');
+		await entry.getByRole('button', { name: 'Remove and send' }).click();
 		await expect(entry).toHaveCount(0);
 		await author.goto(levelPath);
 		await expect(board(author)).toContainText('No scores yet');
 	});
 
+	await test.step('the player reads the message in the notifications', async () => {
+		await page.goto('/');
+		await page.getByRole('button', { name: 'Notifications, 1 unread' }).click();
+		await expect(page.getByTestId('notification')).toContainText(
+			'Your play is gone. Try it again.'
+		);
+	});
+
 	await test.step('the decision is in the log and can be undone', async () => {
 		await admin.goto('/admin/log');
 		await expect(admin.getByText('A program').first()).toBeVisible();
-		await admin.goto('/admin/verification?state=rejected');
-		await entry.getByLabel('Reason, for the log').first().fill('Looked again');
+		await openEntry(entry, 'rejected');
 		await entry.getByRole('button', { name: 'Back to waiting' }).click();
+		await entry.getByRole('button', { name: 'None', exact: true }).click();
+		await entry.getByLabel('Reason, for the log').fill('Looked again');
+		await entry.getByRole('button', { name: 'Back to waiting without a message' }).click();
 		await expect(entry).toHaveCount(0);
 		await author.goto(levelPath);
 		await expect(board(author).getByRole('link', { name: playerName })).toBeVisible();

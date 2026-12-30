@@ -1,22 +1,19 @@
-/** Hiding, removing and restoring levels, with the mail its owner is owed. */
+/** Hiding, removing and restoring levels, with the reasons its owner is owed. */
 import { services } from '#lib/server/app.ts';
 import { assertImpartial, assertMay } from '#lib/server/auth/guards.ts';
 import { findLevel } from '#lib/server/levels/levelRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { ModerationState } from '#lib/shared/catalogue.ts';
 import { setLevelModeration, type Decision } from './moderation';
-import { ownerOfLevel, statementOfReasons } from './statements';
+import { ownerOfLevel, tellOwner } from './statements';
 
 const states: ModerationState[] = ['visible', 'hidden', 'removed'];
 
 async function explain(decision: Decision, state: ModerationState): Promise<void> {
-	const { surreal, settings, mailer } = services();
-	const target = await ownerOfLevel(surreal, decision.targetId);
-	if (!target) return;
+	const owner = await ownerOfLevel(services().surreal, decision.targetId);
+	if (!owner) return;
 	const restriction = { action: `your level was ${state}:`, note: decision.note };
-	const contact = settings.operator.email;
-	const statement = statementOfReasons(settings.takedownTexts, target, restriction, contact);
-	mailer.send(statement.recipient, statement.content);
+	await tellOwner(services(), owner, restriction);
 }
 
 /** `decision.targetId` is the level, `state` comes from a form. */

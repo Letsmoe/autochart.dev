@@ -6,21 +6,24 @@ import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { consentVersion } from '#lib/shared/rankings/consent.ts';
+import { flagsOf } from '#lib/shared/rankings/playLimits.ts';
 import { mirroredObjects, type ChartObject } from './chartObjects';
 import type { Charts } from './charts';
 import { handResultsOf, type HandResults } from './handResults';
 import { noteResultsOf } from './noteResults';
-import { checkPlay, isNearCopy, type CheckedPlay } from './playChecks';
+import { mostAlike } from './movementLikeness';
+import { checkPlay, noteSpanOf, type CheckedPlay } from './playChecks';
 import {
 	newRankingId,
 	playerRecord,
 	playRecord,
 	type ChartRow,
+	type NearestPlay,
 	type PlayerRow,
 	type PlayRow
 } from './rankingRecords';
 import { recalculatedScore, type ScoredPlay } from './recalculatedScore';
-import { readRecording, type Recording } from './recording';
+import { readRecording, type Frame, type Recording } from './recording';
 import type { Standings } from './standings';
 import type { VerificationQueue } from './verificationQueue';
 
@@ -53,6 +56,8 @@ interface JudgedPlay {
 	checked: CheckedPlay;
 	accuracy: number;
 	objects: ChartObject[];
+	frames: Frame[];
+	nearestPlay?: NearestPlay;
 }
 
 function ticketRecord(ticket: string): RecordId {
@@ -105,7 +110,7 @@ export class Plays {
 		const judged = await this.judge(recording);
 		const playedUntil = this.requireTime(player, ticket, judged.chart);
 		await this.refuseKnownMovement(judged.checked.movementHash);
-		await this.flagNearCopies(userId, judged);
+		judged.nearestPlay = await this.findNearestPlay(userId, judged);
 		await this.surreal.query(surql`DELETE ${ticket.id}`);
 		await this.surreal.query(surql`UPDATE ${player.id} SET playedUntil = ${playedUntil}`);
 		return this.store(player, judged, file);
@@ -135,7 +140,7 @@ export class Plays {
 	}
 
 	private async judge(recording: Recording): Promise<JudgedPlay> {
-		const { head, events } = recording;
+		const { head, events, frames } = recording;
 		const chart = await this.charts.find(head);
 		let objects = await this.charts.objectsOf(chart);
 		if (head.isLeftHanded) objects = mirroredObjects(objects);
@@ -145,7 +150,7 @@ export class Plays {
 		}
 		const accuracy = Math.min(1, scored.score / Math.max(1, chart.maxScore));
 		const checked = checkPlay(recording, scored, accuracy);
-		return { chart, objects, scored, accuracy, checked };
+		return { chart, objects, scored, accuracy, checked, frames };
 	}
 
 	/** Nobody can report more minutes of play than have passed. */
@@ -167,13 +172,23 @@ export class Plays {
 		if (known) throw new RequestError(409, 'This play is already known.');
 	}
 
-	private async flagNearCopies(userId: string, { chart, checked }: JudgedPlay): Promise<void> {
-		const others = await queryRows<number[]>(
+	/** Looks among the best plays of other players for the one with the most similar movement. */
+	private async findNearestPlay(
+		userId: string,
+		judged: JudgedPlay
+	): Promise<NearestPlay | undefined> {
+		const { chart, checked, scored, frames, accuracy } = judged;
+		const others = await queryRows<{ id: RecordId; signature: number[] }>(
 			this.surreal,
-			surql`SELECT VALUE signature FROM play WHERE chart = ${chart.id}
+			surql`SELECT id, signature FROM play WHERE chart = ${chart.id}
 				AND isBest = true AND user != ${userRecord(userId)} LIMIT ${playsCompared}`
 		);
-		if (isNearCopy(checked.signature, others)) checked.flags.push('resemblesOther');
+		const nearest = mostAlike(frames, noteSpanOf(scored.hits), others);
+		if (nearest === undefined) return undefined;
+		const { distance, seconds, isMirrored, shift, known } = nearest;
+		checked.measures.nearestPlay = distance;
+		checked.flags = flagsOf(checked.measures, accuracy);
+		return { play: known.id, seconds, isMirrored, shift };
 	}
 
 	/** Only for players who allow their progress. */
@@ -209,6 +224,7 @@ export class Plays {
 			missCount,
 			maxCombo,
 			...checked,
+			nearestPlay: judged.nearestPlay,
 			handResults: this.handResultsFor(player, judged),
 			noteResults: this.noteResultsFor(player, judged),
 			recording,

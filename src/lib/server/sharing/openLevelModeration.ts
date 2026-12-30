@@ -7,7 +7,7 @@ import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
 import type { NewReport } from '#lib/server/moderation/reports.ts';
 import { settleReports } from '#lib/server/moderation/settleReports.ts';
-import { statementOfReasons } from '#lib/server/moderation/statements.ts';
+import { tellOwner, type RestrictedOwner } from '#lib/server/moderation/statements.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import type { ModerationState } from '#lib/shared/catalogue.ts';
 import { findOpenLevel, openLevelRecord } from './openLevelRecords';
@@ -49,17 +49,15 @@ export async function setOpenLevelModeration(
 }
 
 async function explain(decision: Decision, state: ModerationState): Promise<void> {
-	const { surreal, settings, mailer } = services();
-	const target = await queryFirst<{ email: string; target: string }>(
-		surreal,
-		surql`SELECT owner.email AS email, level.songName OR 'A finished level' AS target
+	const owner = await queryFirst<RestrictedOwner>(
+		services().surreal,
+		surql`SELECT record::id(owner) AS id, owner.email AS email,
+			level.songName OR 'A finished level' AS target
 			FROM ${openLevelRecord(decision.targetId)}`
 	);
-	if (!target) return;
+	if (!owner) return;
 	const restriction = { action: `your unfinished level was ${state}:`, note: decision.note };
-	const contact = settings.operator.email;
-	const statement = statementOfReasons(settings.takedownTexts, target, restriction, contact);
-	mailer.send(statement.recipient, statement.content);
+	await tellOwner(services(), owner, restriction);
 }
 
 /** `decision.targetId` is the id viewers know, `state` comes from a form. */

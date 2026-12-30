@@ -2,12 +2,12 @@
 import { RecordId, surql, type BoundQuery } from 'surrealdb';
 import { assertAbove } from '#lib/server/auth/guards.ts';
 import { queryFirst } from '#lib/server/db/client.ts';
+import { messageAndMail } from '#lib/server/following/playerMessage.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { commit, type TakedownContext } from './context';
-import { composeMail, type MailParts } from './mails';
+import { composeMessage, type MailParts } from './mails';
 import { accountMailValues } from './notifications';
-import { queueMail } from './outbox';
 import { requireAccount, type Account } from './records';
 import { countStrikes, listStrikes, type StrikeRow } from './strikes';
 import { syncSuspension } from './suspension';
@@ -29,10 +29,10 @@ function strikeMail(
 	account: Account,
 	parts: MailParts,
 	{ id, reason, number }: { id: string; reason: string; number: number }
-): BoundQuery {
+): BoundQuery[] {
 	const values = { ...accountMailValues(context), reason, number };
-	const content = composeMail(context.texts, parts, values);
-	return queueMail(`strike-${id}-${parts.subject}`, account.email, content, context.clock());
+	const message = composeMessage(context.texts, parts, values);
+	return messageAndMail(account, message, `strike-${id}-${parts.subject}`, context.clock());
 }
 
 /** Gives the account `decision.targetId` a strike, with the note as its reason. */
@@ -50,7 +50,7 @@ export async function giveStrike(context: TakedownContext, decision: Decision): 
 	const number = (await countStrikes(context, userId)) + 1;
 	await commit(context, [
 		surql`CREATE ${new RecordId('strike', id)} CONTENT ${strike}`,
-		strikeMail(context, account, givenMail, { id, reason, number }),
+		...strikeMail(context, account, givenMail, { id, reason, number }),
 		logDecision(decision, 'give strike', account.name)
 	]);
 	await syncSuspension(context, userId);
@@ -71,7 +71,7 @@ export async function revokeStrike(context: TakedownContext, decision: Decision)
 	const number = strikes.filter((other) => other.counts && other.id !== id).length;
 	await commit(context, [
 		surql`UPDATE ${record} SET revokedAt = ${context.clock()}`,
-		strikeMail(context, account, revokedMail, { id, reason, number }),
+		...strikeMail(context, account, revokedMail, { id, reason, number }),
 		logDecision({ ...decision, targetId: userId }, 'take strike back', account.name)
 	]);
 	await syncSuspension(context, userId);

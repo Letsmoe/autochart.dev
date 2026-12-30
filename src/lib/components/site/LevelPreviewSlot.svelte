@@ -5,17 +5,23 @@
 	import { track } from '#lib/analytics/analytics.ts';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
 	import type { ClipRights } from '#lib/shared/clips/clipRights.ts';
-	import type { ChartPlace } from '#lib/shared/rankings/boards.ts';
+	import type { GhostPlay, WatchedPlay } from '#lib/shared/rankings/boards.ts';
 	import { sliceable } from '#lib/slicing/sliceable.ts';
 	import CoverArt from './CoverArt.svelte';
 
 	interface Props {
-		level: LevelCard;
+		level: Pick<LevelCard, 'id' | 'coverAddress'>;
+		/** The address of its zip, if it is not the version that is online. */
+		source?: string;
 		difficulty: string | undefined;
 		/** Its shape; the preview fills it. */
 		class?: string;
 		/** A play to watch, which opens the preview. */
-		watched?: ChartPlace;
+		watched?: WatchedPlay;
+		/** Another play to show with the watched one. */
+		ghost?: GhostPlay;
+		/** Called when the play button opens the preview. */
+		onshow?: () => void;
 		onunwatch?: () => void;
 		/** Set where clips of the watched plays may be made. */
 		clip?: ClipRights;
@@ -25,9 +31,12 @@
 
 	let {
 		level,
+		source,
 		difficulty,
 		class: shapeClass = 'aspect-video',
 		watched,
+		ghost,
+		onshow,
 		onunwatch,
 		clip,
 		opensClip = false
@@ -41,6 +50,11 @@
 	function show(): void {
 		preview = import('#lib/preview/LevelPreview.svelte');
 		track('level preview opened');
+	}
+
+	function open(): void {
+		show();
+		onshow?.();
 	}
 
 	$effect(() => {
@@ -57,9 +71,10 @@
 		{:then module}
 			{#key level.id}
 				<module.default
-					source="/api/levels/{level.id}/archive"
+					source={source || `/api/levels/${level.id}/archive`}
 					{difficulty}
 					{watched}
+					{ghost}
 					{onunwatch}
 					clip={clip && { levelId: level.id, rights: clip, opensAtOnce: opensClip }}
 				/>
@@ -77,7 +92,7 @@
 				type="button"
 				aria-label="Show preview"
 				class="play glow press-inside grid cursor-pointer"
-				onclick={show}
+				onclick={open}
 				{@attach sliceable('right')}
 			>
 				<span data-face class="note note-blue grid size-full place-items-center">

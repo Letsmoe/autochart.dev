@@ -1,4 +1,4 @@
-/** Fetches the recording of a play from a leaderboard. */
+/** Fetches the recording of a play. */
 import { packedContent, parseRecording, type Recording } from '#lib/shared/rankings/recording.ts';
 
 async function inflated(packed: Uint8Array): Promise<Uint8Array> {
@@ -8,8 +8,8 @@ async function inflated(packed: Uint8Array): Promise<Uint8Array> {
 	return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function loadRecording(playId: string, signal: AbortSignal): Promise<Recording> {
-	const response = await fetch(`/api/plays/${playId}/replay`, { signal });
+export async function loadRecording(address: string, signal: AbortSignal): Promise<Recording> {
+	const response = await fetch(address, { signal });
 	if (!response.ok) throw new Error(`The replay answered with ${response.status}.`);
 	const file = new Uint8Array(await response.arrayBuffer());
 	return parseRecording(await inflated(packedContent(file)));

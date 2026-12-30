@@ -246,6 +246,24 @@ describe('notifications about new levels', () => {
 		expect(await storedFor(follower.id)).toEqual([]);
 	});
 
+	it('share the list with messages of the moderators, which stay when their level goes', async () => {
+		const { mapper, follower } = await createPair();
+		const id = await publish(mapper, 'Written about');
+		await notifications.sendMessage(follower.id, { text: 'Your play counts now.', levelId: id });
+		expect(await notifications.unreadCount(follower.id)).toBe(2);
+		expect(await notifications.unreadCount(mapper.id)).toBe(0);
+		const messageOf = async () =>
+			(await notifications.list(follower.id)).find(({ kind }) => kind === 'message');
+		const known = { text: 'Your play counts now.', isRead: false };
+		expect(await messageOf()).toMatchObject({ ...known, levels: [{ title: 'Written about' }] });
+
+		await friends.block(follower.id, mapper.id);
+		await levels.delete(mapper, id);
+		expect(await messageOf()).toMatchObject({ ...known, levels: [] });
+		await notifications.markRead(follower.id, (await messageOf())?.id);
+		expect(await notifications.unreadCount(follower.id)).toBe(0);
+	});
+
 	it('go with the accounts, as follows do', async () => {
 		const { mapper, follower } = await createPair();
 		await publish(mapper, 'Kept');

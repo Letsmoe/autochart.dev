@@ -12,8 +12,9 @@ import { Friends } from '#lib/server/friends/friends.ts';
 import { levelRecord, userRecord } from '#lib/server/levels/levelRecords.ts';
 import { LevelService } from '#lib/server/levels/levelService.ts';
 import { chartObjects, type ChartObject } from '#lib/server/rankings/chartObjects.ts';
-import { playerRecord } from '#lib/server/rankings/rankingRecords.ts';
+import { playerRecord, playRecord } from '#lib/server/rankings/rankingRecords.ts';
 import { Rankings } from '#lib/server/rankings/rankings.ts';
+import { readRecording } from '#lib/server/rankings/recording.ts';
 import { ScoreLinks } from '#lib/server/rankings/scoreLinks.ts';
 import { createFileStorage, type BlobStorage } from '#lib/server/storage/blobStorage.ts';
 import { Staydown } from '#lib/server/takedowns/staydown.ts';
@@ -115,11 +116,11 @@ async function grooveOfPlayer(player: SessionUser): Promise<number> {
 
 async function entriesFor(kind: VerificationKind, title: string, state: VerificationState) {
 	const entries: VerificationEntry[] = [];
-	let hasMore = true;
-	for (let page = 0; hasMore; page++) {
+	let total = 1;
+	for (let page = 0; page < total; page++) {
 		const found = await rankings.listVerification({ kind, state, page });
-		entries.push(...found.entries);
-		hasMore = found.hasMore;
+		if (found.entry) entries.push(found.entry);
+		total = found.total;
 	}
 	return entries.filter((entry) => {
 		if (entry.kind === 'chart') return entry.chart.title === title;
@@ -403,6 +404,41 @@ describe('the verification queue', () => {
 		expect(await rankings.recordingOf(entry.play.id)).toBeDefined();
 	});
 
+	it('names whose play a changed copy comes from, also after that play is gone', async () => {
+		const chart = await publish('Copied');
+		const [original, copycat] = await createPlayers('original', 'copycat');
+		await submit(original, chart, { seed: 7000 });
+		const recording = readRecording(await fileFor(copycat, chart, { seed: 7000 }));
+		for (const { sabers } of recording.frames) {
+			for (const { position } of sabers) position[2] += 0.05;
+		}
+		await rankings.submit(copycat.id, recordingFile(recording));
+		const copy = async () => {
+			const entries = await entriesFor('play', 'Copied', 'waiting');
+			const found = entries.find(
+				(entry) => entry.kind === 'play' && entry.play.playerName === 'copycat'
+			);
+			if (found?.kind !== 'play') throw new Error('Not in the queue');
+			return found.play;
+		};
+		const { flags, similar } = await copy();
+		expect(flags).toContain('resemblesOther');
+		expect(similar).toMatchObject({ playerName: 'original', hasRecording: true });
+		expect(similar?.alignment.shift[2]).toBeCloseTo(-0.05, 2);
+		await rankings.withdraw(original.id);
+		expect((await copy()).similar).toBeUndefined();
+	});
+
+	it('shows the last entry to whoever asks for one past the end', async () => {
+		const chart = await publish('Last Page');
+		await submit(await createPlayer('player'), chart);
+		const waiting = { kind: 'play' as const, state: 'waiting' as const };
+		const { total } = await rankings.listVerification({ ...waiting, page: 0 });
+		const past = await rankings.listVerification({ ...waiting, page: total + 5 });
+		expect(past).toMatchObject({ page: total - 1, total });
+		expect(past.entry).toBeDefined();
+	});
+
 	it('gets reported plays, which go on counting until somebody decides', async () => {
 		const { chart, players } = await rankedChart('Reported');
 		const newcomer = await createPlayer('newcomer');
@@ -578,16 +614,19 @@ describe('players', () => {
 		expect(await allowsTraining()).toBe(false);
 	});
 
-	it('keep only the recordings of their best plays, and of removed ones for a while', async () => {
+	it('keep the recordings of their best and their confirmed plays, and of removed ones for a while', async () => {
 		const chart = await publish('Kept');
 		const [player, cheater] = await createPlayers('improving', 'removed');
-		const first = await submit(player, chart, { missed: [7, 30] });
+		const confirmed = await submit(player, chart, { missed: [7, 30] });
 		const best = await submit(player, chart);
 		const removed = await submit(cheater, chart, { missed: [9] });
 		await confirmAll('Kept');
+		const beaten = await submit(player, chart, { missed: [5, 15, 25, 35] });
+		expect(beaten).toMatchObject({ isBest: false, isBeingChecked: false });
 		await rankings.removePlay(decisionOn(removed.id, 'Robot'));
 		await rankings.removeOldRecordings();
-		expect(await rankings.recordingOf(first.id)).toBeUndefined();
+		expect(await rankings.recordingOf(beaten.id)).toBeUndefined();
+		expect(await rankings.recordingOf(confirmed.id)).toBeDefined();
 		expect(await rankings.recordingOf(best.id)).toBeDefined();
 		expect(await rankings.recordingOf(removed.id)).toBeDefined();
 
@@ -664,6 +703,8 @@ describe('dare links', () => {
 		const beaters = await links.beatenBy(code);
 		expect(beaters.map(({ playerName }) => playerName)).toEqual(['better']);
 		await links.remove(player.id, code);
+		// A confirmed play would keep its recording without the link too
+		await surreal.query(surql`UPDATE ${playRecord(play.id)} SET verification = NONE`);
 		await rankings.removeOldRecordings();
 		expect(await rankings.recordingOf(play.id)).toBeUndefined();
 	});

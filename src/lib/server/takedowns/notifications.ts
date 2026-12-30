@@ -4,8 +4,9 @@
  */
 import type { BoundQuery } from 'surrealdb';
 import { kindNames } from '#lib/shared/catalogue.ts';
+import { messageAndMail } from '#lib/server/following/playerMessage.ts';
 import type { TakedownContext } from './context';
-import { composeMail, type MailParts } from './mails';
+import { composeMail, composeMessage, type MailParts } from './mails';
 import { queueMail } from './outbox';
 import { findAccount } from './records';
 import { subjectOf } from './subjects';
@@ -52,7 +53,7 @@ export function claimantMail(
 	return [mail(context, key, notice.claimant.email, parts, allValues)];
 }
 
-/** Nothing once the account is deleted. */
+/** Also a message on the site. Nothing once the account is deleted. */
 export async function uploaderMail(
 	context: TakedownContext,
 	notice: Notice,
@@ -63,8 +64,9 @@ export async function uploaderMail(
 	const account = await findAccount(context.surreal, notice.uploaderId);
 	if (!account) return [];
 	const allValues = { ...subjectValues(notice), ...values };
-	const key = `${notice.id}-${event}-uploader`;
-	return [mail(context, key, account.email, parts, allValues)];
+	const now = context.clock();
+	const key = `${notice.id}-${event}-uploader-${now.getTime()}`;
+	return messageAndMail(account, composeMessage(context.texts, parts, allValues), key, now);
 }
 
 /** What the texts about strikes and suspensions refer to. */

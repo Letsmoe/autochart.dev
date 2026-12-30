@@ -4,10 +4,16 @@ import { assertImpartial } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { idOf } from '#lib/server/db/recordId.ts';
 import { logDecision, type Decision } from '#lib/server/moderation/moderation.ts';
+import { coverLevelOf } from '#lib/server/following/coverLevels.ts';
 import { RequestError } from '#lib/server/requestError.ts';
+import type { Measures } from '#lib/shared/rankings/playLimits.ts';
 import type { VerificationKind, VerificationState } from '#lib/shared/rankings/rankingRules.ts';
-import type { VerificationEntry, VerificationPage } from '#lib/shared/rankings/verification.ts';
-import { playRecord, type ChartRow, type PlayRow } from './rankingRecords';
+import type {
+	SimilarPlay,
+	VerificationEntry,
+	VerificationPage
+} from '#lib/shared/rankings/verification.ts';
+import { playerRecord, playRecord, type ChartRow, type PlayRow } from './rankingRecords';
 import type { Standings } from './standings';
 import type { EntryRow, VerificationQueue } from './verificationQueue';
 
@@ -23,7 +29,15 @@ interface FullChart extends ChartRow {
 	levelId: string;
 	authorName: string;
 	songName: string;
+	coverHash?: string;
 	notesPerSecond?: number;
+}
+
+/** Who hears from a moderator about an entry, and about which level. */
+export interface Addressee {
+	userId: string;
+	levelId: string;
+	label: string;
 }
 
 interface FullPlay extends PlayRow {
@@ -32,8 +46,8 @@ interface FullPlay extends PlayRow {
 	fullChart: FullChart;
 }
 
-const entriesPerPage = 20;
 const otherPlaysShown = 5;
+const otherPlaysCompared = 40;
 const entryId = /^(chart|play)_[a-z0-9]{8,40}$/;
 
 const actionNames: Record<VerificationState, Record<VerificationKind, string>> = {
@@ -44,7 +58,7 @@ const actionNames: Record<VerificationState, Record<VerificationKind, string>> =
 };
 
 const chartFields = `*, level.title AS title, record::id(level) AS levelId, author.name AS authorName,
-	level.songName AS songName`;
+	level.songName AS songName, level.coverHash AS coverHash`;
 
 function chartLabel({ title, difficulty }: FullChart): string {
 	return `${title} (${difficulty})`;
@@ -62,29 +76,30 @@ export class Verification {
 	) {}
 
 	/** What waits for a person, for the badge of the admin pages. */
-	async countWaiting(): Promise<number> {
-		const waiting = await queryRows(
-			this.surreal,
-			surql`SELECT VALUE id FROM verificationEntry WHERE state = 'waiting'`
-		);
-		return waiting.length;
+	countWaiting(): Promise<number> {
+		return this.count('waiting');
 	}
 
-	/** Open ones oldest first, decided ones newest first. */
+	/** One entry a page. Open ones oldest first, decided ones newest first. Past the end it is the last one. */
 	async list({ kind, state, page }: VerificationFilter): Promise<VerificationPage> {
+		const total = await this.count(state, kind);
+		const shownPage = Math.max(0, Math.min(page, total - 1));
 		const query = surql`SELECT * FROM verificationEntry WHERE state = ${state}`;
 		if (kind !== undefined) query.append(surql` AND kind = ${kind}`);
 		let order = 'createdAt ASC';
 		if (state === 'confirmed' || state === 'rejected') order = 'decidedAt DESC';
 		query.append(new BoundQuery(` ORDER BY ${order}`));
-		query.append(surql` LIMIT ${entriesPerPage + 1} START ${page * entriesPerPage}`);
-		const rows = await queryRows<EntryRow>(this.surreal, query);
-		const entries: VerificationEntry[] = [];
-		for (const row of rows.slice(0, entriesPerPage)) {
-			const entry = await this.withSubject(row);
-			if (entry !== undefined) entries.push(entry);
-		}
-		return { entries, hasMore: rows.length > entriesPerPage };
+		query.append(surql` LIMIT 1 START ${shownPage}`);
+		const row = await queryFirst<EntryRow>(this.surreal, query);
+		return { entry: row && (await this.withSubject(row)), page: shownPage, total };
+	}
+
+	private async count(state: VerificationState, kind?: VerificationKind): Promise<number> {
+		const query = surql`SELECT count() AS total FROM verificationEntry WHERE state = ${state}`;
+		if (kind !== undefined) query.append(surql` AND kind = ${kind}`);
+		query.append(new BoundQuery(' GROUP ALL'));
+		const counted = await queryFirst<{ total: number }>(this.surreal, query);
+		return counted?.total || 0;
 	}
 
 	/**
@@ -104,6 +119,20 @@ export class Verification {
 			throw new RequestError(409, 'Undo the decision first.');
 		}
 		await this.change(decision, entry, state);
+	}
+
+	/** The player of a play, the mapper of a chart. */
+	async addresseeOf(decision: Decision): Promise<Addressee> {
+		const entry = await this.findEntry(decision.targetId);
+		const userId = await this.ownerOf(entry);
+		assertImpartial(decision.admin, userId);
+		const subject = await queryFirst<{ level: RecordId }>(
+			this.surreal,
+			surql`SELECT level FROM ${entry.subject}`
+		);
+		if (userId === undefined || !subject)
+			throw new RequestError(404, 'There is nobody to write to.');
+		return { userId, levelId: idOf(subject.level), label: await this.labelOf(entry) };
 	}
 
 	/** Puts a decided entry back to waiting. */
@@ -249,12 +278,54 @@ export class Verification {
 		};
 	}
 
+	private async playerNumbers({ id, user }: FullPlay) {
+		const newest = await queryRows<{ measures: Measures }>(
+			this.surreal,
+			surql`SELECT measures, receivedAt FROM play WHERE user = ${user} AND id != ${id}
+				ORDER BY receivedAt DESC LIMIT ${otherPlaysCompared}`
+		);
+		const plays = await queryFirst<{ total: number }>(
+			this.surreal,
+			surql`SELECT count() AS total FROM play WHERE user = ${user} GROUP ALL`
+		);
+		const player = await queryFirst<{ averageAccuracy: number; countingPlays: number }>(
+			this.surreal,
+			surql`SELECT averageAccuracy, countingPlays FROM ${playerRecord(idOf(user))}`
+		);
+		const numbers = {
+			playCount: plays?.total || 0,
+			otherMeasures: newest.map(({ measures }) => measures)
+		};
+		if (!player || player.countingPlays === 0) return numbers;
+		return { ...numbers, averageAccuracy: player.averageAccuracy };
+	}
+
 	private chartName(chart: FullChart) {
+		const { levelId, title, coverHash } = chart;
 		return {
-			levelId: chart.levelId,
-			title: chart.title,
+			chartId: idOf(chart.id),
+			levelId,
+			title,
+			coverAddress: coverLevelOf({ id: levelId, title, coverHash }).coverAddress,
 			difficulty: chart.difficulty,
 			characteristic: chart.characteristic
+		};
+	}
+
+	/** Only for a play that is nearly a copy: whose movement is just similar is nobody's business. */
+	private async similarPlay({ flags, nearestPlay }: FullPlay): Promise<SimilarPlay | undefined> {
+		if (nearestPlay === undefined || !flags.includes('resemblesOther')) return undefined;
+		const { play, seconds, isMirrored, shift } = nearestPlay;
+		const other = await queryFirst<{ playerName: string; recording?: string }>(
+			this.surreal,
+			surql`SELECT user.name AS playerName, recording FROM ${play}`
+		);
+		if (!other) return undefined;
+		return {
+			playId: idOf(play),
+			playerName: other.playerName,
+			hasRecording: other.recording !== undefined,
+			alignment: { seconds, isMirrored, shift }
 		};
 	}
 
@@ -269,8 +340,10 @@ export class Verification {
 			this.surreal,
 			surql`SELECT VALUE text FROM playReport WHERE play = ${play.id}`
 		);
+		const player = await this.playerNumbers(play);
 		return {
 			...this.chartName(play.fullChart),
+			...player,
 			id: idOf(play.id),
 			playerId: idOf(play.user),
 			playerName: play.playerName,
@@ -282,6 +355,7 @@ export class Verification {
 			groove: play.groove,
 			flags: play.flags,
 			measures: play.measures,
+			similar: await this.similarPlay(play),
 			hasRecording: play.recording !== undefined,
 			receivedAt: play.receivedAt.toDate().toISOString(),
 			reports,

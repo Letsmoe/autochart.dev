@@ -1,11 +1,10 @@
-<!-- @component Levels and plays a person looks at before they count in the rankings, and excluded players. -->
+<!-- @component Levels and plays a person looks at before they count in the rankings, one at a time. -->
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import CaretLeftIcon from 'phosphor-svelte/lib/CaretLeftIcon';
+	import CaretRightIcon from 'phosphor-svelte/lib/CaretRightIcon';
 	import { resolve } from '$app/paths';
+	import ExcludedPlayers from '#lib/components/rankings/ExcludedPlayers.svelte';
 	import VerificationCard from '#lib/components/rankings/VerificationCard.svelte';
-	import { formatDate } from '#lib/components/site/formatting.ts';
-	import PageTitle from '#lib/components/site/PageTitle.svelte';
-	import { Button, Field } from '#lib/components/ui/index.ts';
 	import type { VerificationKind, VerificationState } from '#lib/shared/rankings/rankingRules.ts';
 	import type { PageProps } from './$types';
 
@@ -23,7 +22,11 @@
 		{ value: 'play', label: 'Plays' }
 	];
 	const linkClass =
-		'menu-text glow press rounded-md px-4 pt-2 pb-1.5 text-xl text-muted no-underline hover:text-ink aria-[current=page]:bg-hand-right-strong/60 aria-[current=page]:text-ink';
+		'menu-text glow press rounded-md px-3 pt-1.5 pb-1 text-lg text-muted no-underline hover:text-ink aria-[current=page]:bg-hand-right-strong/60 aria-[current=page]:text-ink';
+	const arrowClass =
+		'glow press grid size-9 place-items-center rounded-md border border-line bg-raised/60 text-ink';
+
+	let isWatching = $state(false);
 
 	function addressOf(state: VerificationState, kind: VerificationKind | undefined, page = 0) {
 		let filter = '';
@@ -43,10 +46,26 @@
 	}
 </script>
 
-<PageTitle title="Check for the rankings" back="/admin" />
+<svelte:head>
+	<title>Check for the rankings · AutoChart</title>
+</svelte:head>
+
+{#snippet arrow(label: string, page: number, Icon: typeof CaretLeftIcon)}
+	{#if page >= 0 && page < data.total}
+		<a href={addressOf(data.state, data.kind, page)} aria-label={label} class={arrowClass}>
+			<Icon weight="bold" class="size-4" aria-hidden="true" />
+		</a>
+	{:else}
+		<span class={[arrowClass, 'opacity-30']} aria-hidden="true">
+			<Icon weight="bold" class="size-4" />
+		</span>
+	{/if}
+{/snippet}
+
 <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved in `addressOf` -->
-<div class="mb-4 flex shrink-0 flex-wrap justify-between gap-2">
-	<nav aria-label="State" class="flex flex-wrap gap-2">
+<div class="mb-3 flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2">
+	<h1 class="pt-1 text-3xl">Check for the rankings</h1>
+	<nav aria-label="State" class="flex flex-wrap gap-1">
 		{#each states as { value, label } (value)}
 			<a
 				href={addressOf(value, data.kind)}
@@ -57,7 +76,7 @@
 			</a>
 		{/each}
 	</nav>
-	<nav aria-label="Kind" class="flex flex-wrap gap-2">
+	<nav aria-label="Kind" class="flex flex-wrap gap-1">
 		{#each kinds as { value, label } (label)}
 			<a
 				href={addressOf(data.state, value)}
@@ -68,55 +87,26 @@
 			</a>
 		{/each}
 	</nav>
+	<div class="ml-auto flex items-center gap-3">
+		<ExcludedPlayers players={data.excluded} readmitAction={actionAddress('readmit')} />
+		{#if data.total > 0}
+			<nav aria-label="Pages" class="flex items-center gap-2">
+				{@render arrow('Previous', data.page - 1, CaretLeftIcon)}
+				<span class="menu-text min-w-14 text-center text-lg tabular-nums">
+					{data.page + 1} of {data.total}
+				</span>
+				{@render arrow('Next', data.page + 1, CaretRightIcon)}
+			</nav>
+		{/if}
+	</div>
 </div>
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
 <div class="fills grid grid-cols-1">
-	<div class="scroll-box flex flex-col gap-4">
-		{#each data.entries as entry (entry.id)}
-			<VerificationCard {entry} {actionAddress} />
+	<div class="scroll-box fit:h-full">
+		{#if data.entry}
+			<VerificationCard entry={data.entry} {actionAddress} bind:isWatching />
 		{:else}
 			<p class="panel text-muted">Nothing here.</p>
-		{/each}
-		{#if data.page > 0 || data.hasMore}
-			<nav aria-label="Pages" class="flex justify-center gap-3">
-				{#if data.page > 0}
-					<Button variant="secondary" href={addressOf(data.state, data.kind, data.page - 1)}>
-						Back
-					</Button>
-				{/if}
-				{#if data.hasMore}
-					<Button variant="secondary" href={addressOf(data.state, data.kind, data.page + 1)}>
-						Next
-					</Button>
-				{/if}
-			</nav>
-		{/if}
-		{#if data.excluded.length > 0}
-			<section class="panel" aria-labelledby="excluded-heading">
-				<h2 id="excluded-heading" class="mb-3 text-2xl">Excluded players</h2>
-				<ul class="flex flex-col gap-4">
-					{#each data.excluded as player (player.id)}
-						<li class="flex flex-wrap items-end justify-between gap-3">
-							<span>
-								<a href={resolve(`users/${player.id}`)}>{player.name}</a>
-								<span class="text-sm text-muted">
-									· since {formatDate(player.excludedAt)} UTC
-								</span>
-							</span>
-							<form
-								method="post"
-								action={actionAddress('readmit')}
-								class="flex flex-wrap items-end gap-3"
-								{@attach enhance()}
-							>
-								<input type="hidden" name="targetId" value={player.id} />
-								<Field label="Reason, for the log" name="note" maxlength={1000} required />
-								<Button type="submit" variant="secondary" size="small">Readmit</Button>
-							</form>
-						</li>
-					{/each}
-				</ul>
-			</section>
 		{/if}
 	</div>
 </div>

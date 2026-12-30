@@ -1,4 +1,5 @@
 /** Leaderboards as pages and the mod get them. */
+import type { PlayAlignment } from './verification';
 
 export const boardScopes = ['everyone', 'friends', 'country'] as const;
 export type BoardScope = (typeof boardScopes)[number];
@@ -21,6 +22,21 @@ export interface ChartPlace {
 	isBeingChecked: boolean;
 	/** ISO 8601 */
 	receivedAt: string;
+}
+
+/** A play as the 3D view shows it. */
+export interface WatchedPlay extends Pick<
+	ChartPlace,
+	'playId' | 'playerName' | 'score' | 'accuracy'
+> {
+	/** Where its recording is; the public address of the play if it is left out. */
+	recordingAddress?: string;
+}
+
+/** Another play laid over the watched one. */
+export interface GhostPlay {
+	recordingAddress: string;
+	alignment: PlayAlignment;
 }
 
 export interface ChartBoard {

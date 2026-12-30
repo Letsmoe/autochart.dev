@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { TempoMap } from '#lib/level/index.ts';
-import type { Recording } from '#lib/shared/rankings/recording.ts';
+import type { Frame, Recording } from '#lib/shared/rankings/recording.ts';
 import { chosenBox, isSameBox, type ScreenBox } from './chosenBox';
 import type { PreviewContent } from './content';
 import type { ElementGizmo, ElementTool } from './elementGizmo';
@@ -72,6 +72,8 @@ export type Quality = 'low' | 'medium' | 'high';
 const cameraPosition = new THREE.Vector3(0, 1.85, 1.55);
 /** Close to where the notes are cut. */
 const cameraTarget = new THREE.Vector3(0, 1.51, -1.6);
+/** Of the sabers of a second play. */
+const ghostColor = '#ffffff';
 /** Where the eyes of whoever plays are without a recording. */
 const playerEyes = new THREE.Vector3(0, 1.75, 0.3);
 const editingLeadSeconds = 0.001;
@@ -131,6 +133,7 @@ export class PreviewScene {
 	private gizmo: ElementGizmo | null = null;
 	private cutEffects = new CutEffects(this.models);
 	private sabers = new SaberPair();
+	private ghostSabers = new SaberPair();
 	private shownNotes = new Map<TimedNote, THREE.Object3D>();
 	private lights = new PreviewLights();
 	private stage: StageModel | null = null;
@@ -147,6 +150,7 @@ export class PreviewScene {
 	private notesSource: TimedNote[] | null = null;
 	private arcsSource: TimedArc[] | null = null;
 	private recording: Recording | undefined;
+	private ghostFrames: Frame[] | undefined;
 	private replay: Replay | undefined;
 	private quality: Quality | null = null;
 	private cameraMode: CameraMode = 'player';
@@ -213,11 +217,12 @@ export class PreviewScene {
 	}
 
 	/** Shows how somebody played the content; without a recording, how it could be played. */
-	setRecording(recording: Recording | undefined): void {
-		if (recording === this.recording) {
+	setRecording(recording: Recording | undefined, ghost?: Frame[]): void {
+		if (recording === this.recording && ghost === this.ghostFrames) {
 			return;
 		}
 		this.recording = recording;
+		this.ghostFrames = ghost;
 		this.notesSource = null;
 		if (this.content !== null) {
 			this.prepareNotes(this.content);
@@ -342,6 +347,7 @@ export class PreviewScene {
 		this.poseStage(seconds);
 		this.cutEffects.pose(this.cuts, { seconds, jump, eyes });
 		this.sabers.pose(seconds);
+		this.poseGhost(seconds);
 		this.dust.pose(seconds);
 		const played = [this.cutEffects.object, ...this.sabers.objects];
 		played.forEach((object) => (object.visible = !this.editing));
@@ -377,6 +383,7 @@ export class PreviewScene {
 		this.elements.dispose();
 		this.shapedStage.dispose();
 		this.sabers.dispose();
+		this.ghostSabers.dispose();
 		this.musicBars.stop();
 		this.dust.dispose();
 		this.extras.dispose();
@@ -465,7 +472,8 @@ export class PreviewScene {
 		const key = new THREE.DirectionalLight(0xffffff, 1.6);
 		key.position.set(0.5, 4, 5);
 		this.scene.add(ambient, key, this.extras.object, this.cutEffects.object);
-		this.scene.add(...this.sabers.objects, this.elements.object, this.darkStage.object);
+		this.scene.add(...this.sabers.objects, ...this.ghostSabers.objects);
+		this.scene.add(this.elements.object, this.darkStage.object);
 		this.scene.add(this.shapedStage.object, this.workLight.object, this.dust.object);
 	}
 
@@ -648,12 +656,32 @@ export class PreviewScene {
 			this.replay = new Replay(this.recording, notes);
 			this.cuts = this.replay.cuts;
 			this.sabers.setMovements(this.replay.movements);
+			this.showGhost(this.recording, notes);
 		}
 		const current = new Set(notes);
 		for (const timed of this.shownNotes.keys()) {
 			if (!current.has(timed)) {
 				this.hideNote(timed);
 			}
+		}
+	}
+
+	/** With the cuts of the recording, so that both stand at the same height. */
+	private showGhost(recording: Recording, notes: TimedNote[]): void {
+		if (this.ghostFrames === undefined) {
+			return;
+		}
+		const ghost = new Replay({ ...recording, frames: this.ghostFrames }, notes);
+		this.ghostSabers.choose(undefined, () => this.renderIfStill());
+		this.ghostSabers.setColors({ left: ghostColor, right: ghostColor });
+		this.ghostSabers.setMovements(ghost.movements);
+	}
+
+	private poseGhost(seconds: number): void {
+		const isShown = this.replay !== undefined && this.ghostFrames !== undefined && !this.editing;
+		this.ghostSabers.objects.forEach((object) => (object.visible = isShown));
+		if (isShown) {
+			this.ghostSabers.pose(seconds);
 		}
 	}
 
