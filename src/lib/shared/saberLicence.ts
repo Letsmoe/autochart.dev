@@ -13,19 +13,17 @@ export interface UploadLicence {
 }
 
 export const saberLicence: UploadLicence = {
-	version: '2026-12-25',
-	rights:
-		'I made this saber myself, or I hold the rights that are needed to publish it here. It does not copy a brand, a character, or somebody else’s model without their permission.',
+	version: '2026-12-31',
+	rights: 'I made this saber, or I’m allowed to share it.',
 	licence:
-		'I allow this site, free of charge and everywhere, to store the saber, to convert it, and to show it and hand it out to players on the site and in AutoChart, for as long as it is published here. Players may use it in the game, in colours of their own. I can end this at any time by deleting the saber; copies that players already have stay theirs to use.'
+		'It stays mine. AutoChart may store, convert and share it for free until I delete it. Players may use it in the game and keep the copies they have.'
 };
 
 export const shapeLicence: UploadLicence = {
-	version: '2026-12-25',
-	rights:
-		'I made this shape myself, or I hold the rights that are needed to publish it here. It does not copy a brand, a character, or somebody else’s model without their permission.',
+	version: '2026-12-31',
+	rights: 'I made this shape, or I’m allowed to share it.',
 	licence:
-		'I allow this site, free of charge and everywhere, to store the shape, to convert it, and to show it and hand it out on the site and in AutoChart, for as long as it is published here. While it is public or unlisted, everybody may use it in the light shows of their levels, in any size and colour. I can end this at any time by deleting the shape, which then disappears from those levels; copies that players already have stay theirs to use.'
+		'It stays mine. AutoChart may store, convert and share it for free, and everyone may use it in their levels. If I delete it, it disappears from those levels, but players keep the copies they have.'
 };
 
 export const uploadLicences: Record<ModelKind, UploadLicence> = {

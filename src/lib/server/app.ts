@@ -13,6 +13,7 @@ import { removeEditorSettings } from './editorSettings';
 import { FeedbackIssues } from './feedback/feedbackIssues';
 import { Follows } from './following/follows';
 import { Notifications } from './following/notifications';
+import { DiscordLinks } from './friends/discordLinks';
 import { Friends } from './friends/friends';
 import { HeadsetFriends } from './friends/headsetFriends';
 import { Suggestions } from './friends/suggestions';
@@ -22,6 +23,7 @@ import { HeadsetSongs } from './headsets/headsetSongs';
 import { CommentService } from './levels/comments';
 import { LevelService } from './levels/levelService';
 import { LevelsInProgress } from './levels/levelsInProgress';
+import { findMissingUses } from './levels/levelUses';
 import { ProgressSongs } from './levels/progressSongs';
 import { RatingService } from './levels/ratings';
 import { Remixes } from './levels/remixes';
@@ -98,6 +100,7 @@ export interface Services {
 	rankings: Rankings;
 	scoreLinks: ScoreLinks;
 	friends: Friends;
+	discordLinks: DiscordLinks;
 	headsetFriends: HeadsetFriends;
 	suggestions: Suggestions;
 	follows: Follows;
@@ -136,6 +139,7 @@ export interface Services {
 		playReports: RateLimiter;
 		friendRequests: RateLimiter;
 		friendChanges: RateLimiter;
+		discordLinks: RateLimiter;
 		follows: RateLimiter;
 		notificationReads: RateLimiter;
 		activity: RateLimiter;
@@ -195,7 +199,8 @@ function startJob(name: string, interval: number, job: () => Promise<void>) {
 
 /** What is due is worked out from stored dates, so a restarted server catches up on it. */
 function startJobs(started: Services) {
-	const { takedowns, surreal, settings, rankings, activity, sharedLevels, badges } = started;
+	const { takedowns, surreal, storage, settings, rankings, activity, sharedLevels, badges } =
+		started;
 	startJob('room', roomInterval, () => sharedLevels.rooms.runJob());
 	startJob('badge', badgeInterval, () => badges.runJob());
 	startJob('ranking', rankingInterval, () => rankings.runJob());
@@ -203,6 +208,7 @@ function startJobs(started: Services) {
 	startJob('activity', activityInterval, () => activity.flush());
 	startJob('activity retention', hour, () => activity.removeOld());
 	startJob('recording retention', hour, () => rankings.removeOldRecordings());
+	startJob('level uses', hour, () => findMissingUses(surreal, storage));
 	startJob('takedown', takedownInterval, () => takedowns.runJob());
 	startJob('retention', hour, () =>
 		removeOldRecords(surreal, clock(), settings.takedownRules.recordYears)
@@ -217,6 +223,10 @@ export async function startServices(environment: Environment, framework: BetterA
 	const staydown = new Staydown(surreal, clock);
 	const rankings = new Rankings(surreal, storage, clock);
 	const friends = new Friends(surreal);
+	const discordLinks = new DiscordLinks(surreal, friends, settings.discord, {
+		origin: settings.origin,
+		secret: settings.authSecret
+	});
 	const suggestions = new Suggestions(surreal);
 	const activity = new ActivityLog(surreal, clock);
 	const badges = new BadgeService(surreal);
@@ -297,6 +307,7 @@ export async function startServices(environment: Environment, framework: BetterA
 			await profiles.removeAllOf(userId);
 			await rankings.removeAllOf(userId);
 			await friends.removeAllOf(userId);
+			await discordLinks.unlink(userId);
 			await follows.removeAllOf(userId);
 			await notifications.removeAllOf(userId);
 			await activity.removeAllOf(userId);
@@ -336,6 +347,7 @@ export async function startServices(environment: Environment, framework: BetterA
 		rankings,
 		scoreLinks: new ScoreLinks(surreal, storage, clock),
 		friends,
+		discordLinks,
 		headsetFriends: new HeadsetFriends(surreal, friends, settings.origin),
 		suggestions,
 		follows,
@@ -373,6 +385,7 @@ export async function startServices(environment: Environment, framework: BetterA
 			playReports: new RateLimiter(10, hour),
 			friendRequests: new RateLimiter(20, hour),
 			friendChanges: new RateLimiter(200, hour),
+			discordLinks: new RateLimiter(20, hour),
 			follows: new RateLimiter(200, hour),
 			notificationReads: new RateLimiter(300, hour),
 			activity: new RateLimiter(300, hour),

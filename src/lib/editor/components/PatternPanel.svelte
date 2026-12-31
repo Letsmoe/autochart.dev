@@ -6,7 +6,7 @@
 	import PatternCard from '#lib/patterns/PatternCard.svelte';
 	import { editorPatterns } from '#lib/patterns/patternStore.svelte.ts';
 	import { starterPatterns } from '#lib/patterns/starters.ts';
-	import type { Pattern, PatternContent } from '#lib/shared/patterns.ts';
+	import { sharedIdOf, type Pattern } from '#lib/shared/patterns.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import { placePattern, startPatternDrag } from '../patternDrag';
 	import PatternDialog from './PatternDialog.svelte';
@@ -32,8 +32,12 @@
 		return store.patterns;
 	});
 
-	function insert(content: PatternContent): void {
-		placePattern(editor, { content, mirrored }, editor.cursorBeat);
+	function chosen(pattern: Pattern) {
+		return { content: pattern.content, mirrored, sharedId: sharedIdOf(pattern) };
+	}
+
+	function insert(pattern: Pattern): void {
+		placePattern(editor, chosen(pattern), editor.cursorBeat);
 	}
 
 	async function keep({ name, content }: Pattern): Promise<void> {
@@ -86,9 +90,8 @@
 						note={noteOf(pattern)}
 						action="Insert"
 						draggable="true"
-						ondragstart={(event: DragEvent) =>
-							startPatternDrag(event, { content: pattern.content, mirrored })}
-						onclick={() => insert(pattern.content)}
+						ondragstart={(event: DragEvent) => startPatternDrag(event, chosen(pattern))}
+						onclick={() => insert(pattern)}
 					>
 						{#snippet buttons()}
 							{#if shelf === 'own'}

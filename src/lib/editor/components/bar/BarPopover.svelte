@@ -72,7 +72,13 @@
 
 <svelte:window onpointerdown={closeOutside} />
 
-<div bind:this={anchor} class="relative" role="presentation" onkeydown={closeWithKey}>
+<div
+	bind:this={anchor}
+	class="relative"
+	role="presentation"
+	data-open-popover={open || undefined}
+	onkeydown={closeWithKey}
+>
 	<BarButton
 		{label}
 		{icon}

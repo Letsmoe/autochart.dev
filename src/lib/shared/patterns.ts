@@ -33,7 +33,16 @@ export interface Pattern {
 	isPublic: boolean;
 	/** Taken over from what somebody else shared. */
 	isAdopted: boolean;
+	/** The id of that one, as far as it is known. */
+	adoptedFrom?: string;
 	moderation: ModerationState;
+}
+
+/** The id under which others may know the pattern. Those kept in the browser and the site's own have none. */
+export function sharedIdOf({ id, isAdopted, adoptedFrom }: Pattern): string | undefined {
+	if (adoptedFrom) return adoptedFrom;
+	if (isAdopted || id.includes('-')) return undefined;
+	return id;
 }
 
 /** A pattern as everyone sees it once it is shared. */

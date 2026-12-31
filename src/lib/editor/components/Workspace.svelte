@@ -14,7 +14,10 @@
 	import PencilSimpleIcon from 'phosphor-svelte/lib/PencilSimpleIcon';
 	import ShapesIcon from 'phosphor-svelte/lib/ShapesIcon';
 	import { handmadeShare, writeLevel } from '#lib/level/index.ts';
+	import GuidedLessonEnd from '#lib/learn/components/GuidedLessonEnd.svelte';
+	import type { GuidedLesson } from '#lib/learn/guidedLessons.ts';
 	import { wholePercent } from '#lib/shared/percent.ts';
+	import type { ItemToUse } from '#lib/shared/workshop.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
 	import type { ScreenBox } from '#lib/preview/chosenBox.ts';
 	import type { CellBox } from '#lib/preview/gridProjection.ts';
@@ -64,8 +67,10 @@
 	import SharingDialog from './SharingDialog.svelte';
 	import SharingEnd from './SharingEnd.svelte';
 	import Timeline from './Timeline.svelte';
+	import UseStageDialog from './UseStageDialog.svelte';
 	import VersionsPanel from './VersionsPanel.svelte';
 	import ViewMenu from './ViewMenu.svelte';
+	import WorkshopPattern from './WorkshopPattern.svelte';
 	import type { TimelineMarks } from '../versions/changeMarks';
 	import { VersionKeeper } from '../versions/versionKeeper';
 
@@ -77,9 +82,24 @@
 		onclose: () => void;
 		/** Of a version to compare as the level opens, or empty. */
 		comparedKey: string;
+		/** From the workshop, to put into this level. */
+		itemToUse?: ItemToUse;
+		/** Called once the item is used or put away. */
+		onitemdone: () => void;
+		/** Whose tour leads through the level. */
+		lesson?: GuidedLesson;
 	}
 
-	let { editor, userId, offersBasicShows, onclose, comparedKey }: Props = $props();
+	let {
+		editor,
+		userId,
+		offersBasicShows,
+		onclose,
+		comparedKey,
+		itemToUse,
+		onitemdone,
+		lesson
+	}: Props = $props();
 
 	/** Pixels of the wheel for one line of the grid. */
 	const scrollPerStep = 60;
@@ -207,10 +227,25 @@
 		sidePanel.restore();
 		if (comparedKey !== '') sidePanel.show('versions');
 		cutVolume = localStorage.getItem('cut-volume') || '0.25';
-		tours.workspace.tour.startOnFirstVisit(localStorage);
+		if (itemToUse) {
+			showWhereUsed(itemToUse);
+		} else if (lesson) {
+			tours[lesson.tour].tour.startAsLesson(localStorage);
+		} else {
+			tours.workspace.tour.startOnFirstVisit(localStorage);
+		}
 		showWhereMissed();
 		return () => cutSounds.dispose();
 	});
+
+	function showWhereUsed(item: ItemToUse): void {
+		if (item.kind === 'stage') {
+			sidePanel.show('stage');
+			return;
+		}
+		sidePanel.show('edit');
+		editor.mode = 'notes';
+	}
 
 	function showWhereMissed(): void {
 		const edited = editor;
@@ -558,6 +593,9 @@
 
 {#snippet panel()}
 	{#if tab === 'edit' && editor.mode === 'notes'}
+		{#if itemToUse?.kind === 'pattern'}
+			<WorkshopPattern {editor} pattern={itemToUse.pattern} {userId} onclose={onitemdone} />
+		{/if}
 		<NotePanel {editor} {rewriting} />
 	{:else if tab === 'edit'}
 		<LightPanel {editor} onlearn={() => startTour(tours.lights.tour)} />
@@ -596,6 +634,12 @@
 	{/if}
 {/snippet}
 
+{#if itemToUse?.kind === 'stage'}
+	<UseStageDialog {editor} stage={itemToUse.stage} onclose={onitemdone} />
+{/if}
+{#if lesson && tours[lesson.tour].tour.isFinished}
+	<GuidedLessonEnd {lesson} />
+{/if}
 <HotkeyDialog bind:open={helping} ontour={restartTour} />
 {#each Object.values(tours) as { tour, steps } (steps)}
 	{#if tour.isRunning}

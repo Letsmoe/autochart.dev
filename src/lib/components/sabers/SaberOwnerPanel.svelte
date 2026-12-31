@@ -27,7 +27,7 @@
 		if (!response) return;
 		confirmingDeletion = false;
 		showToast(`“${saber.title}” is deleted.`, 'success');
-		await goto(resolve(`${saber.kind}s`));
+		await goto(resolve(`workshop?type=${saber.kind}`));
 	}
 </script>
 

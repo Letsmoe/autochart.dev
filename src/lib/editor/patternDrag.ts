@@ -1,15 +1,14 @@
 /** Putting patterns into the level, by a press at the cursor or by dragging them onto the timeline. */
 import { emptyBeatmap } from '#lib/level/index.ts';
-import { insertPattern } from '#lib/patterns/clipping.ts';
+import { insertPattern, type Insertion } from '#lib/patterns/clipping.ts';
 import type { PatternContent } from '#lib/shared/patterns.ts';
 import type { EditorState } from './editorState.svelte';
 import { noteModel, type TimelineModel } from './timelineModel';
 
 const dragType = 'application/x-autochart-pattern';
 
-interface Dragged {
+interface Dragged extends Insertion {
 	content: PatternContent;
-	mirrored: boolean;
 }
 
 /** The dragged pattern where it would land. */
@@ -23,12 +22,12 @@ let current: Dragged | undefined;
 
 export function placePattern(
 	editor: EditorState,
-	{ content, mirrored }: Dragged,
+	{ content, ...insertion }: Dragged,
 	beat: number
 ): void {
 	const { beatmap } = editor.difficulty;
 	const { beatsPerMinute } = editor.level.info;
-	editor.apply(insertPattern(beatmap, beatsPerMinute, content, beat, mirrored));
+	editor.apply(insertPattern(beatmap, beatsPerMinute, content, beat, insertion));
 	editor.selectedByHand = true;
 }
 
@@ -73,6 +72,6 @@ export function ghostOf(
 	beat: number
 ): PatternGhost {
 	const { beatsPerMinute } = editor.level.info;
-	const { beatmap } = insertPattern(emptyBeatmap(), beatsPerMinute, content, beat, mirrored);
+	const { beatmap } = insertPattern(emptyBeatmap(), beatsPerMinute, content, beat, { mirrored });
 	return { beat, model: noteModel(beatmap, editor.content.colors) };
 }

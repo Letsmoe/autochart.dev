@@ -11,13 +11,15 @@ function idFrom(value: unknown): string | undefined {
 	return value;
 }
 
-/** The number on the bell, and with `list` also the notifications. */
+/** The numbers in the header, or with `list` the one on the bell and the notifications. */
 export const GET: RequestHandler = ({ locals, url }) =>
 	answer(async () => {
 		const user = requireConfirmedUser(locals);
-		const { notifications } = services();
+		const { notifications, friends } = services();
 		const unreadCount = await notifications.unreadCount(user.id);
-		if (!url.searchParams.has('list')) return json({ unreadCount });
+		if (!url.searchParams.has('list')) {
+			return json({ unreadCount, requestCount: await friends.countReceived(user.id) });
+		}
 		return json({ unreadCount, entries: await notifications.list(user.id) });
 	});
 

@@ -53,7 +53,7 @@ test('keeps the links of a phone in a menu', async ({ page }) => {
 });
 
 test('leads to the mod and fits into the narrowest window without a menu', async ({ page }) => {
-	await page.setViewportSize({ width: 832, height: 720 });
+	await page.setViewportSize({ width: 912, height: 720 });
 	await page.goto('/browse');
 	const menu = page.getByRole('navigation', { name: 'Main' });
 	await expect(menu.getByRole('link', { name: 'Join' })).toBeInViewport({ ratio: 1 });

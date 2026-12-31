@@ -23,10 +23,12 @@
 		title: string;
 		/** In place of the levels if there are none. Without it, nothing is shown then. */
 		empty?: Snippet;
+		/** More parameters for the editor's address. */
+		linkSuffix?: string;
 		class?: string;
 	}
 
-	let { title, empty, class: extraClass }: Props = $props();
+	let { title, empty, linkSuffix = '', class: extraClass }: Props = $props();
 
 	const headingId = $props.id();
 
@@ -132,7 +134,11 @@
 
 {#snippet card(level: ListedLevel)}
 	<!-- A full load, since the editor needs headers of its own -->
-	<a href="{resolve('/editor')}?draft={level.id}" class="card glow" data-sveltekit-reload>
+	<a
+		href="{resolve('/editor')}?draft={level.id}{linkSuffix}"
+		class="card glow"
+		data-sveltekit-reload
+	>
 		<CoverArt {level} class="picture size-full" />
 		<span class="shade" aria-hidden="true"></span>
 		<span class="place" title={placeOf(level)}>

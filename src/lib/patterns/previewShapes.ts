@@ -16,7 +16,7 @@ const shortestLoop = 1.6;
 const laneHeight = 14;
 const lanesTop = 13;
 
-function lengthOf({ notes, bombs, walls, arcs, chains }: PatternContent): number {
+export function beatsOf({ notes, bombs, walls, arcs, chains }: PatternContent): number {
 	const ends = [
 		...[...notes, ...bombs].map(({ beat }) => beat + 0.5),
 		...walls.map(({ beat, duration }) => beat + duration),
@@ -26,7 +26,7 @@ function lengthOf({ notes, bombs, walls, arcs, chains }: PatternContent): number
 }
 
 export function previewOf(content: PatternContent) {
-	const beats = lengthOf(content);
+	const beats = beatsOf(content);
 	const seconds = Math.max(shortestLoop, beats * secondsPerBeat);
 	const timeX = (beat: number) => timeLeft + 6 + (beat / beats) * (timeWidth - 12);
 	const delayOf = (beat: number) => (beat / beats) * seconds;

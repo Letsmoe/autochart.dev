@@ -70,6 +70,8 @@ jobs:
           SITE_GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}
           SITE_GOOGLE_CLIENT_ID: ${{ secrets.OAUTH_GOOGLE_CLIENT_ID }}
           SITE_GOOGLE_CLIENT_SECRET: ${{ secrets.OAUTH_GOOGLE_CLIENT_SECRET }}
+          SITE_DISCORD_CLIENT_ID: ${{ secrets.OAUTH_DISCORD_CLIENT_ID }}
+          SITE_DISCORD_CLIENT_SECRET: ${{ secrets.OAUTH_DISCORD_CLIENT_SECRET }}
           SITE_POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
           SITE_FEEDBACK_REPOSITORY: ${{ github.repository }}
           SITE_FEEDBACK_TOKEN: ${{ secrets.FEEDBACK_TOKEN }}

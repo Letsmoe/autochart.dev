@@ -24,6 +24,7 @@ test('put levels into a playlist, share it and send it to a headset', async ({
 	await publishLevel(page, 'Copper Rain');
 
 	await page.goto(firstPath);
+	await page.getByRole('button', { name: 'More' }).click();
 	await page.getByRole('button', { name: 'Add to playlist' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add to playlist' });
 	await dialog.getByLabel('New playlist').fill('Evening set');
@@ -65,6 +66,7 @@ test('put levels into a playlist, share it and send it to a headset', async ({
 	await page.screenshot({ path: testInfo.outputPath('playlist.png') });
 
 	await page.goto(firstPath);
+	await page.getByRole('button', { name: 'More' }).click();
 	await page.getByRole('button', { name: 'Add to playlist' }).click();
 	await page.screenshot({ path: testInfo.outputPath('dialog.png') });
 

@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import ListIcon from 'phosphor-svelte/lib/ListIcon';
+	import UsersIcon from 'phosphor-svelte/lib/UsersIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -22,9 +23,11 @@
 		userBadge: ProfileBadge;
 		/** Missing where the page does not load it; the header then asks itself. */
 		unreadCount: number | undefined;
+		/** Friend requests that wait for an answer; missing like `unreadCount`. */
+		requestCount: number | undefined;
 	}
 
-	let { user, userBadge, unreadCount }: Props = $props();
+	let { user, userBadge, unreadCount, requestCount }: Props = $props();
 
 	const menuId = $props.id();
 	let isMenuOpen = $state(false);
@@ -36,6 +39,7 @@
 		if (unreadCount === undefined) return 0;
 		return unreadCount;
 	});
+	let requests = $derived(requestCount || 0);
 
 	/** Every way out of the editor is a full load, or the other pages would keep its isolation headers. */
 	let inEditor = $derived(page.url.pathname === '/editor');
@@ -49,9 +53,11 @@
 		try {
 			const response = await fetch('/api/notifications');
 			if (!response.ok) return;
-			unread = ((await response.json()) as { unreadCount: number }).unreadCount;
+			const counts = (await response.json()) as { unreadCount: number; requestCount: number };
+			unread = counts.unreadCount;
+			requests = counts.requestCount;
 		} catch {
-			// The number stays as it was
+			// The numbers stay as they were
 		}
 	}
 
@@ -109,6 +115,12 @@
 		return undefined;
 	}
 
+	/** Also for the pages of what is in it. */
+	function workshopMarker() {
+		if (/^\/(workshop|sabers|stages|patterns|shapes)(\/|$)/.test(page.url.pathname)) return 'page';
+		return undefined;
+	}
+
 	/** Also for the pages below it. */
 	function sectionMarker(path: string) {
 		if (page.url.pathname.startsWith(path)) return 'page';
@@ -128,7 +140,9 @@
 	data-sveltekit-reload={inEditor}
 	onfocusout={closeOnLeave}
 >
-	<a href={resolve('/(site)')}><Logo /></a>
+	<a href={resolve('/(site)')} class={[page.url.pathname === '/' && 'still-sign:invisible']}>
+		<Logo />
+	</a>
 	{#if isMenuOpen}
 		<div
 			role="presentation"
@@ -156,6 +170,9 @@
 				<XIcon weight="bold" class="size-6" aria-hidden="true" />
 			{:else}
 				<ListIcon weight="bold" class="size-7" aria-hidden="true" />
+				{#if requests > 0}
+					<span class="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-hand-left-strong"></span>
+				{/if}
 			{/if}
 		</button>
 	</div>
@@ -171,7 +188,7 @@
 		onclick={closeOnChoice}
 	>
 		<a href={resolve('browse')} class={linkClass} aria-current={sectionMarker('/browse')}>Browse</a>
-		<a href={resolve('sabers')} class={linkClass} aria-current={sectionMarker('/sabers')}>Sabers</a>
+		<a href={resolve('workshop')} class={linkClass} aria-current={workshopMarker()}>Workshop</a>
 		<a href={resolve('rankings')} class={linkClass} aria-current={sectionMarker('/rankings')}>
 			Rankings
 		</a>
@@ -184,6 +201,7 @@
 		>
 			Create
 		</a>
+		<a href={resolve('learn')} class={linkClass} aria-current={sectionMarker('/learn')}>Learn</a>
 		<a href={resolve('playlists')} class={linkClass} aria-current={sectionMarker('/playlists')}>
 			Playlists
 		</a>
@@ -194,6 +212,22 @@
 					Admin
 				</a>
 			{/if}
+			<a
+				href={resolve('friends')}
+				class={[linkClass, 'flex items-center gap-2']}
+				aria-current={currentMarker('/friends')}
+				title="Friends"
+			>
+				<UsersIcon weight="bold" class="size-6 folded:hidden" aria-hidden="true" />
+				<span class="sr-only folded:not-sr-only">Friends</span>
+				{#if requests > 0}
+					<span
+						class="-my-1 min-w-6 rounded-full bg-hand-left-strong px-1.5 pt-0.5 text-center text-base text-white tabular-nums"
+					>
+						{requests}<span class="sr-only"> open requests</span>
+					</span>
+				{/if}
+			</a>
 			<a
 				href={resolve(`users/${user.id}`)}
 				class={[

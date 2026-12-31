@@ -43,6 +43,8 @@
 		rewriting?: Rewriting;
 		/** For those who only look. */
 		isReadOnly?: boolean;
+		/** Leaves out the switch between notes, lights and elements. */
+		hasFixedMode?: boolean;
 		/** Called when the visitor wants to work on something else. */
 		onmode: (mode: TimelineMode) => void;
 		/** Those on the shown difficulty. */
@@ -61,6 +63,7 @@
 		sections,
 		rewriting,
 		isReadOnly = false,
+		hasFixedMode = false,
 		onmode,
 		comments = [],
 		chosenCommentId = '',
@@ -445,26 +448,28 @@
 		<CueMenu elements={editor.elements} x={menuX} {width} />
 	{/if}
 	<div class="flex flex-wrap items-center gap-x-5 gap-y-1 bg-surface px-3 py-1.5 text-sm">
-		<div
-			role="group"
-			aria-label="What the timeline edits"
-			class="flex rounded-lg bg-night/60 p-0.5"
-			data-tour="modes"
-		>
-			{#each modes as { id, label } (id)}
-				<button
-					type="button"
-					class="menu-text h-7 cursor-pointer rounded-md px-4 pt-0.5 text-lg text-muted transition-colors hover:text-ink aria-pressed:bg-raised aria-pressed:text-ink"
-					aria-pressed={shownMode === id}
-					onclick={() => onmode(id)}
-				>
-					{label}
-				</button>
-			{/each}
-			{#if !isReadOnly}
-				<Kbd action="switchMode" plain class="self-center px-2" />
-			{/if}
-		</div>
+		{#if !hasFixedMode}
+			<div
+				role="group"
+				aria-label="What the timeline edits"
+				class="flex rounded-lg bg-night/60 p-0.5"
+				data-tour="modes"
+			>
+				{#each modes as { id, label } (id)}
+					<button
+						type="button"
+						class="menu-text h-7 cursor-pointer rounded-md px-4 pt-0.5 text-lg text-muted transition-colors hover:text-ink aria-pressed:bg-raised aria-pressed:text-ink"
+						aria-pressed={shownMode === id}
+						onclick={() => onmode(id)}
+					>
+						{label}
+					</button>
+				{/each}
+				{#if !isReadOnly}
+					<Kbd action="switchMode" plain class="self-center px-2" />
+				{/if}
+			</div>
+		{/if}
 		<div class="flex items-center gap-1.5">
 			<Select
 				label="Grid"

@@ -61,6 +61,6 @@ test('save a selection as a pattern, insert it, and share it from an account', a
 	await page.getByRole('link', { name: 'Back' }).click();
 	await page.getByRole('searchbox', { name: 'Search' }).fill('opener');
 	await page.getByRole('button', { name: 'Search' }).click();
-	await expect(page).toHaveURL(/\/patterns\?query=opener/);
+	await expect(page).toHaveURL(/\/workshop\?type=pattern&query=opener/);
 	await expect(page.getByRole('link', { name: /My opener/ }).first()).toBeVisible();
 });

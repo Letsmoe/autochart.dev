@@ -24,7 +24,8 @@ export const stagePageSize = 12;
 const lastPage = 500;
 const stageId = /^[a-z0-9]{8,40}$/;
 
-const accessible = `isPublic = true AND moderation = 'visible' AND owner.suspended != true`;
+/** SurrealQL condition for those that lists may show. */
+export const listableStages = `isPublic = true AND moderation = 'visible' AND owner.suspended != true`;
 
 export function stageRecord(id: string): RecordId {
 	return new RecordId('stage', id);
@@ -110,7 +111,7 @@ export async function searchStages(
 ): Promise<StagePage> {
 	const text = (parameters.get('query') || '').trim().slice(0, 200);
 	const page = Math.min(lastPage, Math.max(0, Math.floor(Number(parameters.get('page')) || 0)));
-	const query = selectStages().append(new BoundQuery(` WHERE ${accessible}`));
+	const query = selectStages().append(new BoundQuery(` WHERE ${listableStages}`));
 	if (text) query.append(surql` AND searchText @@ ${text}`);
 	if (user) query.append(surql` AND owner NOT IN ${await blockedRecords(database, user.id)}`);
 	query

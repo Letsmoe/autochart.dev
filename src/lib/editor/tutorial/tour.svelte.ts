@@ -5,6 +5,8 @@ export const tutorialSeenKey = 'editor-tutorial-seen';
 export class Tour {
 	/** Of the shown step; undefined while there is no tour. */
 	index = $state<number>();
+	/** Gone through to the last step, not left before. */
+	isFinished = $state(false);
 	/** The way of the last move, which a skipped step continues. */
 	private heading: 1 | -1 = 1;
 
@@ -20,6 +22,7 @@ export class Tour {
 
 	start(): void {
 		this.heading = 1;
+		this.isFinished = false;
 		this.index = 0;
 	}
 
@@ -27,6 +30,11 @@ export class Tour {
 		if (storage.getItem(this.seenKey)) {
 			return;
 		}
+		this.startAsLesson(storage);
+	}
+
+	/** Even if it was seen, and it won't open by itself later. */
+	startAsLesson(storage: Pick<Storage, 'setItem'>): void {
 		storage.setItem(this.seenKey, 'yes');
 		this.start();
 	}
@@ -60,6 +68,7 @@ export class Tour {
 		}
 		const index = Math.max(0, this.index + this.heading);
 		if (index >= this.length) {
+			this.isFinished = true;
 			this.leave();
 			return;
 		}

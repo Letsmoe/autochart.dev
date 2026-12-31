@@ -16,6 +16,7 @@ The site is a SvelteKit app written in TypeScript, with Svelte 5, Tailwind and t
 | `src/lib/generation/`   | Runs the level generator                              |
 | `src/lib/patterns/`     | Saved note patterns and their previews                |
 | `src/lib/editor/`       | What the editor does: selecting, undo, hotkeys, saves |
+| `src/lib/learn/`        | The mapping lessons, their rules and their music      |
 | `src/lib/sharing/`      | Merges the changes of several people in one level     |
 | `src/lib/preview/`      | The 3D view and its stages                            |
 | `src/lib/clips/`        | Makes videos of replays in the browser                |

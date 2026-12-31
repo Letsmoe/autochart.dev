@@ -38,6 +38,7 @@
 	user={data.user}
 	userBadge={data.userBadge}
 	unreadCount={data.unreadCount}
+	requestCount={data.requestCount}
 	donationUrl={data.donationUrl}
 >
 	{@render children()}

@@ -34,6 +34,16 @@ const sourceKeys: Record<ObjectSource, string> = {
 	borrowed: 'autoChartPatternBorrowed'
 };
 
+/** In the same custom data: which shared patterns were inserted, each with its objects as in the record. */
+const patternUsesKey = 'autoChartPatternUses';
+/** From this share of its objects on, a pattern counts as still being in the level. */
+const patternShareNeeded = 0.5;
+
+interface PatternUse {
+	pattern: string;
+	objects: number[];
+}
+
 const toleranceMilliseconds = 4;
 
 export function customData(level: Level): Record<string, unknown> {
@@ -141,6 +151,52 @@ export function withSource(
 	}
 	const key = sourceKeys[source];
 	return withEntries(beatmap, key, [...(entriesOf(beatmap, key) || []), ...inserted]);
+}
+
+function isPatternUse(value: unknown): value is PatternUse {
+	if (typeof value !== 'object' || value === null) return false;
+	const { pattern, objects } = value as Partial<PatternUse>;
+	return (
+		typeof pattern === 'string' &&
+		Array.isArray(objects) &&
+		objects.every((number) => typeof number === 'number')
+	);
+}
+
+function patternUsesOf(beatmap: Beatmap): PatternUse[] {
+	const uses = difficultyData(beatmap)[patternUsesKey];
+	if (!Array.isArray(uses)) return [];
+	return uses.filter(isPatternUse);
+}
+
+/** Remembers that the objects of `inserted` came from the shared pattern with this id. */
+export function withPatternUse(
+	beatmap: Beatmap,
+	pattern: string,
+	inserted: GeneratedObject[]
+): Beatmap {
+	if (inserted.length === 0) {
+		return beatmap;
+	}
+	const uses = [...patternUsesOf(beatmap), { pattern, objects: packObjects(inserted) }];
+	const data = { ...difficultyData(beatmap), [patternUsesKey]: uses };
+	return { ...beatmap, unknown: { ...beatmap.unknown, customData: data } };
+}
+
+/** The shared patterns of which enough is left in the level. */
+export function patternIdsIn(level: Level): string[] {
+	const ids = level.difficulties.flatMap(({ beatmap }) => {
+		const uses = patternUsesOf(beatmap);
+		if (uses.length === 0) return [];
+		const objects = objectsOf(beatmap, level.info.beatsPerMinute);
+		const isLeft = (use: PatternUse) => {
+			const inserted = unpackObjects(use.objects);
+			const missing = notIn(inserted, objects).length;
+			return inserted.length - missing >= Math.max(1, inserted.length * patternShareNeeded);
+		};
+		return uses.filter(isLeft).map(({ pattern }) => pattern);
+	});
+	return [...new Set(ids)];
 }
 
 /** For a level that is just as the generator wrote it. */

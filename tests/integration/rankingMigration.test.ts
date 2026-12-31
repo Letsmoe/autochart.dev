@@ -21,6 +21,9 @@ let remove: () => Promise<void>;
 let directory: string;
 let storage: BlobStorage;
 
+/** Publishing fills these in, but they are newer than the database of the test. */
+const newerFields = ['usedSabers', 'usedStages', 'usedShapes', 'usedPatterns'];
+
 const author: SessionUser = {
 	id: 'oldauthor',
 	name: 'Old author',
@@ -45,6 +48,19 @@ async function applyMigrationsBefore(name: string, database: Surreal) {
 	}
 }
 
+async function defineNewerFields() {
+	for (const field of newerFields) {
+		await surreal.query(new BoundQuery(`DEFINE FIELD ${field} ON level TYPE none | array<string>`));
+	}
+}
+
+async function removeNewerFields() {
+	await surreal.query(new BoundQuery(`UPDATE level UNSET ${newerFields.join(', ')}`));
+	for (const field of newerFields) {
+		await surreal.query(new BoundQuery(`REMOVE FIELD ${field} ON level`));
+	}
+}
+
 async function contentOf(table: string): Promise<string> {
 	const rows = await queryRows(surreal, new BoundQuery(`SELECT * FROM ${table} ORDER BY id`));
 	return JSON.stringify(rows);
@@ -64,11 +80,13 @@ beforeAll(async () => {
 	await surreal.query(surql`CREATE ${userRecord(id)} CONTENT ${{ ...fields, ...dates }}`);
 	const levels = new LevelService(surreal, storage, new Staydown(surreal, () => new Date()));
 	const details = { title: 'Old level', description: '', tags: [], ...ownSong };
+	await defineNewerFields();
 	await levels.publish(
 		author,
 		{ ...details, visibility: 'public' },
 		createLevelUpload({ songName: 'Old level' })
 	);
+	await removeNewerFields();
 });
 
 afterAll(async () => {
@@ -101,7 +119,9 @@ it('keeps what a used database holds, and rates the levels that were there', asy
 		'0038_score_links',
 		'0039_stages',
 		'0040_team_messages',
-		'0041_nearest_play'
+		'0041_nearest_play',
+		'0042_level_uses',
+		'0043_discord'
 	]);
 	expect(await readAll()).toEqual(known);
 

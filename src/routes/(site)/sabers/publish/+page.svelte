@@ -21,7 +21,7 @@
 	];
 </script>
 
-<PageTitle title="Publish a saber" back="/sabers" />
+<PageTitle title="Publish a saber" back="/workshop?type=saber" />
 
 <ModelPublisher kind="saber" {steps} licence={data.saberLicence}>
 	{#snippet preview(mesh: SaberMesh)}

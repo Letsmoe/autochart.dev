@@ -7,7 +7,13 @@ import {
 	type Edit,
 	type Selection
 } from '#lib/editor/operations.ts';
-import { objectsOf, sourceOf, withSource, type ObjectSource } from '#lib/level/authorship.ts';
+import {
+	objectsOf,
+	sourceOf,
+	withPatternUse,
+	withSource,
+	type ObjectSource
+} from '#lib/level/authorship.ts';
 import { emptyBeatmap, type Beatmap, type LevelObject } from '#lib/level/index.ts';
 import {
 	patternLists,
@@ -92,13 +98,20 @@ function withSources(edit: Edit, beatsPerMinute: number, placed: Placed[]): Edit
 	return { ...edit, beatmap };
 }
 
+/** How a pattern is put into a level. */
+export interface Insertion {
+	mirrored?: boolean;
+	/** The id of the shared pattern it is, so that its page can name the level. */
+	sharedId?: string;
+}
+
 /** Puts the pattern's first object at `beat`, and selects what it brought. */
 export function insertPattern(
 	target: Beatmap,
 	beatsPerMinute: number,
 	content: PatternContent,
 	beat: number,
-	mirrored = false
+	{ mirrored = false, sharedId }: Insertion = {}
 ): Edit {
 	let pattern = objectsIn(content);
 	if (mirrored) {
@@ -120,5 +133,18 @@ export function insertPattern(
 		}
 		return [{ list, source, item: added[index] }];
 	});
-	return withSources(edit, beatsPerMinute, placed);
+	const marked = withSources(edit, beatsPerMinute, placed);
+	if (sharedId === undefined) {
+		return marked;
+	}
+	const bpmEvents = target.bpmEvents;
+	const only: Beatmap = { ...emptyBeatmap(), bpmEvents };
+	let index = 0;
+	for (const list of patternLists) {
+		const { length } = content[list];
+		(only[list] as LevelObject[]) = added.slice(index, index + length);
+		index += length;
+	}
+	const inserted = objectsOf(only, beatsPerMinute);
+	return { ...marked, beatmap: withPatternUse(marked.beatmap, sharedId, inserted) };
 }

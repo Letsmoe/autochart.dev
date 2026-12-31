@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { readSocialSettings, type SocialSettings } from './auth/socialProviders';
 import type { DatabaseSettings } from './db/client';
 import type { FeedbackSettings } from './feedback/feedbackIssues';
+import type { DiscordSettings } from './friends/discordLinks';
 import { isComplete, readOperatorDetails, type OperatorDetails } from './operator';
 import { readStorageSettings, type StorageSettings } from './storage/storageSettings';
 import type { CloudflareSettings } from './takedowns/cloudflare';
@@ -35,6 +36,8 @@ export interface Settings {
 	/** Absent when no keys are configured. */
 	turnstile: TurnstileSettings | undefined;
 	social: SocialSettings;
+	/** Absent when Discord accounts cannot be linked. */
+	discord: DiscordSettings | undefined;
 	/** Without it, published files are cached only briefly. */
 	cloudflare: CloudflareSettings | undefined;
 	operator: OperatorDetails;
@@ -81,6 +84,14 @@ function readTurnstileSettings(environment: Environment): TurnstileSettings | un
 	const secretKey = environment.TURNSTILE_SECRET_KEY;
 	if (!siteKey || !secretKey) return undefined;
 	return { siteKey, secretKey };
+}
+
+function readDiscordSettings(environment: Environment): DiscordSettings | undefined {
+	const clientId = environment.DISCORD_CLIENT_ID;
+	const clientSecret = environment.DISCORD_CLIENT_SECRET;
+	const url = valueOr(environment, 'DISCORD_URL', 'https://discord.com');
+	if (!clientId || !clientSecret) return undefined;
+	return { clientId, clientSecret, url };
 }
 
 function readCloudflareSettings(environment: Environment): CloudflareSettings | undefined {
@@ -143,6 +154,7 @@ export function readSettings(environment: Environment): Settings {
 		trustCloudflare: environment.TRUST_CLOUDFLARE === 'true',
 		turnstile: readTurnstileSettings(environment),
 		social: readSocialSettings(environment),
+		discord: readDiscordSettings(environment),
 		cloudflare: readCloudflareSettings(environment),
 		operator,
 		donationUrl: readDonationUrl(environment),

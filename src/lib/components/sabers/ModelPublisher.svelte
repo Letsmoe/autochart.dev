@@ -38,7 +38,7 @@
 	let message = $state('');
 	let chooseLabel = $derived.by(() => {
 		if (mesh === undefined) return `Choose a ${kind}`;
-		return `Choose another ${kind}`;
+		return 'Choose another';
 	});
 
 	async function take(chosen: File): Promise<void> {
@@ -76,9 +76,9 @@
 </script>
 
 <div
-	class="room fills grid items-start gap-6 [--eye-height:45%] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] fit:pb-6"
+	class="room fills grid items-start gap-6 [--eye-height:45%] lg:grid-cols-[14rem_minmax(0,1.2fr)_minmax(0,1fr)] fit:pb-6"
 >
-	<div class="lean-left scroll-box flex min-w-0 flex-col gap-5 [--lean:9deg]">
+	<div class="lean-left flex min-w-0 flex-col gap-5 [--lean:9deg]">
 		{#if message}
 			<Notice kind="error">{message}</Notice>
 		{/if}
@@ -92,36 +92,40 @@
 		/>
 		<MenuTile
 			label={chooseLabel}
-			hint="A 3D model as .glb"
 			color="red"
-			small={mesh !== undefined}
+			small
 			icon={UploadSimpleIcon}
 			onclick={() => picker?.click()}
 		/>
-		{#if mesh !== undefined}
-			<section class="panel flex flex-col gap-3 p-3!" aria-label="Preview of the {kind}">
-				{@render preview(mesh)}
-			</section>
-		{:else}
-			<section class="panel" aria-labelledby="steps-heading">
-				<h2 id="steps-heading" class="mb-3 text-2xl">How to make one</h2>
-				<StepList steps={[...steps, exportStep]} />
-			</section>
-		{/if}
 	</div>
 
-	<div class="lean-right panel scroll-box [--lean:7deg]">
+	<div class="panel scroll-box min-w-0 max-lg:order-2">
 		<ScriptForm submitLabel="Publish" submit={publish}>
 			<h2 class="text-2xl">Details</h2>
 			<SaberDetailFields />
-			<h2 class="text-2xl">Rights</h2>
 			<Statement name="madeOrHoldsRights" text={licence.rights} />
 			<Statement name="licence" text={licence.licence} />
 			<input type="hidden" name="licenceVersion" value={licence.version} />
 			<p class="text-sm text-muted">
-				We keep what you agreed to and when. Repeated infringement ends an account. See the
-				<a href={resolve('legal/copyright')} class="text-link">copyright rules</a>.
+				Please don’t copy brands, characters or other people’s models.
+				<a href={resolve('legal/copyright')} class="text-link">Copyright rules</a>
 			</p>
 		</ScriptForm>
+	</div>
+
+	<div class="lean-right scroll-box flex min-w-0 flex-col gap-5 [--lean:9deg] max-lg:order-1">
+		<section class="panel flex flex-col gap-3 p-3!" aria-label="Preview of the {kind}">
+			{#if mesh !== undefined}
+				{@render preview(mesh)}
+			{:else}
+				<p class="grid aspect-video place-items-center rounded-xl bg-night text-muted">
+					Your {kind} shows up here.
+				</p>
+			{/if}
+		</section>
+		<section class="panel" aria-labelledby="steps-heading">
+			<h2 id="steps-heading" class="mb-3 text-2xl">How to make one</h2>
+			<StepList steps={[...steps, exportStep]} />
+		</section>
 	</div>
 </div>

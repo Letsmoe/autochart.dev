@@ -76,6 +76,8 @@ test('have parts written again, finish a level in the own style, add difficultie
 	// More difficulties leave the existing one alone.
 	await page.getByRole('tab', { name: 'Difficulties' }).click();
 	await page.getByRole('slider', { name: 'Holds (arcs)' }).fill('-1');
+	// The messages lie over the end of the panel
+	await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0, { timeout: 15_000 });
 	const hard = page.getByRole('checkbox', { name: 'Hard' });
 	await hard.check({ force: true });
 	await page.getByRole('slider', { name: 'Hard' }).fill('0.5');

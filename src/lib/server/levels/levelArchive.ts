@@ -1,5 +1,4 @@
 /** Turns an uploaded zip, which is untrusted, into what gets stored. A refused upload throws `RequestError`. */
-import { showOf } from '#lib/elements/showFiles.ts';
 import {
 	chartsOf,
 	isAiGenerated,
@@ -17,15 +16,14 @@ import { ToolFailure } from '#lib/server/songs/runTool.ts';
 import type { NewSong } from '#lib/server/songs/songLibrary.ts';
 import { hashContent } from '#lib/server/storage/blobStorage.ts';
 import { levelLimits } from '#lib/shared/catalogue.ts';
-import { stageIdsIn } from '#lib/stages/stageIds.ts';
+import { usesOf, type LevelUses } from './levelUses';
 
 export interface LevelArchive {
 	summary: LevelSummary;
 	aiGenerated: boolean;
 	/** The notes, bombs and walls of each difficulty. */
 	charts: GeneratedObject[][];
-	/** Of the saved stages whose elements the level holds. */
-	stageIds: string[];
+	uses: LevelUses;
 	/** Written anew from what was read, so nothing hidden in the upload is kept. */
 	archive: Uint8Array;
 	song: NewSong;
@@ -81,7 +79,7 @@ async function inspectLevel(upload: Uint8Array): Promise<LevelArchive> {
 		summary,
 		aiGenerated: isAiGenerated(level),
 		charts: chartsOf(level),
-		stageIds: stageIdsIn(level.difficulties.map(showOf)),
+		uses: usesOf(level),
 		archive: await writeLevel(level),
 		song: await inspectSong(songFile, summary),
 		thumbnail: cover && (await thumbnailOf(cover))
