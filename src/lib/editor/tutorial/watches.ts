@@ -1,4 +1,5 @@
 /** What the steps of the tours wait for. */
+import { copiesOnOneSide } from '#lib/elements/model.ts';
 import type { Snapshot, Watch } from './steps';
 
 export function playedAndPaused(): Watch {
@@ -65,8 +66,8 @@ export function placedLight(start: Snapshot): Watch {
 	return (now) => now.lightCount > start.lightCount;
 }
 
-export function markedSpan(start: Snapshot): Watch {
-	return (now) => now.span !== undefined && now.span !== start.span;
+export function changedLights(start: Snapshot): Watch {
+	return (now) => now.lightCount !== start.lightCount;
 }
 
 export function addedElement(start: Snapshot): Watch {
@@ -79,4 +80,39 @@ export function changedShow(start: Snapshot): Watch {
 
 export function setCue(start: Snapshot): Watch {
 	return (now) => now.cueCount > start.cueCount;
+}
+
+export function choseElement(): Watch {
+	return (now) => now.chosenElementCount > 0;
+}
+
+export function mirroredElement(): Watch {
+	return ({ show }) =>
+		show.elements.some(({ mirror }) => mirror !== undefined && mirror !== 'none');
+}
+
+export function repeatedElement(): Watch {
+	return ({ show }) => show.elements.some((element) => copiesOnOneSide(element) > 1);
+}
+
+export function movingElement(): Watch {
+	return ({ show }) =>
+		show.elements.some(({ motion }) => motion !== undefined && motion.type !== 'still');
+}
+
+export function delayedCue(): Watch {
+	return ({ show }) =>
+		show.elements.some(({ cues = [] }) => cues.some(({ delay = 0 }) => delay !== 0));
+}
+
+export function changedStage(start: Snapshot): Watch {
+	return (now) => now.stageName !== start.stageName;
+}
+
+export function changedColors(start: Snapshot): Watch {
+	return (now) => now.colors !== start.colors;
+}
+
+export function hidStage(start: Snapshot): Watch {
+	return ({ show }) => show.stage.length > start.show.stage.length;
 }

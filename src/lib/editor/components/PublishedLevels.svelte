@@ -11,7 +11,7 @@
 	import { Button, showToast } from '#lib/components/ui/index.ts';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
 
-	let { levels }: { levels: LevelCard[] } = $props();
+	let { levels, linkSuffix = '' }: { levels: LevelCard[]; linkSuffix?: string } = $props();
 
 	let toDelete = $state.raw<{ id: string; title: string }>();
 	let deletedIds = $state.raw<string[]>([]);
@@ -89,7 +89,7 @@
 
 {#snippet actions(level: LevelCard)}
 	<a
-		href="{resolve('/editor')}?level={level.id}"
+		href="{resolve('/editor')}?level={level.id}{linkSuffix}"
 		class="grid size-9 place-items-center rounded-full text-muted hover:bg-raised hover:text-ink"
 		title="Edit"
 	>

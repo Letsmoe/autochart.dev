@@ -57,7 +57,8 @@ export class PatternService {
 
 	async create(owner: SessionUser, name: unknown, content: unknown): Promise<Pattern> {
 		const parsed = checked(() => ({ name: parseName(name), content: parseContent(content) }));
-		return this.insert(owner, { ...parsed, tags: [], isAdopted: false });
+		const adoptedFrom = await this.originalOf(parsed.content);
+		return this.insert(owner, { ...parsed, tags: [], isAdopted: false, adoptedFrom });
 	}
 
 	/** A copy of what somebody else shared, or the own pattern itself. */
@@ -68,7 +69,13 @@ export class PatternService {
 		}
 		if (shared.ownerId === user.id) return toPattern(shared);
 		const { name, tags, content } = toPattern(shared);
-		return this.insert(user, { name, tags, content: asBorrowed(content), isAdopted: true });
+		return this.insert(user, {
+			name,
+			tags,
+			content: asBorrowed(content),
+			isAdopted: true,
+			adoptedFrom: id
+		});
 	}
 
 	/** Changes the name and the tags, and shares the pattern or takes it back. */
@@ -114,9 +121,20 @@ export class PatternService {
 		);
 	}
 
+	/** Of a pattern that was adopted before its taker signed in, or saved again from a level. */
+	private async originalOf(content: PatternContent): Promise<string | undefined> {
+		if (!holdsBorrowed(content)) return undefined;
+		const found = await queryRows<string>(
+			this.surreal,
+			surql`SELECT VALUE record::id(id) FROM pattern
+				WHERE contentHash = ${hashOf(content)} AND isPublic = true LIMIT 1`
+		);
+		return found[0];
+	}
+
 	private async insert(
 		owner: SessionUser,
-		pattern: Pick<Pattern, 'name' | 'tags' | 'content' | 'isAdopted'>
+		pattern: Pick<Pattern, 'name' | 'tags' | 'content' | 'isAdopted' | 'adoptedFrom'>
 	): Promise<Pattern> {
 		await this.assertBelowLimit(owner);
 		const id = newPatternId();
@@ -127,6 +145,7 @@ export class PatternService {
 			content: JSON.stringify(pattern.content),
 			contentHash: hashOf(pattern.content),
 			isAdopted: pattern.isAdopted,
+			adoptedFrom: pattern.adoptedFrom,
 			searchText: [pattern.name, ...pattern.tags].join(' ')
 		};
 		await this.surreal.query(surql`CREATE ${patternRecord(id)} CONTENT ${record}`);

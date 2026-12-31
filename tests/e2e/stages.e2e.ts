@@ -76,8 +76,8 @@ test('save a stage, share it, and use it in another level', async ({ page }, tes
 	await page.goto(String(address));
 	await expect(page.getByRole('heading', { name })).toBeVisible();
 	await expect(page.getByRole('group', { name: 'The stage in 3D' })).toBeVisible();
-	await page.goto('/stages');
-	await expect(page.getByText(name)).toBeVisible();
+	await page.goto('/workshop?type=stage');
+	await expect(page.getByRole('link', { name })).toBeVisible();
 
 	// A picture with something in it is larger than what most requests may be
 	const loaded = await page.request.get(`/api${String(address)}`);

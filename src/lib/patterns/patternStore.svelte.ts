@@ -38,9 +38,18 @@ function storedPatterns(): Pattern[] {
 	});
 }
 
-function localPattern(name: string, content: PatternContent, isAdopted: boolean): Pattern {
+function localPattern(name: string, content: PatternContent, adoptedFrom?: string): Pattern {
 	const id = `local-${crypto.randomUUID()}`;
-	return { id, name, tags: [], content, isPublic: false, isAdopted, moderation: 'visible' };
+	return {
+		id,
+		name,
+		tags: [],
+		content,
+		isPublic: false,
+		isAdopted: adoptedFrom !== undefined,
+		adoptedFrom,
+		moderation: 'visible'
+	};
 }
 
 export class PatternStore {
@@ -56,7 +65,7 @@ export class PatternStore {
 	/** Whether it was saved. */
 	async save(name: string, content: PatternContent): Promise<boolean> {
 		await this.ready;
-		if (!this.signedIn) return this.keep(localPattern(name, content, false));
+		if (!this.signedIn) return this.keep(localPattern(name, content));
 		return this.receive(await send('POST', path, { name, content }));
 	}
 
@@ -64,7 +73,7 @@ export class PatternStore {
 	async adopt(shared: SharedPattern): Promise<boolean> {
 		await this.ready;
 		const { id, name, content } = shared;
-		if (!this.signedIn) return this.keep(localPattern(name, asBorrowed(content), true));
+		if (!this.signedIn) return this.keep(localPattern(name, asBorrowed(content), id));
 		return this.receive(await send('POST', `${path}/shared/${id}`));
 	}
 

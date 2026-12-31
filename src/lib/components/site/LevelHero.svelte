@@ -4,27 +4,26 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
-	import type { ProfileBadge } from '#lib/shared/profiles.ts';
+	import type { Maker } from '#lib/shared/profiles.ts';
 	import type { Person } from '#lib/shared/friends.ts';
 	import AiLabel from './AiLabel.svelte';
-	import Avatar from './Avatar.svelte';
 	import CoverArt from './CoverArt.svelte';
+	import MakerCard from './MakerCard.svelte';
 	import { formatAge, songLineOf } from './formatting';
 
 	interface Props {
 		level: LevelCard & { publishedAt: string };
-		ownerBadge: ProfileBadge;
+		maker: Maker;
+		viewerId: string | undefined;
 		/** Those who mapped it with the owner. */
 		mappers?: Person[];
-		/** Shown beside the mappers' names. */
-		beside?: Snippet;
 		/** Who made the shared stages the level uses. */
 		stageMakers: { id: string; name: string }[];
 		/** The buttons. */
 		children: Snippet;
 	}
 
-	let { level, ownerBadge, mappers = [], beside, stageMakers, children }: Props = $props();
+	let { level, maker, viewerId, mappers = [], stageMakers, children }: Props = $props();
 
 	let songLine = $derived(songLineOf(level));
 </script>
@@ -50,17 +49,15 @@
 			<p class="menu-text mt-1 text-2xl text-white/80">{songLine}</p>
 		{/if}
 		<p class="mt-2 text-sm text-white/70">
-			Mapped by
-			<a href={resolve(`users/${level.ownerId}`)} class="font-semibold text-ink">
-				<Avatar name={level.ownerName} badge={ownerBadge} class="size-7 align-middle text-base" />
-				{level.ownerName}
-			</a>
+			Published {formatAge(level.publishedAt)}
 			{#each mappers as mapper, index (mapper.id)}
-				{index === mappers.length - 1 ? 'and' : ','}
+				{#if index === 0}
+					· Mapped together with
+				{:else}
+					{index === mappers.length - 1 ? 'and' : ','}
+				{/if}
 				<a href={resolve(`users/${mapper.id}`)} class="font-semibold text-ink">{mapper.name}</a>
 			{/each}
-			{@render beside?.()}
-			· {formatAge(level.publishedAt)}
 			{#if level.aiGenerated}<AiLabel class="ml-2 align-middle" />{/if}
 		</p>
 		{#if stageMakers.length > 0}
@@ -77,6 +74,7 @@
 			{@render children()}
 		</div>
 	</div>
+	<div class="maker"><MakerCard {maker} label="Mapped by" {viewerId} /></div>
 </header>
 
 <style>
@@ -135,6 +133,20 @@
 
 	.hero > .back:hover {
 		background-color: rgb(255 255 255 / 0.28);
+	}
+
+	.maker {
+		flex: 1 1 18rem;
+		border-radius: 0.75rem;
+		background-color: rgb(255 255 255 / 0.08);
+		padding: 0.9rem;
+	}
+
+	/* Beside the names, which need the room more */
+	@media (min-width: 64rem) {
+		.maker {
+			flex: 0 1 22rem;
+		}
 	}
 
 	@media (max-width: 40rem) {

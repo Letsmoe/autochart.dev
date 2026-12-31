@@ -279,6 +279,16 @@
 		A linked headset shows your friends and their requests, and of your friends’ plays only those
 		that are on the leaderboards.
 	</p>
+	{#if data.offersDiscord}
+		<p>
+			You can link your Discord account so that friends can write to you there, with your consent
+			(article 6(1)(a) GDPR). Discord then learns that you use this site, and tells us your Discord
+			name and account number. We store these two and show them only to your friends. Unlinking on
+			the
+			<a href={resolve('friends')} class="text-link">friends page</a> or deleting your account deletes
+			them.
+		</p>
+	{/if}
 	<p>
 		To suggest players to each other, the site compares which levels you rated and played, your
 		points, and friends you have in common. That is our and other players' legitimate interest in

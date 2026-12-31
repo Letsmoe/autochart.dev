@@ -101,6 +101,8 @@ function sign(logo: HTMLImageElement): THREE.Group {
 			new THREE.PlaneGeometry(width, width / 2),
 			glowing(0xffffff, opacity, texture)
 		);
+		// Added to its own light, the logo would lose its colours
+		if (blur === 0) plane.material.blending = THREE.NormalBlending;
 		plane.position.z = z;
 		group.add(plane);
 	}

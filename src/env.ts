@@ -61,6 +61,15 @@ export const variables = defineEnvVars({
 	},
 	GITHUB_CLIENT_ID: { description: 'Sign-in with GitHub; off when empty.', schema: optional },
 	GITHUB_CLIENT_SECRET: { description: 'Sign-in with GitHub; off when empty.', schema: optional },
+	DISCORD_CLIENT_ID: {
+		description: 'Linking Discord accounts for friends; off when empty.',
+		schema: optional
+	},
+	DISCORD_CLIENT_SECRET: {
+		description: 'Linking Discord accounts for friends; off when empty.',
+		schema: optional
+	},
+	DISCORD_URL: { description: 'Address of Discord, another one only for tests.', schema: optional },
 	OPERATOR_NAME: { description: 'Legal name of who runs the site.', schema: optional },
 	OPERATOR_ADDRESS: { description: 'Postal address of the operator.', schema: optional },
 	OPERATOR_EMAIL: {

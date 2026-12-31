@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playabilityHints } from '#lib/editor/playability.ts';
-import { handmadeShare, recordGenerated, sourceOf } from '#lib/level/authorship.ts';
-import { emptyBeatmap, TempoMap, type Beatmap, type Note } from '#lib/level/index.ts';
+import { handmadeShare, patternIdsIn, recordGenerated, sourceOf } from '#lib/level/authorship.ts';
+import { emptyBeatmap, TempoMap, type Beatmap, type Level, type Note } from '#lib/level/index.ts';
 import {
 	asBorrowed,
 	holdsBorrowed,
@@ -74,7 +74,7 @@ describe('a pattern from a selection', () => {
 	});
 
 	it('can be mirrored', () => {
-		const { beatmap } = insertPattern(emptyBeatmap(), 120, content, 0, true);
+		const { beatmap } = insertPattern(emptyBeatmap(), 120, content, 0, { mirrored: true });
 		expect(beatmap.notes[0]).toMatchObject({ x: 3, color: 1, direction: 3 });
 		expect(beatmap.walls[0].x).toBe(3);
 		expect(beatmap.arcs[0]).toMatchObject({ x: 3, tailX: 2, color: 1 });
@@ -102,7 +102,9 @@ describe('the label after inserting a pattern', () => {
 
 	it('counts starter patterns as not made by hand, mirrored too', () => {
 		for (const { content } of starterPatterns) {
-			expect(shareAfter(insertPattern(target, 120, content, 100, true).beatmap)).toBe(0);
+			expect(shareAfter(insertPattern(target, 120, content, 100, { mirrored: true }).beatmap)).toBe(
+				0
+			);
 		}
 	});
 
@@ -124,13 +126,36 @@ describe('the label after inserting a pattern', () => {
 	});
 });
 
+describe('the shared patterns in a level', () => {
+	const sharedId = 'abcdefgh12345678';
+	const content = asBorrowed(contentOf(source, 120, selection)!);
+
+	function idsAfter(change: (beatmap: Beatmap) => Beatmap): string[] {
+		const { beatmap } = insertPattern(emptyBeatmap(), 120, content, 4, {
+			mirrored: true,
+			sharedId
+		});
+		const level = { info: { beatsPerMinute: 120 }, difficulties: [{ beatmap: change(beatmap) }] };
+		return patternIdsIn(level as Level);
+	}
+
+	it('are known by their ids', () => {
+		expect(idsAfter((beatmap) => beatmap)).toEqual([sharedId]);
+	});
+
+	it('count until most of their objects are gone', () => {
+		expect(idsAfter((beatmap) => ({ ...beatmap, walls: [] }))).toEqual([sharedId]);
+		expect(idsAfter((beatmap) => ({ ...beatmap, notes: [] }))).toEqual([]);
+	});
+});
+
 describe('the starter patterns', () => {
 	const tempo = new TempoMap(180, []);
 
 	it.each(starterPatterns)('$name can be played at a quick tempo', ({ content }) => {
 		const once = insertPattern(emptyBeatmap(), 180, content, 8).beatmap;
 		expect(playabilityHints(once, tempo)).toEqual([]);
-		const mirrored = insertPattern(emptyBeatmap(), 180, content, 8, true).beatmap;
+		const mirrored = insertPattern(emptyBeatmap(), 180, content, 8, { mirrored: true }).beatmap;
 		expect(playabilityHints(mirrored, tempo)).toEqual([]);
 		expect(parseContent(content)).toEqual(content);
 	});

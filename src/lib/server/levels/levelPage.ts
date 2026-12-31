@@ -11,7 +11,7 @@ import {
 import { clipRightsOf } from '#lib/server/clips/clipRights.ts';
 import { handled } from '#lib/server/formAction.ts';
 import { decideOnLevel } from '#lib/server/moderation/levelDecision.ts';
-import { readBadge } from '#lib/server/profiles/profileRecords.ts';
+import { readMaker } from '#lib/server/profiles/makers.ts';
 import { readAdvice, readFits, type LevelFits } from '#lib/server/rankings/difficultyAdvice.ts';
 import { readStageMakers } from '#lib/server/stages/stageCredits.ts';
 import type { Rating } from '#lib/shared/catalogue.ts';
@@ -26,7 +26,7 @@ import { sharingOf } from './sharing';
 type LevelEvent = RequestEvent<{ id: string }>;
 
 export async function loadLevelPage({ locals, params }: Pick<LevelEvent, 'locals' | 'params'>) {
-	const { surreal, ratings, comments, follows, settings } = services();
+	const { surreal, ratings, comments, settings } = services();
 	const level = await findLevel(surreal, params.id);
 	if (!level || !canView(level, locals.user)) error(404, 'There is no such level.');
 	let ownRating: Rating = 0;
@@ -51,8 +51,7 @@ export async function loadLevelPage({ locals, params }: Pick<LevelEvent, 'locals
 		},
 		mappers: await mappersOf(surreal, level.id),
 		clip: clipRightsOf(level),
-		ownerBadge: await readBadge(surreal, level.ownerId),
-		ownerFollow: await follows.state(level.ownerId, locals.user?.id),
+		maker: await readMaker(surreal, { id: level.ownerId, name: level.ownerName }, locals.user),
 		stageMakers: await readStageMakers(surreal, level.id, locals.user?.id),
 		newestComments: await comments.list(level.id),
 		ownRating,

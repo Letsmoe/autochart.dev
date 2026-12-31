@@ -1,14 +1,15 @@
 <!-- @component A shape's page: the shape in 3D and in any colours, who made it, and what can be done with it. -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import SaberColorFields from '#lib/components/sabers/SaberColorFields.svelte';
 	import SaberOwnerPanel from '#lib/components/sabers/SaberOwnerPanel.svelte';
 	import ShapeViewer from '#lib/components/sabers/ShapeViewer.svelte';
 	import { formatAge } from '#lib/components/site/formatting.ts';
+	import MakerCard from '#lib/components/site/MakerCard.svelte';
 	import ModerationButtons from '#lib/components/site/ModerationButtons.svelte';
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
+	import UsedInLevels from '#lib/components/workshop/UsedInLevels.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -16,7 +17,7 @@
 	let shape = $derived(data.shape);
 </script>
 
-<PageTitle title={shape.title} back="/shapes" />
+<PageTitle title={shape.title} back="/workshop?type=shape" />
 
 {#if shape.takenDown}
 	<div class="mb-4">
@@ -40,12 +41,11 @@
 	</div>
 
 	<aside class="lean-right scroll-box flex min-w-0 flex-col gap-4 [--lean:8deg]">
+		<section class="panel" aria-label="Who made it">
+			<MakerCard maker={data.maker} viewerId={data.user?.id} />
+		</section>
 		<section class="panel flex flex-col gap-3" aria-label="About this shape">
-			<p>
-				by
-				<a href={resolve(`users/${shape.ownerId}`)} class="text-link">{shape.ownerName}</a>
-				<span class="text-muted">· {formatAge(shape.publishedAt)}</span>
-			</p>
+			<p class="text-muted">Published {formatAge(shape.publishedAt)}</p>
 			{#if shape.description}
 				<p class="break-words whitespace-pre-line">{shape.description}</p>
 			{/if}
@@ -61,6 +61,7 @@
 			</dl>
 			<div><Button href="/shapes/{shape.id}/report" variant="ghost">Report</Button></div>
 		</section>
+		<UsedInLevels kind="shape" usage={data.usage} />
 		{#if data.isOwner && shape.moderation !== 'removed'}
 			<SaberOwnerPanel saber={shape} />
 		{/if}

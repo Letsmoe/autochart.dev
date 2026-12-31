@@ -6,13 +6,19 @@
 /* A window with room for a whole page: its panels scroll, not the page, see `PageFrame.svelte` */
 @custom-variant fit (@media (min-width: 64rem) and (min-height: 38rem));
 
+/* A phone's window, held either way: too small for a footer that always shows */
+@custom-variant small (@media (width < 40rem) or (height < 30rem));
+
+/* Where the start page has the still picture of the large logo, see `MenuBackdrop.svelte` */
+@custom-variant still-sign (@media (pointer: coarse) and (height >= 30rem));
+
 /* A window too narrow for the header's links on one line; a signed-in account has more of them */
 @custom-variant folded {
-	@media (width < 52rem) {
+	@media (width < 57rem) {
 		@slot;
 	}
 
-	@media (width < 72rem) {
+	@media (width < 77rem) {
 		[data-signed-in] & {
 			@slot;
 		}

@@ -17,6 +17,7 @@ export interface PatternRow {
 	contentHash: string;
 	isPublic: boolean;
 	isAdopted: boolean;
+	adoptedFrom?: string;
 	moderation: ModerationState;
 }
 
@@ -24,7 +25,8 @@ export const patternPageSize = 12;
 const lastPage = 500;
 const patternId = /^[a-z0-9]{8,40}$/;
 
-const accessible = `isPublic = true AND moderation = 'visible' AND owner.suspended != true`;
+/** SurrealQL condition for those that lists may show. */
+export const listablePatterns = `isPublic = true AND moderation = 'visible' AND owner.suspended != true`;
 
 export function patternRecord(id: string): RecordId {
 	return new RecordId('pattern', id);
@@ -64,6 +66,7 @@ export function toPattern(row: PatternRow): Pattern {
 		content: JSON.parse(row.content) as PatternContent,
 		isPublic: row.isPublic,
 		isAdopted: row.isAdopted,
+		adoptedFrom: row.adoptedFrom,
 		moderation: row.moderation
 	};
 }
@@ -89,7 +92,7 @@ export async function searchPatterns(
 ): Promise<{ patterns: SharedPattern[]; hasMore: boolean }> {
 	const text = (parameters.get('query') || '').trim().slice(0, 200);
 	const page = Math.min(lastPage, Math.max(0, Math.floor(Number(parameters.get('page')) || 0)));
-	const query = selectPatterns().append(new BoundQuery(` WHERE ${accessible}`));
+	const query = selectPatterns().append(new BoundQuery(` WHERE ${listablePatterns}`));
 	if (text) query.append(surql` AND searchText @@ ${text}`);
 	query
 		.append(new BoundQuery(' ORDER BY publishedAt DESC'))

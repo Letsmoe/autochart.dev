@@ -35,6 +35,10 @@ export interface Snapshot {
 	show: ElementShow;
 	elementCount: number;
 	cueCount: number;
+	chosenElementCount: number;
+	stageName: string;
+	/** Of the sabers, lights and walls, as one text to compare. */
+	colors: string;
 }
 
 /** How the workspace has to be for a step's target to be there. */
@@ -55,6 +59,8 @@ export interface TourStep {
 	title: string;
 	/** Values of `data-tour`. Without the first one the step is skipped. */
 	targets: string[];
+	/** The card keeps clear of the first target only, where there is no room beside all of them. */
+	isBesideFirst?: boolean;
 	/** Text, and the keys of actions from `actions.ts`. */
 	text: (string | { action: string })[];
 	prepare?: Preparation;
@@ -69,34 +75,38 @@ export const tourSteps: TourStep[] = [
 	{
 		id: 'play',
 		title: 'Hear your level',
-		targets: ['view', 'playback'],
-		text: ['Press play ', { action: 'play' }, ' to listen, then again to pause.'],
+		targets: ['view', 'playback', 'timeline'],
+		text: [
+			'Here you see your level like a player does, and the timeline below shows the whole song. Press play ',
+			{ action: 'play' },
+			' and watch the notes arrive with the music. Press it again to pause, because you can only place notes while the song stands still.'
+		],
 		watch: playedAndPaused
 	},
 	{
 		id: 'scroll',
-		title: 'Move through the song',
-		targets: ['view'],
+		title: 'Go to the right moment',
+		targets: ['view', 'timeline'],
 		text: [
-			'While paused, turn the mouse wheel or use ',
+			'A note always goes to the moment the song stands at. Turn the mouse wheel or press ',
 			{ action: 'stepBack' },
-			' ',
+			' and ',
 			{ action: 'stepForward' },
-			'.'
+			' to move there. “Grid” sets how far one step goes: 1/1 is a whole beat, and 1/4 is small enough for fast drums.'
 		],
 		prepare: { placing: true },
 		watch: movedWhilePaused
 	},
 	{
 		id: 'tools',
-		title: 'Pick what to place',
+		title: 'Choose a hand and a direction',
 		targets: ['tools', 'direction'],
 		text: [
-			'Choose a note, a bomb or a wall, and which way to cut. Try ',
+			'“Left” and “Right” are the hands of the player, and the arrow is the way they cut. After a cut down the same hand is at the bottom, so give it an arrow up next. Try ',
 			{ action: 'toolRight' },
-			' or ',
+			' for the right hand or ',
 			{ action: 'directionUp' },
-			'.'
+			' for a cut up.'
 		],
 		prepare: { tab: 'edit', mode: 'notes' },
 		watch: choseAnotherTool
@@ -106,60 +116,89 @@ export const tourSteps: TourStep[] = [
 		title: 'Place a note',
 		targets: ['view'],
 		text: [
-			'Click a square to place it. Drag to aim the cut, right-click to delete. After a few notes, “Finish in my style” ',
-			{ action: 'continue' },
-			' writes the rest.'
+			'Click the square where the player should cut. If you hold the button and drag, you aim the arrow at the same time. Right-click a note to remove it. Good places are the sounds you would tap along to, such as a drum.'
 		],
 		prepare: { tab: 'edit', mode: 'notes', placing: true },
 		watch: placedSomething
 	},
 	{
+		id: 'finish',
+		title: 'Let the editor help you',
+		targets: ['panels', 'timeline'],
+		isBesideFirst: true,
+		text: [
+			'You don’t have to place every note yourself. Map the first part the way you like it, then press “Finish in my style” ',
+			{ action: 'continue' },
+			'. It writes the rest of the song so that it feels like your part. If you don’t like it, undo ',
+			{ action: 'undo' },
+			' takes it back.'
+		],
+		prepare: { tab: 'edit', mode: 'notes', clearSelection: true }
+	},
+	{
 		id: 'select',
-		title: 'Select several at once',
+		title: 'Change many notes at once',
 		targets: ['timeline', 'selection-menu'],
-		text: ['Drag a box over the timeline. What you can do with the selection appears right above.'],
+		text: [
+			'Drag a box around some notes in the timeline. A bar appears above them: you can mirror them, copy them to the next chorus, or press “Regenerate” ',
+			{ action: 'regenerate' },
+			' to get new notes for just this part.'
+		],
 		prepare: { mode: 'notes' },
 		watch: selectedSeveral,
-		lingerMilliseconds: 5000
+		lingerMilliseconds: 7000
 	},
 	{
 		id: 'lights',
-		title: 'Notes and lights',
+		title: 'The lights are here too',
 		targets: ['modes', 'timeline'],
-		text: ['Switch to Lights here, or press ', { action: 'switchMode' }, '.'],
+		text: [
+			'Notes and lights share this timeline, and you switch between them here or with ',
+			{ action: 'switchMode' },
+			'. Do the notes first. Then you know the big moments of the song, and those are the ones that deserve the big lights.'
+		],
 		prepare: { mode: 'notes', clearSelection: true },
 		usesTab: true,
 		watch: switchedMode
 	},
 	{
 		id: 'tabs',
-		title: 'Difficulties and stage',
+		title: 'Difficulties and the stage',
 		targets: ['panels', 'panel-bar'],
 		text: [
-			'Open Difficulties to generate easier and harder versions, then Stage to choose where it is played.'
+			'The icons at the edge open more panels. In “Difficulties” you add an easier or a harder version, so more people can play your level. In “Stage” you choose the room it is played in. Open both once.'
 		],
 		prepare: { tab: 'edit', mode: 'notes', clearSelection: true },
 		watch: openedBothTabs
 	},
 	{
+		id: 'hints',
+		title: 'Check it before you share it',
+		targets: ['panels'],
+		text: [
+			'“Hints” lists the places that are hard or impossible to play, such as a note inside a wall or the same swing twice in a row. Click one to go there and fix it. If the list is empty, you are good to go.'
+		],
+		prepare: { tab: 'hints' }
+	},
+	{
 		id: 'hotkeys',
-		title: 'Keys for everything',
+		title: 'Work faster with keys',
 		targets: ['hotkeys'],
 		text: [
-			'Press ',
+			'Almost everything has a key, and you can change each of them. Press ',
 			{ action: 'help' },
-			' to see and change all keys, then close the window. The tour starts again from there.'
+			' to see the list, then close it again. If you ever want to see this tour again, you can start it from there.'
 		],
 		watch: closedHotkeys
 	},
 	{
 		id: 'share',
-		title: 'Keep it and share it',
+		title: 'Play it, then share it',
 		targets: ['download', 'publish'],
 		text: [
-			'Download ',
+			'Your work is saved as you go. “Download” ',
 			{ action: 'download' },
-			' saves a zip for the game. Publish shares it here. Have fun!'
+			' gives you a zip for the game, so play it yourself first. When it feels good, “Publish” puts it on this site for everyone. Have fun!'
 		]
 	}
 ];

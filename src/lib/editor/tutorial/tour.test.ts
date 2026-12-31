@@ -34,6 +34,9 @@ function snapshot(change: Partial<Snapshot> = {}): Snapshot {
 		show: emptyShow,
 		elementCount: 0,
 		cueCount: 0,
+		chosenElementCount: 0,
+		stageName: 'DefaultEnvironment',
+		colors: '',
 		...change
 	};
 }

@@ -1,7 +1,8 @@
 <!-- @component A player's place in the rankings and how the visitor stands to them, for the profile. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { Relation } from '#lib/shared/friends.ts';
+	import DiscordButton from '#lib/components/friends/DiscordButton.svelte';
+	import type { DiscordAccount, Relation } from '#lib/shared/friends.ts';
 	import type { PlayerPlace } from '#lib/shared/rankings/boards.ts';
 	import FriendButton from './FriendButton.svelte';
 	import { formatGroove } from './numbers';
@@ -12,11 +13,13 @@
 		standing: PlayerPlace | undefined;
 		/** Missing on one's own page and without an account. */
 		relation: Relation | undefined;
+		/** Only of a friend who linked one. */
+		discord?: DiscordAccount;
 		requestCount: number;
 		isOwn: boolean;
 	}
 
-	let { playerId, playerName, standing, relation, requestCount, isOwn }: Props = $props();
+	let { playerId, playerName, standing, relation, discord, requestCount, isOwn }: Props = $props();
 </script>
 
 {#if standing || relation || isOwn}
@@ -29,6 +32,9 @@
 			</a>
 		{/if}
 		{#if relation}
+			{#if discord}
+				<div><DiscordButton account={discord} name={playerName} /></div>
+			{/if}
 			<FriendButton {playerId} {playerName} {relation} />
 		{/if}
 		{#if isOwn}

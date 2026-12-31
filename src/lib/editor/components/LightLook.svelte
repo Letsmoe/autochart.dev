@@ -12,16 +12,16 @@
 	let { editor, look }: Props = $props();
 
 	const styleOptions: { value: LightStyle; label: string }[] = [
-		{ value: 'on', label: 'On' },
-		{ value: 'flash', label: 'Flash' },
-		{ value: 'fade', label: 'Fade out' },
-		{ value: 'transition', label: 'Blend from before' },
+		{ value: 'on', label: 'On, until the next one' },
+		{ value: 'flash', label: 'Flash, then stay on' },
+		{ value: 'fade', label: 'Fade out to dark' },
+		{ value: 'transition', label: 'Blend from the one before' },
 		{ value: 'off', label: 'Off' }
 	];
 </script>
 
 <Select
-	label="Kind of event"
+	label="What the light does"
 	options={styleOptions}
 	bind:value={() => look.style, (style: string) => editor.paint({ style: style as LightStyle })}
 />

@@ -1,6 +1,7 @@
 <!-- @component The editor: the start screen until a level is open, then the workspace. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -19,6 +20,8 @@
 	import StartScreen from '#lib/editor/components/StartScreen.svelte';
 	import WelcomeDialog from '#lib/editor/components/WelcomeDialog.svelte';
 	import Workspace from '#lib/editor/components/Workspace.svelte';
+	import { guidedLessonOf, guidedLevel, type GuidedLesson } from '#lib/learn/guidedLessons.ts';
+	import { loadSong as loadLessonSong } from '#lib/learn/openLesson.ts';
 	import { readLevel, recordIfGenerated, type Level } from '#lib/level/index.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
 	import { newProgressId } from '#lib/shared/levelsInProgress.ts';
@@ -38,6 +41,17 @@
 	let message = $state('');
 	let loading = $state(true);
 	let comparedKey = $state('');
+	let itemToUse = $state.raw(untrack(() => data.itemToUse));
+	let lesson = $state.raw(untrack(() => guidedLessonOf(page.url.searchParams.get('lesson'))));
+
+	/** Also out of the address, so that a reload does not offer it again. */
+	async function forgetItem(): Promise<void> {
+		itemToUse = undefined;
+		const parameters = new SvelteURLSearchParams(page.url.search);
+		parameters.delete('stage');
+		parameters.delete('pattern');
+		await replaceState(resolve(`editor?${parameters.toString()}`), {});
+	}
 
 	function open(level: Level, origin: LevelOrigin): void {
 		if (songOf(level) === undefined) {
@@ -84,6 +98,13 @@
 		editor?.dispose();
 		editor = undefined;
 		comparedKey = '';
+		lesson = undefined;
+	}
+
+	/** Kept among the unfinished levels only once something in it was changed. */
+	async function openLesson(opened: GuidedLesson): Promise<void> {
+		const level = guidedLevel(opened, await loadLessonSong('yourTurn'));
+		open(level, { progressId: newProgressId(), publishedId: '', isKept: true });
 	}
 
 	async function openUnfinished(id: string): Promise<void> {
@@ -133,10 +154,19 @@
 
 	/**
 	 * `?level=` opens a published level, `?draft=` one that is in progress, `?challenge=` a new one from its
-	 * song. With `level`, `?version=` opens an older version of it and `?compare=` compares one with it.
+	 * song, `?lesson=` the practice level of a lesson. With `level`, `?version=` opens an older version of it
+	 * and `?compare=` compares one with it.
 	 */
 	async function start(): Promise<void> {
+		if (lesson) {
+			await openLesson(lesson);
+			return;
+		}
 		const { searchParams } = page.url;
+		const wantsItem = searchParams.has('stage') || searchParams.has('pattern');
+		if (wantsItem && itemToUse === undefined) {
+			message = 'What you chose is not in the workshop any more.';
+		}
 		const unfinishedId = searchParams.get('draft');
 		if (unfinishedId) {
 			await openUnfinished(unfinishedId);
@@ -171,7 +201,7 @@
 
 {#if data.inviteToken}
 	<InvitationDialog token={data.inviteToken} invitation={data.invitation} />
-{:else}
+{:else if !lesson}
 	<WelcomeDialog />
 {/if}
 
@@ -183,6 +213,9 @@
 		userId={data.user?.id}
 		offersBasicShows={data.offersBasicShows}
 		{comparedKey}
+		{itemToUse}
+		{lesson}
+		onitemdone={() => void forgetItem()}
 		onclose={close}
 	/>
 {:else if withoutSong}
@@ -197,6 +230,7 @@
 		isSignedIn={data.user !== undefined}
 		published={data.published}
 		initialSong={challengeSong}
+		{itemToUse}
 		onopen={openNew}
 	/>
 {/if}

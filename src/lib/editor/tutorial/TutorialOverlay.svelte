@@ -46,9 +46,15 @@ The dimming takes no pointer input, so the whole editor stays usable.
 		return steps[tour.index];
 	});
 	let isLast = $derived(tour.index === tour.length - 1);
+	let clearSpots = $derived.by(() => {
+		if (step?.isBesideFirst) {
+			return spots.slice(0, 1);
+		}
+		return spots;
+	});
 	let position = $derived(
 		cardPosition(
-			surrounding(spots),
+			surrounding(clearSpots),
 			{ width: cardWidth, height: cardHeight },
 			{ width: windowWidth, height: windowHeight }
 		)
@@ -66,6 +72,9 @@ The dimming takes no pointer input, so the whole editor stays usable.
 			show,
 			elementCount: show.elements.length,
 			cueCount: thingsOf(show).reduce((sum, { cues = [] }) => sum + cues.length, 0),
+			chosenElementCount: editor.elements.selectedIds.length,
+			stageName: editor.content.environmentName,
+			colors: JSON.stringify(editor.content.colors),
 			playing: editor.playback.playing,
 			seconds: editor.playback.seconds,
 			tool: editor.tool,
@@ -180,7 +189,8 @@ The dimming takes no pointer input, so the whole editor stays usable.
 			event.stopPropagation();
 			return;
 		}
-		if (event.key !== 'Escape') {
+		// An open panel takes Escape for itself
+		if (event.key !== 'Escape' || target.closest('[data-open-popover]')) {
 			return;
 		}
 		event.preventDefault();

@@ -10,59 +10,50 @@ export const basicShowStep = 'element-basic';
 export const elementSteps: TourStep[] = [
 	{
 		id: 'element-idea',
-		title: 'Shapes made of light',
+		title: 'Build with light',
 		targets: ['view'],
 		text: [
-			'Lines, rings and stars around the lane that move and change with the song. Let’s build one.'
+			'The lamps of a stage are always in the same place. Elements are your own: lines, rings and stars that you put wherever you want, and that can move and change with the song. Let’s build a first one together.'
 		],
 		prepare: elements
 	},
 	{
 		id: 'element-look',
-		title: 'Look around',
+		title: 'Look around first',
 		targets: ['view'],
 		text: [
-			'Drag to turn, right-drag to slide, wheel to zoom. ',
+			'You are not tied to the player’s place here. Drag to turn the view, right-drag to slide it, and use the wheel to go closer. If you get lost, ',
 			{ action: 'elementFocus' },
-			' goes to the chosen element, or back to the player.'
-		],
-		prepare: elements
-	},
-	{
-		id: 'element-axes',
-		title: 'Where things are',
-		targets: ['view'],
-		text: [
-			'In metres from the player’s feet: X is right, Y is up, and ahead is a Z below 0. X −4, Y 2, Z −10 is four to the left, two up and ten ahead.'
+			' brings you back to the element you chose, or to the player.'
 		],
 		prepare: elements
 	},
 	{
 		id: 'element-room',
-		title: 'How big the stage is',
+		title: 'Where to put things',
 		targets: ['view'],
 		text: [
-			'Keep 1.5 m to each side and 3 m up free for the notes. Most stages reach about 25 m to each side, 15 m up and 90 m ahead.'
+			'The notes need the lane, so stay 1.5 m away from the middle or above 3 m. Anything between 10 and 30 m ahead is easy to see. In numbers, X is left and right, Y is the height, and Z is minus in front of the player: −10 is ten metres ahead.'
 		],
 		prepare: elements
 	},
 	{
 		id: basicShowStep,
-		title: 'Start with a basic show',
+		title: 'Don’t want to start empty?',
 		targets: ['basic-show'],
 		text: [
-			'“Generate” writes a first show for your song. Press it again until you like one, then change it.'
+			'This writes a whole light show for your song. Choose a theme and how much should happen, then press “Generate for the whole song”. You can change everything in it afterwards, so it is a good way to see how a show is made.'
 		],
 		prepare: elements
 	},
 	{
 		id: 'element-add',
-		title: 'Add an element',
+		title: 'Add your first element',
 		targets: ['element-tools', 'view'],
 		text: [
 			'Press “Add an element” ',
 			{ action: 'elementAdd' },
-			' and click a picture. “Line” is a good start.'
+			' and click a picture. Take “Line” for now. It looks simple, but most big shows are made of many lines.'
 		],
 		prepare: elements,
 		watch: addedElement
@@ -72,41 +63,41 @@ export const elementSteps: TourStep[] = [
 		title: 'Put it in its place',
 		targets: ['element-bar', 'view'],
 		text: [
-			'Pull an arrow to move it. “Turn” and “Scale” work alike. Shift goes slowly, Ctrl in steps, and “Place” takes exact numbers.'
+			'Pull one of the arrows to move it. “Turn” and “Scale” change what the handles do. Hold Ctrl to go in even steps, which makes it easy to line things up, or type exact numbers under “Place”.'
 		],
 		prepare: elements,
 		watch: changedShow,
-		lingerMilliseconds: 4000
+		lingerMilliseconds: 6000
 	},
 	{
 		id: 'element-looks',
-		title: 'How it looks',
-		targets: ['element-bar'],
+		title: 'Make it belong to the stage',
+		targets: ['element-bar', 'view'],
 		text: [
-			'“Colours” also lets it follow the lamps of the stage. “Copies” mirrors it or repeats it in a row or ring. “Motion” makes it spin, sway or float.'
+			'Open “Colours”. With “Follows” the element lights up together with a group of lamps, so it fits your lights without any extra work. “Copies” makes many out of one, and “Motion” keeps it spinning, swaying or floating.'
 		],
 		prepare: elements
 	},
 	{
 		id: 'element-time',
-		title: 'Go to a later moment',
+		title: 'Now go to a later beat',
 		targets: ['timeline', 'view'],
 		text: [
-			'Go to where something should happen: press ',
+			'So far your element looks the same through the whole song. Let’s change that. Go a few beats ahead with ',
 			{ action: 'stepForward' },
-			' a few times, or drag the ruler of the timeline.'
+			', or click the beat numbers in the timeline. Best is a moment where the music changes.'
 		],
 		prepare: elements,
 		watch: movedWhilePaused
 	},
 	{
 		id: 'element-cue',
-		title: 'Set a cue',
+		title: 'Tell it what to do',
 		targets: ['element-bar', 'view'],
 		text: [
-			'Move the element or change its colour, then press “Set a cue” ',
+			'Move the element, or give it another colour. Then press “Set a cue” ',
 			{ action: 'elementCue' },
-			'. Before the cue it stays as it was.'
+			'. A cue means: at this beat, look like this. Everything before it stays as it was.'
 		],
 		prepare: elements,
 		watch: setCue,
@@ -114,10 +105,10 @@ export const elementSteps: TourStep[] = [
 	},
 	{
 		id: 'element-timeline',
-		title: 'The cue in the timeline',
-		targets: ['timeline'],
+		title: 'Your cue is a block',
+		targets: ['timeline', 'view'],
 		text: [
-			'The block is the cue, from setting off to arriving. Drag it to another beat, or click it to change it.'
+			'The block starts where the change begins and ends where it is finished. Drag it to move the change to another beat. Click it to open “Timing”, where you choose how long it takes: short feels like a hit, long feels calm.'
 		],
 		prepare: elements
 	},
@@ -128,30 +119,30 @@ export const elementSteps: TourStep[] = [
 		text: [
 			'Go to the start ',
 			{ action: 'toStart' },
-			' and play ',
+			' and press play ',
 			{ action: 'play' },
-			'. Pause when you have seen it.'
+			'. The change should end right on the beat you chose. Pause when you have seen it.'
 		],
 		prepare: elements,
 		watch: playedAndPaused
 	},
 	{
 		id: 'element-light',
-		title: 'Appear and disappear',
-		targets: ['element-bar', 'element-tools'],
+		title: 'Not everything at once',
+		targets: ['element-bar', 'element-tools', 'view'],
 		text: [
-			'“Appear” and “Vanish” work from the cursor on. “Hide the stage” leaves only your elements, until you show it again.'
+			'“Appear” switches an element on at the current beat, and “Vanish” switches it off. Save some for later in the song, so there is always something new to see. “Hide the stage” leaves only what you built yourself.'
 		],
 		prepare: elements
 	},
 	{
 		id: 'element-tree',
-		title: 'Keep the overview',
+		title: 'Find everything again',
 		targets: ['panels'],
 		text: [
-			'All your elements are here. Choose several with Shift and press ',
+			'All your elements are in this list, and a click chooses one. Hold Shift to choose several and press ',
 			{ action: 'elementGroup' },
-			' to group them. Have fun!'
+			' to make them a group. A group moves and gets cues like a single element. Have fun with it!'
 		],
 		prepare: elements
 	}

@@ -70,7 +70,7 @@
 				ondragstart={(event: DragEvent) =>
 					startPatternDrag(event, {
 						content: asBorrowed(pattern.content),
-						mirrored: false
+						sharedId: pattern.id
 					})}
 				onclick={() => add(pattern)}
 			>
@@ -98,7 +98,9 @@
 		</li>
 	{/each}
 </ul>
-<a href={resolve('patterns')} target="_blank" class="text-link text-sm">Browse all patterns</a>
+<a href={resolve('workshop?type=pattern')} target="_blank" class="text-link text-sm">
+	Browse all patterns
+</a>
 {#if page > 0 || hasMore}
 	<div class="flex justify-center gap-2">
 		{#if page > 0}

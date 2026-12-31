@@ -11,7 +11,6 @@
 	import CommentSection from '#lib/components/site/CommentSection.svelte';
 	import DifficultyPicker from '#lib/components/site/DifficultyPicker.svelte';
 	import FitSign from '#lib/components/site/FitSign.svelte';
-	import FollowButton from '#lib/components/site/FollowButton.svelte';
 	import LevelHero from '#lib/components/site/LevelHero.svelte';
 	import LevelLinkCard from '#lib/components/site/LevelLinkCard.svelte';
 	import LevelOwnerPanel from '#lib/components/site/LevelOwnerPanel.svelte';
@@ -105,24 +104,11 @@
 	<div class="mb-4"><Notice kind="error">{form.message}</Notice></div>
 {/if}
 
-{#snippet followOwner()}
-	{#if !data.isOwner}
-		<span class="mx-1 inline-block align-middle">
-			<FollowButton
-				mapperId={level.ownerId}
-				mapperName={level.ownerName}
-				isFollowed={data.ownerFollow.isFollowed}
-				signedIn={data.user !== undefined}
-			/>
-		</span>
-	{/if}
-{/snippet}
-
 <LevelHero
 	{level}
-	ownerBadge={data.ownerBadge}
+	maker={data.maker}
+	viewerId={data.user?.id}
 	mappers={data.mappers}
-	beside={followOwner}
 	stageMakers={data.stageMakers}
 >
 	<Button

@@ -28,10 +28,10 @@
 	const colorLabels: [ColorName, string][] = [
 		['saberLeft', 'Red saber'],
 		['saberRight', 'Blue saber'],
-		['environmentLeft', 'First light'],
-		['environmentRight', 'Second light'],
-		['boostLeft', 'First, second set'],
-		['boostRight', 'Second, second set'],
+		['environmentLeft', 'Light 1'],
+		['environmentRight', 'Light 2'],
+		['boostLeft', 'Light 1, second colours'],
+		['boostRight', 'Light 2, second colours'],
 		['obstacle', 'Walls']
 	];
 	const stageChoices = stages.map((stage) => ({

@@ -211,6 +211,9 @@
 				)}
 		/>
 	</div>
+	<p class="text-sm text-muted">
+		The speed is how fast notes fly at the player. A higher offset lets them appear earlier.
+	</p>
 	{#if editor.level.difficulties.length > 1}
 		<Button size="small" variant="danger" onclick={remove}>
 			Remove {labelOf(editor.difficulty)}

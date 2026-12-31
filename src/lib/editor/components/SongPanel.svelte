@@ -117,6 +117,9 @@
 			onchange={(event: Event) => setGrid(editor.grid.beatsPerMinute, Number(textOf(event)))}
 		/>
 	</div>
+	<p class="text-sm text-muted">
+		Correct these if the lines in the timeline don’t meet the beats you hear.
+	</p>
 	{#if editor.difficulty.beatmap.bpmEvents.length > 2}
 		<p class="text-sm text-muted">
 			This level changes its tempo; setting a grid here replaces those changes.

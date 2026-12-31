@@ -43,7 +43,7 @@ function handName(note: Note): string {
 }
 
 /** Whether two cuts in a row swing the same way, which needs a reset in between. */
-function sameSwing(first: Note, second: Note): boolean {
+export function sameSwing(first: Note, second: Note): boolean {
 	if (first.direction === CutDirection.any || second.direction === CutDirection.any) {
 		return false;
 	}

@@ -20,6 +20,7 @@ import { mayUploadInBulk } from './bulkUploads';
 import { inspectArchive, type LevelArchive } from './levelArchive';
 import type { LevelDetails } from './levelInput';
 import { findLevel, levelRecord, userRecord, type LevelRow } from './levelRecords';
+import type { LevelUses } from './levelUses';
 import { keepsAiLabel, type RemixSource, type RemixSourceFinder } from './remixSources';
 
 /** The account that a new level belongs to. */
@@ -41,6 +42,7 @@ interface StoredArchive extends VersionFiles {
 	aiGenerated: boolean;
 	archiveSize: number;
 	stageMakers?: RecordId[];
+	uses: LevelUses;
 }
 
 function newLevelId(): string {
@@ -58,7 +60,7 @@ function searchText(details: LevelDetails, summary: LevelSummary): string {
 }
 
 function archiveFields(stored: StoredArchive) {
-	const { summary, aiGenerated, archiveHash, archiveSize, songHash, coverHash } = stored;
+	const { summary, aiGenerated, archiveHash, archiveSize, songHash, coverHash, uses } = stored;
 	return {
 		aiGenerated,
 		songName: summary.songName,
@@ -71,7 +73,8 @@ function archiveFields(stored: StoredArchive) {
 		archiveHash,
 		archiveSize,
 		songHash,
-		coverHash
+		coverHash,
+		...uses
 	};
 }
 
@@ -325,12 +328,13 @@ export class LevelService {
 		content: LevelArchive,
 		levelId?: string
 	): Promise<StoredArchive> {
-		const { summary, aiGenerated, archive, song, thumbnail, stageIds } = content;
+		const { summary, aiGenerated, archive, song, thumbnail, uses } = content;
 		await this.addSong(user, song);
 		return {
 			summary,
 			aiGenerated,
-			stageMakers: await findStageMakers(this.surreal, stageIds, user.id, levelId),
+			stageMakers: await findStageMakers(this.surreal, uses.usedStages, user.id, levelId),
+			uses,
 			archiveHash: await this.storage.put(archive),
 			archiveSize: archive.length,
 			songHash: song.hash,

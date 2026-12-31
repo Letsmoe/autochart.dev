@@ -9,7 +9,24 @@
 	import Kbd from './Kbd.svelte';
 	import PatternPanel from './PatternPanel.svelte';
 
-	let { editor, rewriting }: { editor: EditorState; rewriting: Rewriting } = $props();
+	interface Props {
+		editor: EditorState;
+		/** Offers to finish the level, and patterns; lessons leave it out. */
+		rewriting?: Rewriting;
+		/** The tools on offer; all of them unless narrowed. */
+		toolIds?: Tool[];
+		hasDirections?: boolean;
+		/** What the mouse does; lessons say it themselves. */
+		hasHelp?: boolean;
+	}
+
+	let {
+		editor,
+		rewriting,
+		toolIds = ['left', 'right', 'bomb', 'wall'],
+		hasDirections = true,
+		hasHelp = true
+	}: Props = $props();
 
 	let tools = $derived.by((): { id: Tool; label: string; color: string; action: string }[] => {
 		const { saberLeft, saberRight, obstacle } = editor.content.colors;
@@ -48,7 +65,7 @@
 	<section data-tour="tools">
 		<h2 class="mb-2 text-sm font-semibold text-muted">Place</h2>
 		<div role="group" aria-label="Tool" class="grid grid-cols-4 gap-2">
-			{#each tools as tool (tool.id)}
+			{#each tools.filter((tool) => toolIds.includes(tool.id)) as tool (tool.id)}
 				<button
 					type="button"
 					class="tool glow press"
@@ -86,52 +103,61 @@
 		</div>
 	</section>
 	<section class="flex items-center gap-4" data-tour="direction">
-		<div
-			role="group"
-			aria-label="Cut direction"
-			class="grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-night/50 p-1.5"
-			style:--tool-color={directionColor}
-		>
-			{#each directions as direction (direction.value)}
-				<button
-					type="button"
-					class="direction glow press"
-					aria-label="Direction {direction.name}"
-					title="Cut {direction.name}"
-					aria-pressed={editor.direction === direction.value}
-					onclick={() => chooseDirection(direction.value)}
-				>
-					{#if direction.turn === undefined}
-						<CircleIcon weight="fill" class="size-3" aria-hidden="true" />
-					{:else}
-						<ArrowUpIcon
-							weight="bold"
-							class="size-5"
-							style="rotate: {direction.turn}deg"
-							aria-hidden="true"
-						/>
-					{/if}
-					<Kbd action={direction.action} plain class="absolute right-1 bottom-1" />
-				</button>
-			{/each}
-		</div>
-		<ul class="flex flex-col gap-1.5 text-sm text-muted">
-			<li><strong class="text-ink">Click</strong> a cell to place</li>
-			<li><strong class="text-ink">Drag</strong> to aim the cut</li>
-			<li><strong class="text-ink">Right-click</strong> to delete</li>
-			<li><strong class="text-ink">Scroll</strong> through the song</li>
-		</ul>
+		{#if hasDirections}
+			<div
+				role="group"
+				aria-label="Cut direction"
+				class="grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-night/50 p-1.5"
+				style:--tool-color={directionColor}
+			>
+				{#each directions as direction (direction.value)}
+					<button
+						type="button"
+						class="direction glow press"
+						aria-label="Direction {direction.name}"
+						title="Cut {direction.name}"
+						aria-pressed={editor.direction === direction.value}
+						onclick={() => chooseDirection(direction.value)}
+					>
+						{#if direction.turn === undefined}
+							<CircleIcon weight="fill" class="size-3" aria-hidden="true" />
+						{:else}
+							<ArrowUpIcon
+								weight="bold"
+								class="size-5"
+								style="rotate: {direction.turn}deg"
+								aria-hidden="true"
+							/>
+						{/if}
+						<Kbd action={direction.action} plain class="absolute right-1 bottom-1" />
+					</button>
+				{/each}
+			</div>
+		{/if}
+		{#if hasHelp}
+			<ul class="flex flex-col gap-1.5 text-sm text-muted">
+				<li><strong class="text-ink">Click</strong> a cell to place</li>
+				<li><strong class="text-ink">Drag</strong> to aim the cut</li>
+				<li><strong class="text-ink">Right-click</strong> to delete</li>
+				<li><strong class="text-ink">Scroll</strong> through the song</li>
+			</ul>
+		{/if}
 	</section>
-	<section class="flex flex-col gap-2 border-t border-line pt-4">
-		<Button
-			size="small"
-			disabled={rewriting.running}
-			onclick={() => void rewriting.continueNotes()}
-		>
-			Finish in my style <Kbd action="continue" plain />
-		</Button>
-	</section>
-	<PatternPanel {editor} />
+	{#if rewriting}
+		<section class="flex flex-col gap-2 border-t border-line pt-4">
+			<Button
+				size="small"
+				disabled={rewriting.running}
+				onclick={() => void rewriting.continueNotes()}
+			>
+				Finish in my style <Kbd action="continue" plain />
+			</Button>
+			<p class="text-sm text-muted">
+				Writes the rest of the song after your last note, or after what you selected.
+			</p>
+		</section>
+		<PatternPanel {editor} />
+	{/if}
 </div>
 
 <style>

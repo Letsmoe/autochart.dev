@@ -28,8 +28,12 @@ test('publish a shape for light shows, find it, try colours, report and remove i
 		await visitor.goto('/shapes/publish');
 		await expect(visitor).toHaveURL(/\/sign-in/);
 		await joinAndConfirm(maker, 'Turner', `turner-${run}@example.org`);
-		await maker.goto('/shapes');
-		await maker.getByRole('link', { name: 'Publish a shape' }).click();
+		await maker.goto('/workshop');
+		await maker.getByRole('button', { name: 'Upload your own' }).click();
+		await maker
+			.getByRole('navigation', { name: 'What to upload' })
+			.getByRole('link', { name: 'Shape' })
+			.click();
 		await maker.getByLabel('Shape file').setInputFiles({
 			name: 'shape.glb',
 			mimeType: 'model/gltf-binary',
@@ -37,22 +41,26 @@ test('publish a shape for light shows, find it, try colours, report and remove i
 		});
 		await expect(maker.getByRole('region', { name: 'Preview of the shape' })).toBeVisible();
 		await maker.getByLabel('Name').fill(title);
-		await maker.getByLabel('I made this shape myself').check();
+		await maker.getByLabel('I made this shape').check();
 		await maker.getByRole('button', { name: 'Publish' }).click();
 		await expect(maker, 'the licence is still open').toHaveURL(/\/shapes\/publish$/);
-		await maker.getByLabel('I allow this site').check();
+		await maker.getByLabel('It stays mine').check();
 		await maker.getByRole('button', { name: 'Publish' }).click();
 		await expect(maker.getByRole('heading', { level: 1, name: title })).toBeVisible();
 		shapePath = new URL(maker.url()).pathname;
 	});
 
 	await test.step('find it among the shapes and not among the sabers', async () => {
-		await visitor.goto(`/sabers?query=${run}`);
-		await expect(visitor.getByText('No saber matches.')).toBeVisible();
-		await visitor.goto('/shapes');
+		await visitor.goto(`/workshop?type=saber&query=${run}`);
+		await expect(visitor.getByText('Nothing here matches.')).toBeVisible();
+		await visitor.goto('/workshop?type=shape');
 		await visitor.getByRole('searchbox', { name: 'Search' }).fill(run);
 		await visitor.getByRole('button', { name: 'Search' }).click();
 		await visitor.getByRole('link', { name: title }).click();
+		await visitor
+			.getByRole('region', { name: 'Chosen shape' })
+			.getByRole('link', { name: 'Open' })
+			.click();
 		await expect(visitor).toHaveURL(new RegExp(`${shapePath}$`));
 		await expect(visitor.getByText('Loading the shape…')).toHaveCount(0);
 		const before = await pictureOf(visitor);

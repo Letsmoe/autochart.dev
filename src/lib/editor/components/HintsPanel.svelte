@@ -29,8 +29,9 @@
 {/if}
 
 {#if editor.hints.length === 0}
-	<p class="text-sm text-muted">No unplayable patterns found.</p>
+	<p class="text-sm text-muted">Nothing here is impossible to play.</p>
 {:else}
+	<p class="mb-3 text-sm text-muted">These places are hard to play. Click one to go there.</p>
 	<ul class="flex flex-col gap-1">
 		{#each editor.hints as hint, index (index)}
 			<li>

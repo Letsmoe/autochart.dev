@@ -37,6 +37,20 @@ export interface LevelOption {
 	coverAddress: string;
 }
 
+/** Who made something, as it is shown beside it. */
+export interface Maker {
+	id: string;
+	name: string;
+	badge: ProfileBadge;
+	/** Empty without one. */
+	bio: string;
+	/** Public ones. */
+	levelCount: number;
+	followerCount: number;
+	/** By the visitor. */
+	isFollowed: boolean;
+}
+
 export interface FeaturedPlayer extends ProfileBadge {
 	id: string;
 	name: string;

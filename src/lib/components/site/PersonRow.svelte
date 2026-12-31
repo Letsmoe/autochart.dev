@@ -1,6 +1,7 @@
 <!-- @component Somebody with one main button; what is needed rarely is in a menu behind the dots. -->
 <script lang="ts">
 	import DotsThreeVerticalIcon from 'phosphor-svelte/lib/DotsThreeVerticalIcon';
+	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { placeAtButton } from '#lib/components/ui/popoverPlace.ts';
@@ -21,9 +22,13 @@
 		main?: PersonAction;
 		more?: PersonAction[];
 		onact: (person: Person, action: FriendAction) => void;
+		/** Another button. */
+		beside?: Snippet;
+		/** What there is to tell about them, over the whole width. */
+		below?: Snippet;
 	}
 
-	let { person, badge, note = '', main, more = [], onact }: Props = $props();
+	let { person, badge, note = '', main, more = [], onact, beside, below }: Props = $props();
 
 	const menuId = $props.id();
 	let menuButton = $state<HTMLButtonElement>();
@@ -33,14 +38,19 @@
 	}
 </script>
 
-<li class="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-hand-right/10">
+<li
+	class={[
+		'flex items-center gap-3 rounded-lg px-2 py-2',
+		below ? 'flex-wrap gap-y-1 bg-white/4' : 'hover:bg-hand-right/10'
+	]}
+>
 	<a
 		href={resolve(`users/${person.id}`)}
 		class="flex min-w-0 flex-1 items-center gap-3 no-underline"
 	>
 		<Avatar name={person.name} {badge} class="size-11 text-xl" />
 		<span class="min-w-0">
-			<span class="block truncate font-semibold">{person.name}</span>
+			<span class="line-clamp-2 leading-tight font-semibold break-words">{person.name}</span>
 			{#if note}<span class="block truncate text-sm text-muted">{note}</span>{/if}
 		</span>
 	</a>
@@ -54,6 +64,7 @@
 			{main.label}
 		</Button>
 	{/if}
+	{@render beside?.()}
 	{#if more.length > 0}
 		<button
 			bind:this={menuButton}
@@ -82,4 +93,5 @@
 			{/each}
 		</div>
 	{/if}
+	{@render below?.()}
 </li>

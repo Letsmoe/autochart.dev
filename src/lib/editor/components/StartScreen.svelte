@@ -8,14 +8,17 @@
 	import { resolve } from '$app/paths';
 	import StepList from '#lib/components/site/StepList.svelte';
 	import { downloadSizeBytes } from '#lib/generation/index.ts';
+	import LearnOffer from '#lib/learn/components/LearnOffer.svelte';
 	import { readLevel, type Level } from '#lib/level/index.ts';
 	import MenuTile from '#lib/menu/MenuTile.svelte';
 	import type { LevelCard } from '#lib/shared/catalogue.ts';
+	import type { ItemToUse } from '#lib/shared/workshop.ts';
 	import { GenerationTask } from '../task.svelte';
 	import EditorFrame from './EditorFrame.svelte';
 	import LevelsInProgress from './LevelsInProgress.svelte';
 	import PublishedLevels from './PublishedLevels.svelte';
 	import SongSetup from './SongSetup.svelte';
+	import WaitingItem from './WaitingItem.svelte';
 
 	interface Props {
 		message: string;
@@ -24,10 +27,12 @@
 		published: LevelCard[];
 		/** Chosen before the screen was opened. */
 		initialSong?: File;
+		/** Goes into the level that is opened. */
+		itemToUse?: ItemToUse;
 		onopen: (level: Level) => void;
 	}
 
-	let { message, isSignedIn, published, initialSong, onopen }: Props = $props();
+	let { message, isSignedIn, published, initialSong, itemToUse, onopen }: Props = $props();
 
 	const task = new GenerationTask('level');
 
@@ -40,6 +45,12 @@
 	let downloadNote = $derived.by(() => {
 		if (!downloadSize) return '';
 		return ` The first time, the generator is downloaded (${Math.round(downloadSize / 1e6)} MB).`;
+	});
+	/** Takes the item along to the level that is opened. */
+	let linkSuffix = $derived.by(() => {
+		if (itemToUse?.kind === 'stage') return `&stage=${itemToUse.stage.id}`;
+		if (itemToUse?.kind === 'pattern') return `&pattern=${itemToUse.pattern.id}`;
+		return '';
 	});
 	let steps = $derived([
 		{ title: 'Drop a song', text: 'MP3, Ogg, M4A, FLAC, WAV or Opus.' },
@@ -114,6 +125,12 @@
 		<p class="panel mb-4 text-hand-left" role="alert">{error}</p>
 	{/if}
 
+	{#if itemToUse}
+		<WaitingItem item={itemToUse} />
+	{:else if !song}
+		<LearnOffer />
+	{/if}
+
 	<input
 		bind:this={picker}
 		type="file"
@@ -133,13 +150,13 @@
 			class="room fills grid grid-cols-1 items-start gap-5 [--eye-height:45%] [--lean:3deg] lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] fit:pb-6"
 		>
 			<div class="lean-left scroll-box flex min-w-0 flex-col gap-5 max-lg:order-2">
-				<LevelsInProgress title="Continue where you left off">
+				<LevelsInProgress title="Continue where you left off" {linkSuffix}>
 					{#snippet empty()}
 						<p class="text-muted">Nothing unfinished. Drop a song to begin.</p>
 					{/snippet}
 				</LevelsInProgress>
 				{#if published.length > 0}
-					<PublishedLevels levels={published} />
+					<PublishedLevels levels={published} {linkSuffix} />
 				{/if}
 			</div>
 

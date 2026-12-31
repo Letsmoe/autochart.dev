@@ -39,8 +39,12 @@ test('publish a saber, find it, try colours, report and hide it @draws3d', async
 
 	let saberPath = '';
 	await test.step('publish, after a file that takes no colour', async () => {
-		await maker.goto('/sabers');
-		await maker.getByRole('link', { name: 'Publish a saber' }).click();
+		await maker.goto('/workshop');
+		await maker.getByRole('button', { name: 'Upload your own' }).click();
+		await maker
+			.getByRole('navigation', { name: 'What to upload' })
+			.getByRole('link', { name: 'Saber' })
+			.click();
 		await expect(maker.getByRole('heading', { level: 1 })).toHaveText('Publish a saber');
 		await chooseFile(maker, createGlb({ material: 'Wood' }));
 		await expect(maker.getByText('Nothing on this saber takes')).toBeVisible();
@@ -49,18 +53,18 @@ test('publish a saber, find it, try colours, report and hide it @draws3d', async
 
 		await maker.getByLabel('Name').fill(title);
 		await maker.getByLabel('Description').fill('Cold and fast.');
-		await maker.getByLabel('I made this saber myself').check();
+		await maker.getByLabel('I made this saber').check();
 		await maker.getByRole('button', { name: 'Publish' }).click();
 		await expect(maker, 'the licence is still open').toHaveURL(/\/sabers\/publish$/);
-		await maker.getByLabel('I allow this site').check();
+		await maker.getByLabel('It stays mine').check();
 		await maker.getByRole('button', { name: 'Publish' }).click();
 		await expect(maker.getByRole('heading', { level: 1, name: title })).toBeVisible();
 		saberPath = new URL(maker.url()).pathname;
 	});
 
 	await test.step('find it, and see it in other colours', async () => {
-		await visitor.goto('/sabers');
-		await expect(visitor.getByRole('region', { name: 'By AutoChart' })).toContainText('Classic');
+		await visitor.goto('/workshop?type=saber');
+		await expect(visitor.getByRole('link', { name: 'Classic' })).toBeVisible();
 		await visitor.getByRole('searchbox', { name: 'Search' }).fill(run);
 		await visitor.getByRole('button', { name: 'Search' }).click();
 		await visitor.getByRole('link', { name: title }).click();
@@ -135,8 +139,8 @@ test('publish a saber, find it, try colours, report and hide it @draws3d', async
 		await maker.getByText('Edit details').click();
 		await maker.getByRole('button', { name: 'Delete saber' }).click();
 		await maker.getByRole('button', { name: 'Delete', exact: true }).click();
-		await expect(maker).toHaveURL(/\/sabers$/);
-		await expect(maker.getByRole('region', { name: 'Yours' })).toHaveCount(0);
+		await expect(maker).toHaveURL(/\/workshop\?type=saber$/);
+		await expect(maker.getByRole('link', { name: title })).toHaveCount(0);
 	});
 
 	expect(problems).toEqual([]);
