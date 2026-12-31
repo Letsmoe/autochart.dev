@@ -36,6 +36,7 @@ import teamMessages from './0040_team_messages.surql?raw';
 import nearestPlay from './0041_nearest_play.surql?raw';
 import levelUses from './0042_level_uses.surql?raw';
 import discord from './0043_discord.surql?raw';
+import headsetCopies from './0044_headset_copies.surql?raw';
 
 export interface Migration {
 	name: string;
@@ -81,5 +82,6 @@ export const migrations: Migration[] = [
 	{ name: '0040_team_messages', statements: teamMessages },
 	{ name: '0041_nearest_play', statements: nearestPlay },
 	{ name: '0042_level_uses', statements: levelUses },
-	{ name: '0043_discord', statements: discord }
+	{ name: '0043_discord', statements: discord },
+	{ name: '0044_headset_copies', statements: headsetCopies }
 ];

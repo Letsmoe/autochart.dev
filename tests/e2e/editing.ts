@@ -12,11 +12,12 @@ export async function openTab(page: Page, name: string): Promise<void> {
 	await tab.click();
 }
 
-/** So that neither the welcome nor the first tour lies over what a test uses. */
+/** So that neither the welcome, the first tour nor the headset reminder lies over what a test uses. */
 export async function skipIntroductions(target: Page | BrowserContext): Promise<void> {
 	await target.addInitScript(() => {
 		localStorage.setItem('editor-welcome-seen', 'yes');
 		localStorage.setItem('editor-tutorial-seen', 'yes');
+		localStorage.setItem('editor-headset-seen', 'yes');
 	});
 }
 

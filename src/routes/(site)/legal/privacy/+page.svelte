@@ -121,11 +121,12 @@
 		<li>
 			<strong>Your headsets, if you link any:</strong> when each was linked and last seen, and the songs
 			you upload for them, with a fingerprint of their sound. Your headsets also fetch your unfinished
-			levels. If you switch on saving to your account in the mod, it also uploads the songs on your headset
-			and the levels it made, which become unfinished levels. Only you and your headsets get them back.
-			If you send somebody’s dare link to your headset, we keep which link it was, so that your headset
-			can fetch it. The PC version keeps the key to your account and plays that were not sent yet in a
-			private folder on your computer. Signing out deletes both.
+			levels, and we keep which version each has and since when. If you switch on saving to your account
+			in the mod, it also uploads the songs on your headset and the levels it made, which become unfinished
+			levels. Only you and your headsets get them back. If you send somebody’s dare link to your headset,
+			we keep which link it was, so that your headset can fetch it. The PC version keeps the key to your
+			account and plays that were not sent yet in a private folder on your computer. Signing out deletes
+			both.
 		</li>
 		<li>
 			<strong>Weekly challenge:</strong> which level you entered and which one you voted for. Entries

@@ -9,7 +9,13 @@ import { queryFirst, queryRows } from '#lib/server/db/client.ts';
 import { userRecord } from '#lib/server/levels/levelRecords.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { hashContent } from '#lib/server/storage/blobStorage.ts';
-import { headsetLimits, type LinkedHeadset } from '#lib/shared/headsets.ts';
+import { progressRecordOf } from '#lib/server/sharing/sharedRecords.ts';
+import {
+	headsetLimits,
+	type LevelSync,
+	type LinkedHeadset,
+	type SyncedHeadset
+} from '#lib/shared/headsets.ts';
 
 /** Without letters and digits that look alike. There are 32, so every byte gives one with equal chance. */
 const codeLetters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -29,6 +35,25 @@ export interface HeadsetOwner {
 
 interface OwnerRow extends HeadsetOwner {
 	suspended: boolean;
+}
+
+interface CopyRow {
+	headset: string;
+	revision: number;
+	syncedAt: unknown;
+}
+
+function levelStateOf(level: { hasSong: boolean } | undefined): LevelSync['level'] {
+	if (!level) return 'missing';
+	if (!level.hasSong) return 'withoutSong';
+	return 'ready';
+}
+
+function syncedHeadset(id: string, copy: CopyRow | undefined, revision: number): SyncedHeadset {
+	if (!copy) return { id, state: 'missing' };
+	const syncedAt = new Date(String(copy.syncedAt)).toISOString();
+	if (copy.revision < revision) return { id, state: 'outdated', syncedAt };
+	return { id, state: 'current', syncedAt };
 }
 
 function newSecret(): string {
@@ -131,6 +156,50 @@ export class Headsets {
 			linkedAt: new Date(String(linkedAt)).toISOString(),
 			lastSeenAt: new Date(String(lastSeenAt)).toISOString()
 		}));
+	}
+
+	/** The headset with the token has this revision of the level now. */
+	async noteCopy(token: string, levelId: string, revision: number): Promise<void> {
+		const headset = await queryFirst<{ id: RecordId }>(
+			this.surreal,
+			surql`SELECT id FROM headset WHERE tokenHash = ${hashSecret(token)}`
+		);
+		if (!headset) return;
+		const level = progressRecordOf(levelId);
+		// One record for each pair, also when two requests come at once
+		const copy = new RecordId('headsetCopy', [headset.id.id, levelId]);
+		await this.surreal.query(
+			surql`UPSERT ${copy} MERGE ${{ headset: headset.id, level, revision, syncedAt: new Date() }}`
+		);
+	}
+
+	/** Which of the owner's headsets have the level as it is in the account. */
+	async syncOf(ownerId: string, levelId: string): Promise<LevelSync> {
+		const record = progressRecordOf(levelId);
+		const [headsets, level, copies] = await Promise.all([
+			this.list(ownerId),
+			queryFirst<{ revision: number; hasSong: boolean }>(
+				this.surreal,
+				surql`SELECT revision, songHash != NONE AS hasSong FROM ${record}
+					WHERE owner = ${userRecord(ownerId)}`
+			),
+			queryRows<CopyRow>(
+				this.surreal,
+				surql`SELECT record::id(headset) AS headset, revision, syncedAt FROM headsetCopy
+					WHERE level = ${record} AND headset.owner = ${userRecord(ownerId)}`
+			)
+		]);
+		const revision = level?.revision || 0;
+		return {
+			level: levelStateOf(level),
+			headsets: headsets.map(({ id }) =>
+				syncedHeadset(
+					id,
+					copies.find(({ headset }) => headset === id),
+					revision
+				)
+			)
+		};
 	}
 
 	async unlink(ownerId: string, id: string): Promise<void> {
