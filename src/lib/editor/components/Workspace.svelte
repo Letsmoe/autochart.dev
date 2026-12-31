@@ -43,6 +43,8 @@
 	import { Rewriting } from '../rewriting.svelte';
 	import { StageLights } from '../stageLights.svelte';
 	import { GenerationTask } from '../task.svelte';
+	import { needsHeadsetReminder, rememberHeadsetReminder } from '../headsetReminder';
+	import { HeadsetSync } from '../headsetSync.svelte';
 	import { highlightOf } from '../lighting';
 	import type { Preparation } from '../tutorial/steps';
 	import type { Tour } from '../tutorial/tour.svelte';
@@ -56,6 +58,7 @@
 	import ElementBar from './ElementBar.svelte';
 	import ElementPanel from './ElementPanel.svelte';
 	import ElementTools from './ElementTools.svelte';
+	import HeadsetDialog from './HeadsetDialog.svelte';
 	import HintsPanel from './HintsPanel.svelte';
 	import HotkeyDialog from './HotkeyDialog.svelte';
 	import LightPanel from './LightPanel.svelte';
@@ -78,6 +81,8 @@
 		editor: EditorState;
 		/** Undefined without an account. */
 		userId: string | undefined;
+		/** Whether the account has linked one. */
+		hasHeadset: boolean;
 		offersBasicShows: boolean;
 		onclose: () => void;
 		/** Of a version to compare as the level opens, or empty. */
@@ -93,6 +98,7 @@
 	let {
 		editor,
 		userId,
+		hasHeadset,
 		offersBasicShows,
 		onclose,
 		comparedKey,
@@ -131,6 +137,24 @@
 	const panelId = $props.id();
 	let helping = $state(false);
 	let choosingPeople = $state(false);
+	let showingHeadset = $state(false);
+
+	/** Also for a level without changes, which the account may not have at all. */
+	let isInAccount = $derived.by(() => {
+		if (editor.sharing) return editor.sharing.status === 'saved';
+		return saver.status === 'account' || saver.status === 'unchanged';
+	});
+
+	/** Levels that belong to somebody else do not get to the visitor's headset. */
+	let isOwnLevel = $derived(!editor.sharing || editor.sharing.isOwner);
+	const headsetSync = untrack(
+		() =>
+			new HeadsetSync(hasHeadset, () => {
+				let levelId: string | undefined;
+				if (userId !== undefined && isOwnLevel) levelId = editor.progressId;
+				return { levelId, isSaved: isInAccount, isOpen: showingHeadset };
+			})
+	);
 
 	let comments = $derived(editor.sharing?.comments);
 	let editingActivities: Activity[] = [
@@ -233,6 +257,7 @@
 			tours[lesson.tour].tour.startAsLesson(localStorage);
 		} else {
 			tours.workspace.tour.startOnFirstVisit(localStorage);
+			if (!tours.workspace.tour.isRunning) remindOfHeadset();
 		}
 		showWhereMissed();
 		return () => cutSounds.dispose();
@@ -245,6 +270,16 @@
 		}
 		sidePanel.show('edit');
 		editor.mode = 'notes';
+	}
+
+	function showHeadset(): void {
+		rememberHeadsetReminder(localStorage);
+		showingHeadset = true;
+	}
+
+	function remindOfHeadset(): void {
+		if (!isOwnLevel || lesson) return;
+		if (needsHeadsetReminder(localStorage, headsetSync.isLinked)) showHeadset();
 	}
 
 	function showWhereMissed(): void {
@@ -405,6 +440,7 @@
 			reportActivity('levelExported');
 			track('level exported', { handmadePercent: wholePercent(handmadeShare(editor.level)) });
 			setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+			remindOfHeadset();
 		} catch (failure) {
 			showToast((failure as Error).message, 'error');
 		}
@@ -474,6 +510,7 @@
 />
 
 <SharingDialog bind:open={choosingPeople} {editor} {userId} {saver} />
+<HeadsetDialog bind:open={showingHeadset} sync={headsetSync} />
 {#if editor.sharing}
 	<SharingEnd message={editor.sharing.endedMessage} {onclose} />
 {/if}
@@ -485,6 +522,8 @@
 		onclose={close}
 		onhelp={() => (helping = true)}
 		onpeople={() => (choosingPeople = true)}
+		onheadset={showHeadset}
+		headsetSummary={headsetSync.summary}
 		ondownload={download}
 		onpublish={publish}
 	/>

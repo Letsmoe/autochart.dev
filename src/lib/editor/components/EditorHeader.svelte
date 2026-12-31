@@ -1,5 +1,8 @@
 <!-- @component The bar above the editor: the level on the left, playback in the middle, what to do with it on the right. -->
 <script lang="ts">
+	import ArrowsClockwiseIcon from 'phosphor-svelte/lib/ArrowsClockwiseIcon';
+	import CheckCircleIcon from 'phosphor-svelte/lib/CheckCircleIcon';
+	import VirtualRealityIcon from 'phosphor-svelte/lib/VirtualRealityIcon';
 	import Logo from '#lib/components/site/Logo.svelte';
 	import { Button, Select } from '#lib/components/ui/index.ts';
 	import { labelOf, timeText } from '#lib/preview/levelChoice.ts';
@@ -8,6 +11,7 @@
 	import type { EditorState } from '../editorState.svelte';
 	import type { SaveStatus } from '../progressSaver.svelte';
 	import type { SharingStatus } from '../sharedEditing.svelte';
+	import type { SyncSummary } from '../syncSummary';
 	import IconButton from './IconButton.svelte';
 	import Kbd from './Kbd.svelte';
 	import PresentPeople from './PresentPeople.svelte';
@@ -18,6 +22,9 @@
 		onclose: () => void;
 		onhelp: () => void;
 		onpeople: () => void;
+		onheadset: () => void;
+		/** Undefined without a linked headset. */
+		headsetSummary: SyncSummary | undefined;
 		ondownload: () => void;
 		onpublish: () => void;
 	}
@@ -31,7 +38,17 @@
 		offline: 'No connection, saved in this browser'
 	};
 
-	let { editor, status, onclose, onhelp, onpeople, ondownload, onpublish }: Props = $props();
+	let {
+		editor,
+		status,
+		onclose,
+		onhelp,
+		onpeople,
+		onheadset,
+		headsetSummary,
+		ondownload,
+		onpublish
+	}: Props = $props();
 
 	let songName = $derived(editor.level.info.songName || 'Untitled');
 	let difficultyOptions = $derived(
@@ -134,6 +151,30 @@
 			onclick={onhelp}
 			data-tour="hotkeys"
 		/>
+		{#if !editor.sharing || editor.sharing.isOwner}
+			<Button
+				size="small"
+				variant="secondary"
+				onclick={onheadset}
+				title={headsetSummary?.text || 'Play in your headset'}
+			>
+				<VirtualRealityIcon weight="bold" class="size-5" aria-hidden="true" />
+				<span class="max-xl:sr-only">Headset</span>
+				{#if headsetSummary?.isCurrent}
+					<CheckCircleIcon
+						weight="fill"
+						class="size-4 text-hand-right max-xl:-mt-4 max-xl:-ml-5"
+						aria-hidden="true"
+					/>
+				{:else if headsetSummary}
+					<ArrowsClockwiseIcon
+						weight="bold"
+						class="size-4 text-muted max-xl:-mt-4 max-xl:-ml-5"
+						aria-hidden="true"
+					/>
+				{/if}
+			</Button>
+		{/if}
 		<Button size="small" variant="secondary" onclick={ondownload} data-tour="download">
 			Download <Kbd action="download" />
 		</Button>

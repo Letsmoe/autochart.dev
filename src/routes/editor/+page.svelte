@@ -211,6 +211,7 @@
 	<Workspace
 		{editor}
 		userId={data.user?.id}
+		hasHeadset={data.hasHeadset}
 		offersBasicShows={data.offersBasicShows}
 		{comparedKey}
 		{itemToUse}

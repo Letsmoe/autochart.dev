@@ -121,7 +121,8 @@ it('keeps what a used database holds, and rates the levels that were there', asy
 		'0040_team_messages',
 		'0041_nearest_play',
 		'0042_level_uses',
-		'0043_discord'
+		'0043_discord',
+		'0044_headset_copies'
 	]);
 	expect(await readAll()).toEqual(known);
 

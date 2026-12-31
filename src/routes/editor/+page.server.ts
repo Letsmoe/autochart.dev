@@ -10,7 +10,7 @@ import type { PageServerLoad } from './$types';
 
 /** `?join=` is an invitation to edit somebody's level, `?stage=` and `?pattern=` something to put into one. */
 export const load: PageServerLoad = async ({ locals, url }) => {
-	const { surreal, settings, sharedLevels } = services();
+	const { surreal, settings, sharedLevels, headsets } = services();
 	const inviteToken = url.searchParams.get('join') || '';
 	if (inviteToken) requirePageUser(locals, url);
 	const { donationUrl, offersBasicShows } = settings;
@@ -21,12 +21,20 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	]);
 	const settingsData = { donationUrl, offersBasicShows, challengeSong, itemToUse, inviteToken };
 	if (!user) {
-		return { userBadge: emptyBadge, published: [], invitation: undefined, ...settingsData };
+		return {
+			userBadge: emptyBadge,
+			published: [],
+			invitation: undefined,
+			hasHeadset: false,
+			...settingsData
+		};
 	}
-	const [userBadge, published, invitation] = await Promise.all([
+	const [userBadge, published, invitation, linked] = await Promise.all([
 		readBadge(surreal, user.id),
 		listLevelsOfOwner(surreal, user.id, false),
-		sharedLevels.invitation(inviteToken)
+		sharedLevels.invitation(inviteToken),
+		headsets.list(user.id)
 	]);
-	return { user, userBadge, published, invitation, ...settingsData };
+	const hasHeadset = linked.length > 0;
+	return { user, userBadge, published, invitation, hasHeadset, ...settingsData };
 };

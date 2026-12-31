@@ -1,11 +1,12 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { surql, type Surreal } from 'surrealdb';
+import { RecordId, surql, type Surreal } from 'surrealdb';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withoutSongTags } from '#lib/level/oggTags.ts';
 import type { SessionUser } from '#lib/server/auth/guards.ts';
 import { runMigrations } from '#lib/server/db/migrate.ts';
+import { migrations } from '#lib/server/db/migrations/index.ts';
 import { Headsets, linkMinutes } from '#lib/server/headsets/headsets.ts';
 import { HeadsetSongs } from '#lib/server/headsets/headsetSongs.ts';
 import { userRecord } from '#lib/server/levels/levelRecords.ts';
@@ -133,6 +134,65 @@ describe('linking a headset', () => {
 
 		await surreal.query(surql`UPDATE ${userRecord('collector')} SET suspended = true`);
 		await expect(headsets.ownerOf(token)).rejects.toMatchObject({ status: 403 });
+	});
+});
+
+describe('a level on headsets', () => {
+	it('is missing, up to date or outdated on each, and forgotten with the headset', async () => {
+		const owner = await createUser('syncer');
+		await createUser('nosy');
+		const [first] = [await linkHeadset(owner.id), await linkHeadset(owner.id)];
+		const levelId = newProgressId();
+		const save = (basedOn: number) =>
+			levels.save(owner, levelId, {
+				content: createLevelUpload({ noteCount: 10 + basedOn }),
+				cover: undefined,
+				publishedId: '',
+				basedOn
+			});
+		const statesFor = async (userId: string) => {
+			const { level, headsets: synced } = await headsets.syncOf(userId, levelId);
+			return [level, ...synced.map(({ state }) => state)];
+		};
+
+		expect(await statesFor(owner.id)).toEqual(['missing', 'missing', 'missing']);
+		await save(0);
+		expect(await statesFor(owner.id)).toEqual(['withoutSong', 'missing', 'missing']);
+		await levels.keepSong(owner, levelId, withoutSongTags(makeSong('Synced')) as Uint8Array);
+		await headsets.noteCopy(first, levelId, 1);
+		expect(await statesFor(owner.id)).toEqual(['ready', 'current', 'missing']);
+		await save(1);
+		expect(await statesFor(owner.id)).toEqual(['ready', 'outdated', 'missing']);
+		await headsets.noteCopy(first, levelId, 2);
+		expect(await statesFor(owner.id)).toEqual(['ready', 'current', 'missing']);
+		expect(await statesFor('nosy')).toEqual(['missing']);
+
+		await headsets.unlinkToken(first);
+		expect(await surreal.query(surql`SELECT * FROM headsetCopy`)).toEqual([[]]);
+	});
+
+	it('counts as fetched before this was kept if the headset was seen after the last change', async () => {
+		const owner = await createUser('early');
+		await linkHeadset(owner.id);
+		const [older, newer] = [newProgressId(), newProgressId()];
+		for (const id of [older, newer]) {
+			await levels.save(owner, id, {
+				content: createLevelUpload(),
+				cover: undefined,
+				publishedId: '',
+				basedOn: 0
+			});
+			await levels.keepSong(owner, id, withoutSongTags(makeSong('Early')) as Uint8Array);
+		}
+		await surreal.query(
+			surql`UPDATE ${new RecordId('levelInProgress', older)} SET updatedAt = time::now() - 1d;
+				UPDATE ${new RecordId('levelInProgress', newer)} SET updatedAt = time::now() + 1d`
+		);
+		const { statements } = migrations.find(({ name }) => name === '0044_headset_copies')!;
+		await surreal.query(statements.slice(statements.indexOf('FOR $headset')));
+
+		expect((await headsets.syncOf(owner.id, older)).headsets[0].state).toBe('current');
+		expect((await headsets.syncOf(owner.id, newer)).headsets[0].state).toBe('missing');
 	});
 });
 

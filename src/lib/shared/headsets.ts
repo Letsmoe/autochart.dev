@@ -7,6 +7,20 @@ export interface LinkedHeadset {
 	lastSeenAt: string;
 }
 
+export interface SyncedHeadset {
+	id: string;
+	/** Of the level on it, compared with the one in the account. */
+	state: 'current' | 'outdated' | 'missing';
+	/** ISO 8601, unless it never had the level. */
+	syncedAt?: string;
+}
+
+/** Where a level in progress is. Headsets only get levels that the account has with their song. */
+export interface LevelSync {
+	level: 'ready' | 'withoutSong' | 'missing';
+	headsets: SyncedHeadset[];
+}
+
 export interface HeadsetSong {
 	id: string;
 	/** The file name without its extension. */

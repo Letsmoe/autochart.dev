@@ -39,6 +39,10 @@ test('drop a song, generate, edit, undo, download and read the level again', asy
 	await expect(tour).toBeHidden();
 
 	const generated = await downloadedLevel(page);
+	// The first download tells about the easier way into the game.
+	const headset = page.getByRole('dialog', { name: 'Play it in your headset' });
+	await headset.getByRole('button', { name: 'Close' }).click();
+	await expect(headset).toBeHidden();
 	expect(generated.info.songAuthorName).toBe('Test Band');
 	expect(generated.difficulties.map((difficulty) => difficulty.name)).toEqual(['Expert']);
 	const before = generated.difficulties[0].beatmap.notes.length;
