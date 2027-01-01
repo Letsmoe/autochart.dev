@@ -6,6 +6,7 @@
 	import { Button, Field, Select, showToast } from '#lib/components/ui/index.ts';
 	import { levelLimits, type Visibility } from '#lib/shared/catalogue.ts';
 	import DeleteLevelDialog from './DeleteLevelDialog.svelte';
+	import DescriptionField from './DescriptionField.svelte';
 	import PublishedVersionList from './PublishedVersionList.svelte';
 	import RemixChoice from './RemixChoice.svelte';
 	import SongRightsFields from './SongRightsFields.svelte';
@@ -62,13 +63,7 @@
 				maxlength={levelLimits.titleLength}
 				required
 			/>
-			<Field
-				label="Description"
-				name="description"
-				multiline
-				value={level.description}
-				maxlength={levelLimits.descriptionLength}
-			/>
+			<DescriptionField description={level.description} />
 			<TagField tags={level.tags} />
 			<Select
 				label="Visibility"

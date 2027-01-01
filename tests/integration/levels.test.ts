@@ -94,6 +94,26 @@ describe('levels', () => {
 		expect(level?.difficulties[0]).toMatchObject({ name: 'Expert', notes: 40 });
 	});
 
+	it('names the owner as the mapper where the file names the generator', async () => {
+		const draft = details({ visibility: 'draft' });
+		const mapperOf = async (levelId: string) => {
+			const level = await findLevel(surreal, levelId);
+			const file = await createFileStorage(directory).get(level?.archiveHash || '');
+			const { info } = await readLevel(new Uint8Array(file || []));
+			expect(level?.levelAuthorName).toBe(info.levelAuthorName);
+			return info.levelAuthorName;
+		};
+		const generated = createLevelUpload({ levelAuthorName: 'AutoChart' });
+		const named = await levels.publish(owner, draft, generated);
+		expect(await mapperOf(named)).toBe('Owner');
+
+		await levels.replace(owner, named, draft, createLevelUpload({ levelAuthorName: 'Somebody' }));
+		expect(await mapperOf(named)).toBe('Somebody');
+		await levels.replace(owner, named, draft, generated);
+		expect(await mapperOf(named)).toBe('Owner');
+		await levels.delete(owner, named);
+	});
+
 	it('works out by itself whether a level gets the label for generated ones', async () => {
 		const upload = async (removedNotes: number) => {
 			const written = await readLevel(createLevelUpload({ songName: 'Machine Made' }));

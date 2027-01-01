@@ -1,6 +1,7 @@
 /** Starting remixes, and what a level's page says about them. */
 import { BoundQuery, surql } from 'surrealdb';
 import { chartsOf, readLevel, recordGenerated, writeLevel, type Level } from '#lib/level/index.ts';
+import { withMapperName } from '#lib/level/mapperName.ts';
 import type { SessionUser } from '#lib/server/auth/guards.ts';
 import { queryFirst, queryRows, type Queryable } from '#lib/server/db/client.ts';
 import { RequestError } from '#lib/server/requestError.ts';
@@ -57,10 +58,15 @@ export async function remixLinks(database: Queryable, level: LevelRow): Promise<
 	};
 }
 
-/** The copy of a generated level counts as not edited by hand yet. */
-function copyFor(original: LevelRow, level: Level): Level {
-	if (original.aiGenerated) return recordGenerated(level);
-	return level;
+/**
+ * The copy of a generated level counts as not edited by hand yet. Its original's owner was named as the mapper
+ * only for having generated it, so the remixer takes their place.
+ */
+function copyFor(user: SessionUser, original: LevelRow, level: Level): Level {
+	if (!original.aiGenerated) return level;
+	const copy = recordGenerated(level);
+	if (copy.info.levelAuthorName !== original.ownerName) return withMapperName(copy, user.name);
+	return { ...copy, info: { ...copy.info, levelAuthorName: user.name } };
 }
 
 export class Remixes {
@@ -80,7 +86,7 @@ export class Remixes {
 		const original = await this.remixableLevel(user, levelId);
 		const archive = await this.storage.get(original.archiveHash);
 		if (!archive) throw new RequestError(404, 'There is no such level to remix.');
-		const level = copyFor(original, await readLevel(new Uint8Array(archive)));
+		const level = copyFor(user, original, await readLevel(new Uint8Array(archive)));
 		const progressId = await this.keep(user, original, level);
 		await noteRemixSource(this.surreal, user.id, {
 			original: levelRecord(original.id),

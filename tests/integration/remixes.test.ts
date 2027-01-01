@@ -134,6 +134,25 @@ describe('who may remix what', () => {
 	});
 });
 
+describe('the mapper in the file of a remix', () => {
+	it('is the remixer where the original was generated, and stays for a level made by hand', async () => {
+		const upload = createLevelUpload({ songName: 'Mapper Song', levelAuthorName: 'AutoChart' });
+		const level = await readLevel(upload);
+		const byHand = await levels.publish(owner, details('By Hand'), upload);
+		const generated = await levels.publish(
+			owner,
+			details('Generated'),
+			await writeLevel(recordGenerated(level))
+		);
+
+		const handmadeCopy = await copyOf(await remixes.start(remixer, byHand));
+		const generatedCopy = await copyOf(await remixes.start(remixer, generated));
+
+		expect(handmadeCopy.info.levelAuthorName).toBe('maker');
+		expect(generatedCopy.info.levelAuthorName).toBe('remixer');
+	});
+});
+
 describe('publishing a remix', () => {
 	it('names the original, with or without what the browser says', async () => {
 		const original = await publishOriginal('Source Song');

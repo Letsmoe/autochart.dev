@@ -8,6 +8,7 @@ export const ownSong = { songLicence: 'own', songSource: '' } as const;
 
 export interface FixtureOptions {
 	songName?: string;
+	levelAuthorName?: string;
 	/** Instead of the one made up for the name. */
 	song?: Uint8Array;
 	environmentName?: string;
@@ -69,6 +70,7 @@ export const songStart = new Uint8Array(
 export function levelFiles(options: FixtureOptions = {}): Record<string, Uint8Array> {
 	const {
 		songName = 'Fixture Song',
+		levelAuthorName = 'Fixture Mapper',
 		environmentName = 'DefaultEnvironment',
 		noteCount = 40,
 		difficulty = 'Expert'
@@ -78,7 +80,7 @@ export function levelFiles(options: FixtureOptions = {}): Record<string, Uint8Ar
 		_songName: songName,
 		_songSubName: '',
 		_songAuthorName: 'Fixture Artist',
-		_levelAuthorName: 'Fixture Mapper',
+		_levelAuthorName: levelAuthorName,
 		_beatsPerMinute: 120,
 		_songFilename: 'song.egg',
 		_coverImageFilename: 'cover.png',

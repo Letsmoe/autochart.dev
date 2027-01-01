@@ -7,6 +7,7 @@
 	import { track } from '#lib/analytics/analytics.ts';
 	import AuthorshipNotice from '#lib/components/site/AuthorshipNotice.svelte';
 	import CoverPicker from '#lib/components/site/CoverPicker.svelte';
+	import DescriptionField from '#lib/components/site/DescriptionField.svelte';
 	import Notice from '#lib/components/site/Notice.svelte';
 	import PageTitle from '#lib/components/site/PageTitle.svelte';
 	import RemixChoice from '#lib/components/site/RemixChoice.svelte';
@@ -192,13 +193,7 @@
 				maxlength={levelLimits.titleLength}
 				bind:value={title}
 			/>
-			<Field
-				label="Description"
-				name="description"
-				multiline
-				maxlength={levelLimits.descriptionLength}
-				value={published?.description}
-			/>
+			<DescriptionField description={published?.description} />
 			<TagField tags={published?.tags} />
 			<Select
 				label="Visibility"

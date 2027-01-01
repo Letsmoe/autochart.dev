@@ -8,7 +8,6 @@
 			durationSeconds: number;
 			beatsPerMinute: number;
 			environmentName: string;
-			levelAuthorName: string;
 			downloadCount: number;
 			versionNumber: number;
 		};
@@ -21,7 +20,6 @@
 		['Length', formatDuration(level.durationSeconds)],
 		['Tempo', `${Math.round(level.beatsPerMinute)} BPM`],
 		['Stage', level.environmentName.replace('Environment', '')],
-		['Mapper', level.levelAuthorName],
 		['Downloads', String(level.downloadCount)],
 		['Version', String(level.versionNumber)]
 	]);
