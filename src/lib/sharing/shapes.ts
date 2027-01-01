@@ -55,9 +55,11 @@ const beatmap = fields({
 	chains: timed(),
 	basicEvents: timed(),
 	boostEvents: timed(),
+	rotationEvents: timed(),
 	colorGroups: timed(),
 	rotationGroups: timed(),
 	translationGroups: timed(),
+	jumpSpeedEvents: timed(),
 	unknown: fields({
 		// The record of what the generator wrote, see `authorship.ts`: moments and shapes by turns
 		customData: fields({ autoChartGenerated: { kind: 'values', width: 2 } }, true)

@@ -286,18 +286,19 @@ function paintedGroup(
 		const full = { color: firstStep.color as LightColor, brightness: 1, ...brush };
 		return { ...group, boxes: [colorBox(stepsOfBrush(full as LightBrush))] };
 	}
+	const shownBrightness = lookOfGroup(group)?.brightness || 0;
 	const boxes = group.boxes.map((box) => ({
 		...box,
-		steps: box.steps.map((step) => paintedStep(step, brush, firstStep.brightness))
+		steps: box.steps.map((step) => paintedStep(step, brush, shownBrightness))
 	}));
 	return { ...group, boxes };
 }
 
-/** Brightness keeps the steps' share of the first one, so fades stay fades. */
+/** Brightness keeps the steps' share of the one that is shown, so fades stay fades. */
 function paintedStep(
 	step: ColorStep,
 	brush: Partial<LightBrush>,
-	firstBrightness: number
+	shownBrightness: number
 ): ColorStep {
 	const next = { ...step };
 	if (brush.color !== undefined) {
@@ -307,8 +308,8 @@ function paintedStep(
 		return next;
 	}
 	let share = 1;
-	if (firstBrightness > 0) {
-		share = step.brightness / firstBrightness;
+	if (shownBrightness > 0) {
+		share = step.brightness / shownBrightness;
 	}
 	next.brightness = brush.brightness * share;
 	return next;

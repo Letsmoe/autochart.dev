@@ -5,6 +5,7 @@
 	import { applyEffect, strobeStepBeats, type EffectName } from '../lightEffects';
 	import LightColors from './LightColors.svelte';
 	import LightLook from './LightLook.svelte';
+	import PanelSection from './PanelSection.svelte';
 
 	interface Props {
 		editor: EditorState;
@@ -76,52 +77,56 @@
 	<Button size="small" variant="secondary" class="self-start" onclick={onlearn}>
 		How do lights work?
 	</Button>
+	<p class="text-sm text-muted">
+		<strong class="text-ink">Click</strong> the timeline to place a light,
+		<strong class="text-ink">Alt-drag</strong> to draw a row of them.
+	</p>
 	<div class="flex flex-col gap-3" data-tour="light-brush">
 		<LightColors {editor} value={editor.brush.color} />
 		<LightLook {editor} look={editor.brush} />
 	</div>
 
-	<fieldset class="flex flex-col gap-2 border-t border-line pt-3" data-tour="light-effect">
-		<legend class="font-semibold">Effect over the marked span</legend>
-		<div class="grid grid-cols-2 gap-2">
-			<Select label="Effect" options={effectOptions} bind:value={effect} />
-			<Select label="Every" options={stepOptions} bind:value={step} />
-		</div>
-		<div class="flex max-h-32 flex-wrap gap-x-3 overflow-y-auto text-sm">
-			{#each lightTracks as track (track.name)}
-				<label
-					class="flex items-center gap-1"
-					onpointerenter={() => (editor.hoveredTrack = track)}
-					onpointerleave={() => (editor.hoveredTrack = undefined)}
-				>
-					<Checkbox
-						checked={!unchosen.includes(track.name)}
-						oncheckedchange={() => toggleTrack(track.name)}
-					/>
-					{track.name}
-				</label>
-			{/each}
-		</div>
-		<Button size="small" onclick={apply}>Apply effect</Button>
-	</fieldset>
-
-	{#if valueTracks.length > 0}
-		<fieldset class="flex flex-col gap-2 border-t border-line pt-3">
-			<legend class="font-semibold">Rings and lasers at the cursor</legend>
-			<Field label="Speed or value" type="number" min="0" max="20" bind:value />
-			<div class="flex flex-wrap gap-1">
-				{#each valueTracks as track (track.name)}
-					<Button
-						size="small"
-						variant="secondary"
+	<div>
+		<PanelSection id="light-effect" title="Effect over the marked span">
+			<div class="grid grid-cols-2 gap-2">
+				<Select label="Effect" options={effectOptions} bind:value={effect} />
+				<Select label="Every" options={stepOptions} bind:value={step} />
+			</div>
+			<div class="flex max-h-32 flex-wrap gap-x-3 overflow-y-auto text-sm">
+				{#each lightTracks as track (track.name)}
+					<label
+						class="flex items-center gap-1"
 						onpointerenter={() => (editor.hoveredTrack = track)}
 						onpointerleave={() => (editor.hoveredTrack = undefined)}
-						onclick={() => editor.placeLight(track, editor.cursorBeat, Number(value))}
 					>
+						<Checkbox
+							checked={!unchosen.includes(track.name)}
+							oncheckedchange={() => toggleTrack(track.name)}
+						/>
 						{track.name}
-					</Button>
+					</label>
 				{/each}
 			</div>
-		</fieldset>
-	{/if}
+			<Button size="small" onclick={apply}>Apply effect</Button>
+		</PanelSection>
+
+		{#if valueTracks.length > 0}
+			<PanelSection id="light-values" title="Rings and lasers at the cursor">
+				<Field label="Speed or value" type="number" min="0" max="20" bind:value />
+				<div class="flex flex-wrap gap-1">
+					{#each valueTracks as track (track.name)}
+						<Button
+							size="small"
+							variant="secondary"
+							onpointerenter={() => (editor.hoveredTrack = track)}
+							onpointerleave={() => (editor.hoveredTrack = undefined)}
+							onclick={() => editor.placeLight(track, editor.cursorBeat, Number(value))}
+						>
+							{track.name}
+						</Button>
+					{/each}
+				</div>
+			</PanelSection>
+		{/if}
+	</div>
 </div>

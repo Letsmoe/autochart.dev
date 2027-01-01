@@ -7,6 +7,9 @@ export interface GivenInstant {
 	right: GivenNote;
 }
 
+/** As the module reads it: a frame of 10 ms from the start, then the left and the right note. */
+export type InstantInFrames = [number, GivenNote, GivenNote];
+
 /** Writing notes only for a span of the song, in the style of the given ones around it. */
 export interface Continuation {
 	firstSeconds: number;
@@ -42,6 +45,18 @@ export interface GenerationOptions {
 	onlyBeat?: boolean;
 	/** The whole song is written if it is missing. */
 	continuation?: Continuation;
+}
+
+/** A finished difficulty that is to turn the player. */
+export interface TurningOptions {
+	/** Easy, Normal, Hard, Expert or ExpertPlus. */
+	difficulty: string;
+	/** For a 90° difficulty instead of a 360° one. */
+	isQuarter: boolean;
+	/** In time order. */
+	instants: InstantInFrames[];
+	/** The same seed gives the same turns again. */
+	seed: number;
 }
 
 export interface GenerationProgress {

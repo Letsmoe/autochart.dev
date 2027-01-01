@@ -13,6 +13,7 @@
 	import type { StageLights } from '../stageLights.svelte';
 	import CutSoundControls from './CutSoundControls.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
+	import PanelSection from './PanelSection.svelte';
 	import RecommendedSaber from './RecommendedSaber.svelte';
 	import SavedStages from './SavedStages.svelte';
 	import StagePicker from './StagePicker.svelte';
@@ -84,27 +85,33 @@
 	{#if stage.simplified}
 		<p class="text-sm text-muted">This stage’s model here is simplified.</p>
 	{/if}
-	<div class="grid grid-cols-2 gap-2">
-		{#each colorLabels as [name, label] (name)}
-			<ColorField
-				{label}
-				value={editor.content.colors[name]}
-				suggestions={Object.values(editor.content.colors)}
-				onchange={(color: string) => setColor(name, color)}
-			/>
-		{/each}
+	<div>
+		<PanelSection id="stage-colors" title="Colours">
+			<div class="grid grid-cols-2 gap-2">
+				{#each colorLabels as [name, label] (name)}
+					<ColorField
+						{label}
+						value={editor.content.colors[name]}
+						suggestions={Object.values(editor.content.colors)}
+						onchange={(color: string) => setColor(name, color)}
+					/>
+				{/each}
+			</div>
+			<div class="flex flex-wrap gap-1">
+				<Button size="small" variant="secondary" onclick={takeCoverColors}>
+					Colours of the cover
+				</Button>
+				<Button
+					size="small"
+					variant="ghost"
+					onclick={() => editor.setLevel(withoutColors(editor.level))}
+				>
+					Stage's own colours
+				</Button>
+			</div>
+		</PanelSection>
+		<SavedStages {editor} />
+		<RecommendedSaber {editor} />
+		<CutSoundControls />
 	</div>
-	<div class="flex flex-wrap gap-1">
-		<Button size="small" variant="secondary" onclick={takeCoverColors}>Colours of the cover</Button>
-		<Button
-			size="small"
-			variant="ghost"
-			onclick={() => editor.setLevel(withoutColors(editor.level))}
-		>
-			Stage's own colours
-		</Button>
-	</div>
-	<RecommendedSaber {editor} />
-	<CutSoundControls />
-	<SavedStages {editor} />
 </div>

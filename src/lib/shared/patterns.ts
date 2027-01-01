@@ -115,11 +115,24 @@ function isWithin(value: unknown, [lowest, highest, isWhole]: Range): boolean {
 	return !isWhole || Number.isInteger(value);
 }
 
+/** Patterns go into any level, also into those without Mapping Extensions. */
+const extendable = new Set([
+	...['x', 'y', 'width', 'height', 'direction'],
+	...['tailX', 'tailY', 'tailDirection']
+]);
+
+function refusalOf(name: string, value: unknown): string {
+	if (typeof value === 'number' && extendable.has(name)) {
+		return 'Patterns cannot hold what needs Mapping Extensions.';
+	}
+	return unreadable;
+}
+
 function parseObject(value: unknown, ranges: Record<string, Range>): object {
 	if (typeof value !== 'object' || value === null) throw new PatternError(unreadable);
 	const given = value as Record<string, unknown>;
 	const entries = Object.entries(ranges).map(([name, range]) => {
-		if (!isWithin(given[name], range)) throw new PatternError(unreadable);
+		if (!isWithin(given[name], range)) throw new PatternError(refusalOf(name, given[name]));
 		return [name, given[name]];
 	});
 	if (given.source === 'generated' || given.source === 'borrowed') {

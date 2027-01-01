@@ -4,12 +4,12 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { TempoMap } from '#lib/level/index.ts';
+import { emptyBeatmap, TempoMap, type LevelObject } from '#lib/level/index.ts';
 import type { Frame, Recording } from '#lib/shared/rankings/recording.ts';
 import { chosenBox, isSameBox, type ScreenBox } from './chosenBox';
 import type { PreviewContent } from './content';
 import type { ElementGizmo, ElementTool } from './elementGizmo';
-import { gridBoxes, type CellBox } from './gridProjection';
+import { gridBoxes, gridFieldOfView, type CellBox, type GridCell } from './gridProjection';
 import {
 	airShare,
 	coreLayer,
@@ -19,18 +19,23 @@ import {
 	workLightShare
 } from './lightHazePass';
 import { DimmedLights } from './lights/dimmedLights';
+import { LaneTurns, turnInScene, type EyesOfLane } from './laneTurns';
 import { HighlightedLights, type LightName } from './lights/highlightedLights';
 import { MomentLights } from './lights/showLights';
 import type { StageLights } from './lights/stageLights';
 import { PreviewLights } from './previewLights';
 import { AirDust } from './models/airDust';
+import { ChosenOutlines } from './models/chosenOutlines';
 import { CutEffects } from './models/cutEffects';
 import { ElementModels } from './models/elementModels';
 import { ExtraObjects } from './models/extraObjects';
 import { setFloors } from './models/floorMirror';
+import { LaneGroups } from './models/laneGroups';
 import { bloom, darkness, frontLayer } from './models/look';
 import { tumble, turnToEyes } from './models/noteFacing';
+import { ownCssColor } from './colors';
 import { NoteModels } from './models/noteModels';
+import { jumpSpeedChange, withJumpSpeed } from './jumpSpeed';
 import {
 	cellHeight,
 	cellX,
@@ -72,6 +77,7 @@ export type Quality = 'low' | 'medium' | 'high';
 const cameraPosition = new THREE.Vector3(0, 1.85, 1.55);
 /** Close to where the notes are cut. */
 const cameraTarget = new THREE.Vector3(0, 1.51, -1.6);
+const upwards = new THREE.Vector3(0, 1, 0);
 /** Of the sabers of a second play. */
 const ghostColor = '#ffffff';
 /** Where the eyes of whoever plays are without a recording. */
@@ -80,6 +86,7 @@ const editingLeadSeconds = 0.001;
 /** What the way from beats to seconds and back may lose. */
 const beatTolerance = 1e-4;
 const fieldOfView = 58;
+const widestFieldOfView = 100;
 /** Metres; the longest lamps and roads of the stages end before it. */
 const viewDistance = 3000;
 
@@ -125,7 +132,8 @@ export class PreviewScene {
 	private workLight = new WorkLight();
 	private environment: THREE.Texture;
 	private models = new NoteModels();
-	private extras = new ExtraObjects(this.models);
+	private outlines = new ChosenOutlines();
+	private extras = new ExtraObjects(this.models, this.outlines);
 	private dust = new AirDust();
 	private elements = new ElementModels(() => this.renderIfStill());
 	private shapedStage = new ShapedStage();
@@ -135,6 +143,8 @@ export class PreviewScene {
 	private sabers = new SaberPair();
 	private ghostSabers = new SaberPair();
 	private shownNotes = new Map<TimedNote, THREE.Object3D>();
+	private noteLanes = new LaneGroups();
+	private turns = new LaneTurns(emptyBeatmap(), new TempoMap(120));
 	private lights = new PreviewLights();
 	private stage: StageModel | null = null;
 	/** What is left while the level hides its stage. */
@@ -154,12 +164,18 @@ export class PreviewScene {
 	private replay: Replay | undefined;
 	private quality: Quality | null = null;
 	private cameraMode: CameraMode = 'player';
+	/** Of a grid that is not the game's, to keep in sight. */
+	private framed: GridCell[] | undefined;
 	private size = { width: 1, height: 1 };
 	private seconds = 0;
 	/** Of the next picture, while one is asked for. */
 	private frame = 0;
 	/** Shines alone, to show which light it is. */
 	highlighted: LightName | undefined;
+	/** Objects of the level that stand out in white. */
+	chosen: ReadonlySet<LevelObject> = new Set();
+	/** Where the player looks, in degrees clockwise. Without it they turn to what comes next. */
+	laneRotation: number | undefined;
 	/** While playing, the next moment's picture follows anyway. */
 	playing = false;
 	/** Shows only what stands in the grid, without the sabers and cuts of the moment. */
@@ -203,6 +219,8 @@ export class PreviewScene {
 			return;
 		}
 		this.content = content;
+		const { beatmap, beatsPerMinute } = content;
+		this.turns = new LaneTurns(beatmap, tempoOf(beatsPerMinute, beatmap.bpmEvents));
 		this.applyColors(content);
 		this.prepareNotes(content);
 		this.elements.setShow(content.show);
@@ -293,18 +311,35 @@ export class PreviewScene {
 		this.composer?.setPixelRatio(this.renderer.getPixelRatio());
 		this.composer?.setSize(width, height);
 		this.camera.aspect = width / height;
-		// Narrow views keep the whole grid in sight.
-		this.camera.fov = Math.min(100, fieldOfView * Math.max(1, 1.5 / this.camera.aspect));
-		if (this.staging !== undefined) {
-			this.camera.fov = this.staging.fieldOfView;
-		}
+		this.camera.fov = this.neededFieldOfView();
 		this.camera.updateProjectionMatrix();
 		this.dust.resize(height, this.camera.fov, this.renderer.getPixelRatio());
 		this.render(this.seconds);
 	}
 
+	/** Narrow views and large grids keep the whole grid in sight. */
+	private neededFieldOfView(): number {
+		if (this.staging !== undefined) {
+			return this.staging.fieldOfView;
+		}
+		let needed = fieldOfView * Math.max(1, 1.5 / this.camera.aspect);
+		if (this.framed !== undefined) {
+			needed = Math.max(needed, gridFieldOfView(this.playerCamera(), this.framed));
+		}
+		return Math.min(widestFieldOfView, needed);
+	}
+
+	private playerCamera(): THREE.PerspectiveCamera {
+		const camera = this.camera.clone();
+		camera.position.copy(cameraPosition);
+		camera.lookAt(cameraTarget);
+		camera.updateMatrixWorld();
+		return camera;
+	}
+
 	resetView(): void {
-		this.controls.lookFrom(cameraPosition, cameraTarget);
+		const { position, target } = this.playerView();
+		this.controls.lookFrom(position, target);
 		if (this.cameraMode === 'player') {
 			this.lookAsPlayer();
 		}
@@ -331,6 +366,9 @@ export class PreviewScene {
 			// What stands exactly at the cursor would count as gone
 			seconds -= editingLeadSeconds;
 		}
+		if (this.cameraMode === 'player') {
+			this.lookAsPlayer();
+		}
 		if (this.cameraMode === 'eyes' && this.replay !== undefined) {
 			this.lookWithEyes(this.replay, seconds);
 		}
@@ -340,19 +378,33 @@ export class PreviewScene {
 		}
 		const content = this.content;
 		const tempo = tempoOf(content.beatsPerMinute, content.beatmap.bpmEvents);
-		const jump = jumpOf(content.noteJumpSpeed, content.noteJumpOffset, content.beatsPerMinute);
-		const eyes = this.eyesAt(seconds);
-		this.poseNotes(seconds, jump, eyes);
-		this.extras.pose(content.beatmap, tempo, seconds, jump, eyes);
+		const jump = withJumpSpeed(
+			jumpOf(content.noteJumpSpeed, content.noteJumpOffset, content.beatsPerMinute),
+			jumpSpeedChange(content.beatmap.jumpSpeedEvents, tempo, seconds)
+		);
+		const eyesOf = this.eyesAt(seconds);
+		this.poseNotes(seconds, jump, eyesOf);
+		this.extras.pose(content.beatmap, tempo, seconds, jump, eyesOf, this.turns, this.chosen);
 		this.poseStage(seconds);
-		this.cutEffects.pose(this.cuts, { seconds, jump, eyes });
-		this.sabers.pose(seconds);
+		const playerAt = (moment: number) => this.turns.playerAt(moment);
+		this.cutEffects.pose(this.cuts, { seconds, jump, eyesOf, playerAt });
+		this.poseSabers(seconds);
 		this.poseGhost(seconds);
 		this.dust.pose(seconds);
 		const played = [this.cutEffects.object, ...this.sabers.objects];
 		played.forEach((object) => (object.visible = !this.editing));
 		this.draw();
 		this.reportChosenBox();
+	}
+
+	/** Made-up movement is that of a player who looks straight ahead. */
+	private poseSabers(seconds: number): void {
+		let turn = 0;
+		if (this.replay === undefined) {
+			turn = turnInScene(this.turns.playerAt(seconds));
+		}
+		this.sabers.objects.forEach((object) => (object.rotation.y = turn));
+		this.sabers.pose(seconds);
 	}
 
 	/** Once the stage, the sabers and what follows the song are loaded. */
@@ -362,13 +414,17 @@ export class PreviewScene {
 		await this.musicBars.loading;
 	}
 
-	/** Where the grid's cells are in the player's view. */
-	gridCells(): CellBox[] {
-		const camera = this.camera.clone();
-		camera.position.copy(cameraPosition);
-		camera.lookAt(cameraTarget);
-		camera.updateMatrixWorld();
-		return gridBoxes(camera, this.size);
+	/** Widens the view until it shows all of these, if it does not already. */
+	frameGrid(cells: GridCell[] | undefined): void {
+		if (cells !== this.framed) {
+			this.framed = cells;
+			this.resize(this.size.width, this.size.height);
+		}
+	}
+
+	/** Where the grid's cells are in the player's view. Without `cells` the grid is the game's. */
+	gridCells(cells?: GridCell[]): CellBox[] {
+		return gridBoxes(this.playerCamera(), this.size, cells);
 	}
 
 	dispose(): void {
@@ -387,6 +443,7 @@ export class PreviewScene {
 		this.musicBars.stop();
 		this.dust.dispose();
 		this.extras.dispose();
+		this.outlines.dispose();
 		this.models.dispose();
 		this.environment.dispose();
 		this.controls.dispose();
@@ -431,9 +488,26 @@ export class PreviewScene {
 		});
 	}
 
+	/** Of the player at the shown moment, around the upward axis. */
+	private get playerTurn(): number {
+		if (this.laneRotation !== undefined) {
+			return turnInScene(this.laneRotation);
+		}
+		return turnInScene(this.turns.playerAt(this.seconds));
+	}
+
+	private playerView(): { position: THREE.Vector3; target: THREE.Vector3 } {
+		const turn = this.playerTurn;
+		return {
+			position: cameraPosition.clone().applyAxisAngle(upwards, turn),
+			target: cameraTarget.clone().applyAxisAngle(upwards, turn)
+		};
+	}
+
 	private lookAsPlayer(): void {
-		this.camera.position.copy(cameraPosition);
-		this.camera.lookAt(cameraTarget);
+		const { position, target } = this.playerView();
+		this.camera.position.copy(position);
+		this.camera.lookAt(target);
 		this.camera.updateMatrixWorld();
 	}
 
@@ -472,6 +546,7 @@ export class PreviewScene {
 		const key = new THREE.DirectionalLight(0xffffff, 1.6);
 		key.position.set(0.5, 4, 5);
 		this.scene.add(ambient, key, this.extras.object, this.cutEffects.object);
+		this.scene.add(this.noteLanes.object);
 		this.scene.add(...this.sabers.objects, ...this.ghostSabers.objects);
 		this.scene.add(this.elements.object, this.darkStage.object);
 		this.scene.add(this.shapedStage.object, this.workLight.object, this.dust.object);
@@ -653,7 +728,7 @@ export class PreviewScene {
 		this.sabers.setSwings(swings);
 		this.replay = undefined;
 		if (this.recording !== undefined) {
-			this.replay = new Replay(this.recording, notes);
+			this.replay = new Replay(this.recording, notes, (beat) => this.turns.objectAt(beat));
 			this.cuts = this.replay.cuts;
 			this.sabers.setMovements(this.replay.movements);
 			this.showGhost(this.recording, notes);
@@ -686,18 +761,19 @@ export class PreviewScene {
 	}
 
 	/** What notes turn to. They stand straight in the grid while it is edited. */
-	private eyesAt(seconds: number): THREE.Vector3 | undefined {
+	private eyesAt(seconds: number): EyesOfLane {
 		if (this.editing) {
-			return undefined;
+			return () => undefined;
 		}
 		if (this.replay === undefined) {
-			return playerEyes;
+			return () => playerEyes;
 		}
 		const { x, y, z } = this.replay.headAt(seconds).position;
-		return new THREE.Vector3(x, y, z);
+		const eyes = new THREE.Vector3(x, y, z);
+		return (degrees) => eyes.clone().applyAxisAngle(upwards, -turnInScene(degrees));
 	}
 
-	private poseNotes(seconds: number, jump: Jump, eyes: THREE.Vector3 | undefined): void {
+	private poseNotes(seconds: number, jump: Jump, eyesOf: EyesOfLane): void {
 		const until = seconds + jump.halfSeconds + moveInSeconds;
 		const visible = new Set(this.notesBetween(seconds, until));
 		for (const timed of this.shownNotes.keys()) {
@@ -705,7 +781,7 @@ export class PreviewScene {
 				this.hideNote(timed);
 			}
 		}
-		visible.forEach((timed) => this.poseNote(timed, timed.seconds - seconds, jump, eyes));
+		visible.forEach((timed) => this.poseNote(timed, timed.seconds - seconds, jump, eyesOf));
 	}
 
 	/** Notes that are neither cut nor past at `seconds`. */
@@ -722,7 +798,7 @@ export class PreviewScene {
 	private hideNote(timed: TimedNote): void {
 		const object = this.shownNotes.get(timed);
 		if (object !== undefined) {
-			this.scene.remove(object);
+			object.removeFromParent();
 			this.shownNotes.delete(timed);
 		}
 	}
@@ -731,14 +807,17 @@ export class PreviewScene {
 		timed: TimedNote,
 		secondsUntilHit: number,
 		jump: Jump,
-		eyes: THREE.Vector3 | undefined
+		eyesOf: EyesOfLane
 	): void {
 		let object = this.shownNotes.get(timed);
 		if (object === undefined) {
-			object = this.models.note(timed.hand, timed.note.direction);
+			object = this.models.note(timed.hand, timed.note.direction, ownCssColor(timed.note));
 			this.shownNotes.set(timed, object);
-			this.scene.add(object);
 		}
+		this.outlines.mark(object, this.chosen.has(timed.note));
+		const degrees = this.turns.objectAt(timed.note.beat);
+		const eyes = eyesOf(degrees);
+		this.noteLanes.put(object, degrees);
 		const { x, y, direction, angleOffset } = timed.note;
 		object.position.set(
 			cellX(x),

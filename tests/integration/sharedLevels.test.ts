@@ -176,6 +176,12 @@ function withNote(beat: number) {
 	return (beatmap: Beatmap) => insert(beatmap, 'notes', [{ ...placed, beat }]).beatmap;
 }
 
+function withTurns(level: Level, rotationEvents: Beatmap['rotationEvents']): Level {
+	const [first, ...others] = level.difficulties;
+	const turned = { ...first, beatmap: { ...first.beatmap, rotationEvents } };
+	return { ...level, difficulties: [turned, ...others] };
+}
+
 function beatsOf(level: Level): number[] {
 	return level.difficulties[0].beatmap.notes.map(({ beat }) => beat);
 }
@@ -338,6 +344,30 @@ describe('the live connection', () => {
 		await later.connect();
 		expect(beatsOf(later.level)).toHaveLength(360);
 		await later.disconnect();
+	});
+
+	it('takes turns of the player', async () => {
+		const id = await createShared('Turned');
+		const [first, second] = [new Tab(owner, id), new Tab(friend, id)];
+		await first.connect();
+		await second.connect();
+		const turn = { beat: 4, late: 0, degrees: 30 };
+		first.edit((beatmap) => insert(beatmap, 'rotationEvents', [turn]).beatmap);
+		await first.send();
+		await second.readUntil('change');
+		expect(second.level.difficulties[0].beatmap.rotationEvents).toMatchObject([turn]);
+		const { operations } = changeBetween(
+			second.opened.view,
+			withTurns(second.level, [{ ...turn, degrees: 15 }])
+		);
+		const broken = JSON.parse(
+			JSON.stringify(operations).replace('15', '"far"')
+		) as SentChange['operations'];
+		second.opened.add(operations, second.opened.view);
+		await second.send([{ sequence: 1, base: second.opened.revision, operations: broken }]);
+		await expect(second.readUntil('refused')).resolves.toMatchObject({ sequence: 1 });
+		await first.disconnect();
+		await second.disconnect();
 	});
 
 	it('refuses what makes no sense, and only that', async () => {

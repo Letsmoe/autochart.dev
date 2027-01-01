@@ -14,6 +14,8 @@ import type {
 export const v3Keys = [
 	'version',
 	'bpmEvents',
+	'njsEvents',
+	'njsEventData',
 	'colorNotes',
 	'bombNotes',
 	'obstacles',
@@ -21,6 +23,7 @@ export const v3Keys = [
 	'burstSliders',
 	'basicBeatmapEvents',
 	'colorBoostBeatmapEvents',
+	'rotationEvents',
 	'lightColorEventBoxGroups',
 	'lightRotationEventBoxGroups',
 	'lightTranslationEventBoxGroups'
@@ -31,6 +34,9 @@ export function readV3(file: JsonObject): Beatmap {
 		objectList(file[key], key).map((entry) => fields.decodeFields<Item>(entry, known));
 	return {
 		bpmEvents: list('bpmEvents', fields.bpmFields),
+		jumpSpeedEvents: jumpSpeedList(file).map((entry) =>
+			fields.decodeFields(entry, fields.jumpSpeedFields)
+		),
 		notes: list('colorNotes', fields.noteFields),
 		bombs: list('bombNotes', fields.bombFields),
 		walls: list('obstacles', fields.wallFields),
@@ -40,11 +46,22 @@ export function readV3(file: JsonObject): Beatmap {
 		boostEvents: objectList(file.colorBoostBeatmapEvents, 'colorBoostBeatmapEvents').map(
 			(entry) => ({ beat: numberOr(entry.b, 0), on: numberOr(entry.o, 0) === 1 })
 		),
+		rotationEvents: list('rotationEvents', fields.rotationEventFields),
 		colorGroups: readGroups(file, 'lightColorEventBoxGroups', readColorBox),
 		rotationGroups: readGroups(file, 'lightRotationEventBoxGroups', readRotationBox),
 		translationGroups: readGroups(file, 'lightTranslationEventBoxGroups', readTranslationBox),
 		unknown: unknownFields(file, v3Keys)
 	};
+}
+
+/** Version 3 has none, but earlier versions of this site put those of version 4 there as they were. */
+function jumpSpeedList(file: JsonObject): JsonObject[] {
+	const events = objectList(file.njsEvents, 'njsEvents');
+	if (file.njsEventData === undefined) {
+		return events;
+	}
+	const data = objectList(file.njsEventData, 'njsEventData');
+	return events.map(({ b, i }) => ({ ...data[numberOr(i, 0)], b }));
 }
 
 function readGroups<Box>(

@@ -2,12 +2,13 @@
 <script lang="ts">
 	import ArrowUpIcon from 'phosphor-svelte/lib/ArrowUpIcon';
 	import CircleIcon from 'phosphor-svelte/lib/CircleIcon';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Button, showToast } from '#lib/components/ui/index.ts';
 	import { visibleColor } from '#lib/preview/visibleColor.ts';
 	import type { EditorState, Tool } from '../editorState.svelte';
 	import type { Rewriting } from '../rewriting.svelte';
 	import Kbd from './Kbd.svelte';
 	import PatternPanel from './PatternPanel.svelte';
+	import PlacementGridPanel from './PlacementGridPanel.svelte';
 
 	interface Props {
 		editor: EditorState;
@@ -56,8 +57,10 @@
 	});
 
 	function chooseDirection(direction: number): void {
-		editor.direction = direction;
-		editor.setSelected({ direction });
+		const message = editor.chooseDirection(direction);
+		if (message) {
+			showToast(message);
+		}
 	}
 </script>
 
@@ -137,14 +140,16 @@
 		{#if hasHelp}
 			<ul class="flex flex-col gap-1.5 text-sm text-muted">
 				<li><strong class="text-ink">Click</strong> a cell to place</li>
-				<li><strong class="text-ink">Drag</strong> to aim the cut</li>
-				<li><strong class="text-ink">Right-click</strong> to delete</li>
-				<li><strong class="text-ink">Scroll</strong> through the song</li>
+				<li><strong class="text-ink">Drag</strong> to aim the cut, or to move a note</li>
+				<li><strong class="text-ink">Alt-drag</strong> a note to turn it</li>
+				<li><strong class="text-ink">Ctrl</strong> while dragging for any angle</li>
+				<li><strong class="text-ink">Middle-click</strong> to swap the colour</li>
+				<li><strong class="text-ink">Right-click</strong> a note to delete it</li>
 			</ul>
 		{/if}
 	</section>
 	{#if rewriting}
-		<section class="flex flex-col gap-2 border-t border-line pt-4">
+		<section class="flex flex-col gap-2 border-t border-line pt-4" data-tour="finish">
 			<Button
 				size="small"
 				disabled={rewriting.running}
@@ -156,7 +161,10 @@
 				Writes the rest of the song after your last note, or after what you selected.
 			</p>
 		</section>
-		<PatternPanel {editor} />
+		<div>
+			<PatternPanel {editor} />
+			<PlacementGridPanel {editor} />
+		</div>
 	{/if}
 </div>
 

@@ -1,7 +1,7 @@
 import { expect, test } from '../support/browserTest';
 import { joinAndConfirm } from '../support/browserAccounts';
 import { createLevelUpload } from '../support/levelFixture';
-import { noteCount, skipIntroductions } from './editing';
+import { noteCount, skipIntroductions, unfold } from './editing';
 
 test.beforeEach(async ({ page }) => {
 	await skipIntroductions(page);
@@ -28,6 +28,7 @@ test('save a selection as a pattern, insert it, and share it from an account', a
 	await selectionBar.getByRole('button', { name: 'Save as pattern' }).click();
 	await page.getByLabel('Name of the pattern').fill('My opener');
 	await page.getByRole('button', { name: 'Save pattern' }).click();
+	await unfold(page, 'Patterns');
 	await expect(panel.getByRole('button', { name: 'Insert My opener' })).toBeVisible();
 
 	await panel.getByRole('button', { name: 'Starters' }).click();

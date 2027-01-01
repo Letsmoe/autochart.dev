@@ -32,7 +32,7 @@ done
 cp "$ortDirectory/ort.wasm.min.mjs" "$ortDirectory/ort-wasm-simd-threaded.mjs" "$ortDirectory/ort-wasm-simd-threaded.wasm" \
     "$outputDirectory/"
 for model in manifest.json features.onnx encoder_int8.onnx decoder_int8.onnx extras_frames_int8.onnx extras_steps_int8.onnx \
-    lights_frames_int8.onnx lights_steps_int8.onnx; do
+    lights_frames_int8.onnx lights_steps_int8.onnx turning_frames_int8.onnx turning_steps_int8.onnx; do
     cp "$modelDirectory/$model" "$outputDirectory/$model"
 done
 

@@ -3,7 +3,7 @@ import { joinAndConfirm } from '../support/browserAccounts';
 import { createLevelUpload, levelFiles, tinyPng } from '../support/levelFixture';
 import { strToU8, zipSync } from 'fflate';
 import { makeSong } from '../support/songs';
-import { openTab, skipIntroductions } from './editing';
+import { openTab, skipIntroductions, unfold } from './editing';
 
 const elements = [
 	{ id: 'gate', kind: 'portal', position: [0, 3, -16], scale: [2, 2, 2], color: '#ff2d8e' },
@@ -50,6 +50,7 @@ test('save a stage, share it, and use it in another level', async ({ page }, tes
 	await joinAndConfirm(page, 'Stage Maker', email);
 
 	await openLevel(showLevel());
+	await unfold(page, 'Saved stages');
 	await panel.getByRole('button', { name: 'Save stage' }).click();
 	const saving = page.getByRole('dialog', { name: 'Save stage' });
 	await expect(saving).toContainText('Movements tied to this song stay out (1).');

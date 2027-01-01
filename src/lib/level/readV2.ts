@@ -1,8 +1,10 @@
 /** Difficulty files of version 2. */
 import { isObject, numberOr, objectList, unknownFields, type JsonObject } from './json';
+import { wallOfType } from './mappingExtensions';
 import { emptyBeatmap, type Beatmap, type Unknown } from './model';
+import { isTurnType, turnOfEvent } from './rotationFormats';
 
-// Version 2 has bombs among the notes, and boost and tempo changes among the events.
+// Version 2 has bombs among the notes, and boost, tempo changes and turns among the events.
 const bombType = 3;
 const boostEventType = 5;
 // Its tempo is in `_floatValue`.
@@ -24,7 +26,10 @@ const knownKeys = [
 /** Fields a version 2 object has beyond the listed ones, under the names version 3 gives them. */
 function rest(source: JsonObject, known: string[]): { unknown?: Unknown } {
 	const { _customData: customData, ...unknown } = unknownFields(source, known);
-	if (customData !== undefined) {
+	if (isObject(customData) && customData._color !== undefined) {
+		const { _color: color, ...others } = customData;
+		unknown.customData = { ...others, color };
+	} else if (customData !== undefined) {
 		unknown.customData = customData;
 	}
 	if (Object.keys(unknown).length === 0) {
@@ -83,7 +88,7 @@ function wallSpan(wall: JsonObject): { y: number; height: number } {
 	if (type === freeWallType) {
 		return { y: numberOr(wall._lineLayer, 0), height: numberOr(wall._height, 5) };
 	}
-	return { y: 0, height: 5 };
+	return wallOfType(type) || { y: 0, height: 5 };
 }
 
 function readWall(wall: JsonObject) {
@@ -144,5 +149,9 @@ function addEvent(beatmap: Beatmap, event: JsonObject): void {
 		return;
 	}
 	const extra = rest(event, ['_time', '_type', '_value', '_floatValue']);
+	if (isTurnType(type)) {
+		beatmap.rotationEvents.push({ ...turnOfEvent({ beat, type, value }), ...extra });
+		return;
+	}
 	beatmap.basicEvents.push({ beat, type, value, floatValue, ...extra });
 }

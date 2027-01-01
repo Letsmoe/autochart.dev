@@ -107,7 +107,11 @@ describe('level format', () => {
 		expect(beatmap.unknown.fxEventBoxGroups).toEqual(difficultyV3.fxEventBoxGroups);
 		expect(beatmap.unknown.customData).toEqual({ time: 12 });
 		expect(again.info.unknown._customData).toEqual({ _editors: {} });
-		expect(again.difficulties[0].unknown._customData).toEqual({ _difficultyLabel: 'Loud' });
+		expect(again.difficulties[0].unknown._customData).toEqual({
+			_difficultyLabel: 'Loud',
+			// The note with a colour of its own needs it
+			_suggestions: ['Chroma']
+		});
 		expect([...again.files.keys()].sort()).toEqual(['cover.png', 'song.egg']);
 		expect(beatmap.colorGroups[0].boxes[0].steps[0].color).toBe(1);
 		expect(beatmap.arcs[0].tailBeat).toBe(6);

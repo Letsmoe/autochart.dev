@@ -4,7 +4,8 @@ import { actions } from '../hotkeys/actions';
 import { cardPosition } from './placement';
 import type { Snapshot } from './steps';
 import { Tour, tutorialSeenKey } from './tour.svelte';
-import { createTours } from './tours';
+import { tourPictureOf } from './tourPictures';
+import { createTours, type TourName } from './tours';
 
 const allSteps = Object.values(createTours(true)).flatMap(({ steps }) => steps);
 
@@ -37,6 +38,14 @@ function snapshot(change: Partial<Snapshot> = {}): Snapshot {
 		chosenElementCount: 0,
 		stageName: 'DefaultEnvironment',
 		colors: '',
+		snap: 4,
+		isLooping: false,
+		joinedCount: 0,
+		speedChangeCount: 0,
+		isRotating: false,
+		laneRotation: 0,
+		isExtended: false,
+		hasTiedSides: false,
 		...change
 	};
 }
@@ -93,6 +102,13 @@ describe('tour steps', () => {
 		expect(targetsOf(false)).not.toContain('basic-show');
 	});
 
+	it('have a picture each', () => {
+		const names = Object.keys(createTours(true)) as TourName[];
+		const found = names.map(tourPictureOf);
+		expect(found).not.toContain(undefined);
+		expect(new Set(found).size).toBe(names.length);
+	});
+
 	it('names only actions that exist', () => {
 		const known = new Set(actions.map((action) => action.id));
 		const named = allSteps.flatMap((step) =>
@@ -113,6 +129,18 @@ describe('tour steps', () => {
 		const watch = watchOf('place', snapshot({ objects: [kept] }));
 		expect(watch(snapshot({ objects: [kept] }))).toBe(false);
 		expect(watch(snapshot({ objects: [kept, { beat: 2 }] }))).toBe(true);
+	});
+
+	it('takes a moved note for a change, but not a new selection', () => {
+		const note = { beat: 1 };
+		const watch = watchOf('note-move', snapshot({ objects: [note] }));
+		expect(watch(snapshot({ objects: [note], selection: new Set([note]) }))).toBe(false);
+		expect(watch(snapshot({ objects: [{ ...note }] }))).toBe(true);
+	});
+
+	it('gives every step an id of its own', () => {
+		const ids = allSteps.map(({ id }) => id);
+		expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
 	});
 
 	it('wants two different lights pointed at', () => {

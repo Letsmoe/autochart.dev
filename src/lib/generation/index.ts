@@ -2,12 +2,19 @@
 import { decodeSong } from './decode';
 import {
 	onlyBeatWorker,
+	turningWorker,
 	type DecodedSong,
 	type GenerationJob,
+	type TurningJob,
 	type WorkerMessage
 } from './messages';
-import { listFiles } from './modelFiles';
-import type { GeneratedLevel, GenerationOptions, GenerationProgress } from './types';
+import { listFiles, turningModels } from './modelFiles';
+import type {
+	GeneratedLevel,
+	GenerationOptions,
+	GenerationProgress,
+	TurningOptions
+} from './types';
 
 export type { ExtraAmounts, GeneratedLevel, GenerationOptions, GenerationProgress } from './types';
 
@@ -20,7 +27,8 @@ export interface GenerationHooks {
 export async function downloadSizeBytes(): Promise<number | undefined> {
 	try {
 		const files = await listFiles();
-		return files.reduce((sum, file) => sum + file.bytes, 0);
+		const wanted = files.filter(({ name }) => !turningModels.includes(name));
+		return wanted.reduce((sum, file) => sum + file.bytes, 0);
 	} catch {
 		return undefined;
 	}
@@ -30,28 +38,27 @@ function cancelled(): DOMException {
 	return new DOMException('Generation was cancelled.', 'AbortError');
 }
 
-function startWorker({ onlyBeat }: GenerationOptions): Worker {
-	if (onlyBeat) {
-		return new Worker(new URL('./worker.ts', import.meta.url), {
-			type: 'module',
-			name: onlyBeatWorker
-		});
-	}
-	return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-}
-
 /** The worker gets the generator ready while the song is still being decoded. */
-function runWorker(
-	decoding: Promise<DecodedSong>,
-	options: GenerationOptions,
+function runWorker<Result>(
+	song: File,
+	work: Omit<GenerationJob, 'song'> | Omit<TurningJob, 'song'>,
+	workerName: string | undefined,
 	hooks: GenerationHooks
-) {
-	const worker = startWorker(options);
+): Promise<Result> {
+	if (hooks.signal.aborted) {
+		return Promise.reject(cancelled());
+	}
+	hooks.onProgress({ stage: 'Reading the song', fraction: 0 });
+	const decoding = decodeSong(song);
+	const worker = new Worker(new URL('./worker.ts', import.meta.url), {
+		type: 'module',
+		name: workerName
+	});
 	const abort = new AbortController();
-	const result = new Promise<GeneratedLevel>((resolve, reject) => {
+	const result = new Promise<Result>((resolve, reject) => {
 		hooks.signal.addEventListener('abort', () => reject(cancelled()), { signal: abort.signal });
 		worker.onerror = () => reject(new Error('The level generator stopped unexpectedly.'));
-		worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+		worker.onmessage = ({ data }: MessageEvent<WorkerMessage<Result>>) => {
 			if (data.kind === 'progress') {
 				hooks.onProgress(data.progress);
 				return;
@@ -60,11 +67,12 @@ function runWorker(
 				reject(new Error(data.message));
 				return;
 			}
-			resolve(data.level);
+			resolve(data.result);
 		};
-		decoding.then((song) => {
-			const job: GenerationJob = { song, options };
-			worker.postMessage(job, [song.bytes.buffer, song.left.buffer, song.right.buffer]);
+		decoding.then((decoded) => {
+			const { bytes, left, right }: DecodedSong = decoded;
+			const job = { ...work, song: decoded };
+			worker.postMessage(job, [bytes.buffer, left.buffer, right.buffer]);
 		}, reject);
 	});
 	return result.finally(() => {
@@ -82,10 +90,6 @@ export async function generateLevel(
 	options: GenerationOptions,
 	hooks: GenerationHooks
 ): Promise<GeneratedLevel> {
-	if (hooks.signal.aborted) {
-		throw cancelled();
-	}
-	hooks.onProgress({ stage: 'Reading the song', fraction: 0 });
 	// Proxies, such as a reactive state's, cannot be sent to a worker.
 	const plain: GenerationOptions = {
 		...options,
@@ -95,5 +99,18 @@ export async function generateLevel(
 	if (options.amounts) {
 		plain.amounts = { ...options.amounts };
 	}
-	return runWorker(decodeSong(song), plain, hooks);
+	let workerName: string | undefined;
+	if (options.onlyBeat) {
+		workerName = onlyBeatWorker;
+	}
+	return runWorker(song, { options: plain }, workerName, hooks);
+}
+
+/** The degrees that the player turns before each instant, clockwise, most of them 0. Ends like `generateLevel`. */
+export function chooseTurns(
+	song: File,
+	turning: TurningOptions,
+	hooks: GenerationHooks
+): Promise<number[]> {
+	return runWorker(song, { turning }, turningWorker, hooks);
 }

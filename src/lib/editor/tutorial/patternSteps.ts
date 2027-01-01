@@ -30,7 +30,7 @@ export const patternSteps: TourStep[] = [
 		title: 'Find an empty spot',
 		targets: ['timeline', 'view'],
 		text: [
-			'The notes of this level stop after beat 36. Go to a beat after that, with the ruler of the timeline or the mouse wheel. A pattern goes in where the cursor is.'
+			'Go to a beat without notes, with the ruler of the timeline or the mouse wheel. In the practice level, the notes stop after beat 36. A pattern goes in where the cursor is.'
 		],
 		prepare: { ...notes, clearSelection: true },
 		watch: movedWhilePaused,
@@ -39,10 +39,10 @@ export const patternSteps: TourStep[] = [
 	{
 		id: 'pattern-insert',
 		title: 'Put one in',
-		targets: ['panels', 'timeline'],
+		targets: ['patterns', 'timeline'],
 		isBesideFirst: true,
 		text: [
-			'Scroll down to “Patterns”. Yours are there, and “Starters” has some to begin with. Press “Insert” on one of them, or drag it into the timeline.'
+			'Under “Patterns” are yours, and “Starters” has some to begin with. Press “Insert” on one of them, or drag it into the timeline.'
 		],
 		prepare: { ...notes, clearSelection: true },
 		watch: placedSomething,
@@ -51,7 +51,7 @@ export const patternSteps: TourStep[] = [
 	{
 		id: 'pattern-mirror',
 		title: 'The same, but different',
-		targets: ['panels', 'timeline'],
+		targets: ['patterns', 'timeline'],
 		isBesideFirst: true,
 		text: [
 			'Turn on “Mirrored” and insert it once more, a bit later. The hands swap sides, so the player does something new while your level still feels like one piece.'
@@ -63,7 +63,7 @@ export const patternSteps: TourStep[] = [
 	{
 		id: 'pattern-others',
 		title: 'Borrow from others',
-		targets: ['panels'],
+		targets: ['patterns'],
 		text: [
 			'“By others” shows patterns that other mappers shared. The workshop plays them for you before you take one. A pattern still has to fit the sound, so listen first.'
 		],

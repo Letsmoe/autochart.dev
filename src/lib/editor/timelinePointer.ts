@@ -1,6 +1,7 @@
 /** What pressing and dragging on the timeline does. */
-import type { LevelObject } from '#lib/level/index.ts';
+import { columnCount, type LevelObject } from '#lib/level/index.ts';
 import type { EditorState } from './editorState.svelte';
+import type { Track } from './lighting';
 import {
 	itemAt,
 	itemsInside,
@@ -21,6 +22,8 @@ export interface Drag {
 	move(point: Point): void;
 	/** The end of the drag, or of a click that never became one. */
 	release(point: Point, moved: boolean): void;
+	/** Whether it moves objects, which the cursor shows. */
+	isHolding?: boolean;
 }
 
 export interface Surroundings {
@@ -56,6 +59,20 @@ function slideDrag({ editor, view }: Surroundings, start: Point): Drag {
 			editor.playback.seek(view.cursorSeconds - (point.x - start.x) / view.zoom);
 		},
 		release() {}
+	};
+}
+
+/** Slides the song along, or gives a note that is only clicked to the other hand. */
+function middleDrag(surroundings: Surroundings, start: Point): Drag {
+	const { editor, view, model } = surroundings;
+	const hit = itemAt(view, model, start.x, start.y);
+	return {
+		...slideDrag(surroundings, start),
+		release(_, moved) {
+			if (!moved && hit !== undefined && start.x >= labelWidth && !editor.elements.active) {
+				editor.swapColorOf(hit.object);
+			}
+		}
 	};
 }
 
@@ -117,6 +134,7 @@ function moveDrag(surroundings: Surroundings, start: Point, grabbed: Item): Drag
 	const moveBy = editor.startMoving(`timeline-drag-${dragCount++}`);
 	let last = '0/0';
 	return {
+		isHolding: true,
 		move(point) {
 			const startBeat = view.tempo.beat(secondsAtX(view, start.x));
 			const beat = view.tempo.beat(secondsAtX(view, point.x));
@@ -139,9 +157,7 @@ function moveDrag(surroundings: Surroundings, start: Point, grabbed: Item): Drag
 function cueDrag(surroundings: Surroundings, start: Point, grabbed: Item, adding: boolean): Drag {
 	const drag = moveDrag(surroundings, start, grabbed);
 	return {
-		move(point) {
-			drag.move(point);
-		},
+		...drag,
 		release(_, moved) {
 			if (!moved && !adding) {
 				surroundings.editor.elements.showCue(grabbed.object);
@@ -150,20 +166,57 @@ function cueDrag(surroundings: Surroundings, start: Point, grabbed: Item, adding
 	};
 }
 
+function trackAt({ editor, view }: Surroundings, point: Point): Track | undefined {
+	if (editor.mode !== 'lights' || editor.elements.active) {
+		return undefined;
+	}
+	return editor.shownTracks[Math.floor((point.y - view.lanesTop) / view.laneHeight)];
+}
+
+/** Places a light on every line of the grid along the way. */
+function drawDrag(surroundings: Surroundings, start: Point, track: Track): Drag {
+	const startBeat = beatAtX(surroundings, start.x);
+	const draw = surroundings.editor.startDrawingLights(
+		track,
+		startBeat,
+		`timeline-drag-${dragCount++}`
+	);
+	let last = startBeat;
+	draw(startBeat);
+	return {
+		move(point) {
+			const beat = beatAtX(surroundings, point.x);
+			if (beat !== last) {
+				last = beat;
+				draw(beat);
+			}
+		},
+		release() {}
+	};
+}
+
 function placeAt(surroundings: Surroundings, point: Point): void {
-	const { editor, view } = surroundings;
+	const { editor, view, model } = surroundings;
 	const lane = Math.floor((point.y - view.lanesTop) / view.laneHeight);
 	const beat = beatAtX(surroundings, point.x);
 	if (editor.elements.active) {
 		editor.seekBeat(beat);
 		return;
 	}
-	if (editor.mode === 'notes' && lane < 4) {
-		editor.place(beat, lane, 0);
+	const [firstColumn, lastColumn] = editor.columnSpan;
+	const column = lane + firstColumn;
+	if (editor.mode === 'notes' && column <= lastColumn) {
+		if (editor.isExtended || (column >= 0 && column < columnCount)) {
+			editor.place(beat, column, 0);
+		}
 		return;
 	}
-	const track = editor.tracks[lane];
-	if (editor.mode === 'lights' && track !== undefined) {
+	if (editor.mode === 'notes' && lane < model.labels.length) {
+		editor.placeJumpSpeed(beat);
+		return;
+	}
+	const track = trackAt(surroundings, point);
+	if (track !== undefined) {
 		editor.placeLight(track, beat);
 	}
 }
@@ -201,9 +254,9 @@ export function pressTimeline(
 ): Drag | undefined {
 	const { editor, view, model } = surroundings;
 	if (event.button === middleButton) {
-		return slideDrag(surroundings, point);
+		return middleDrag(surroundings, point);
 	}
-	if (point.x < labelWidth) {
+	if (point.x < labelWidth || event.button !== 0) {
 		return undefined;
 	}
 	const spot = missedSpotAt(view, editor.missedSpots, point.x, point.y);
@@ -217,12 +270,9 @@ export function pressTimeline(
 	}
 	const hit = itemAt(view, model, point.x, point.y);
 	const adding = event.ctrlKey || event.metaKey || event.shiftKey;
-	if (event.button === 2) {
-		if (hit !== undefined) {
-			editor.select(hit.object, false);
-			editor.deleteSelection();
-		}
-		return undefined;
+	const track = trackAt(surroundings, point);
+	if (event.altKey && track !== undefined) {
+		return drawDrag(surroundings, point, track);
 	}
 	if (hit === undefined) {
 		return areaDrag(surroundings, point, adding);

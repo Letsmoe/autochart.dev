@@ -1,20 +1,22 @@
 /** Picking a difficulty of a level and what the preview needs of it. */
 import { saberOf } from '#lib/elements/levelData.ts';
 import { showOf } from '#lib/elements/showFiles.ts';
-import { difficultyNames, type Difficulty, type Level } from '#lib/level/index.ts';
+import { difficultyNames, environmentOf, type Difficulty, type Level } from '#lib/level/index.ts';
 import { levelColors } from './colors';
 import type { PreviewContent } from './content';
 
-export function keyOf(difficulty: Difficulty): string {
+export function keyOf(difficulty: Pick<Difficulty, 'characteristic' | 'name'>): string {
 	return `${difficulty.characteristic}/${difficulty.name}`;
 }
+
+const turnNames: Record<string, string> = { '360Degree': '360°', '90Degree': '90°' };
 
 export function labelOf(difficulty: Difficulty): string {
 	const name = difficulty.name.replace('ExpertPlus', 'Expert+');
 	if (difficulty.characteristic === 'Standard') {
 		return name;
 	}
-	return `${name} (${difficulty.characteristic})`;
+	return `${name} ${turnNames[difficulty.characteristic] || `(${difficulty.characteristic})`}`;
 }
 
 /** Standard before other characteristics, easier before harder. */
@@ -43,16 +45,12 @@ export function chosenDifficulty(level: Level, wanted: string | undefined): Diff
 }
 
 export function previewContent(level: Level, difficulty: Difficulty): PreviewContent {
-	let environmentName = level.info.environmentNames[difficulty.environmentIndex];
-	if (environmentName === undefined) {
-		environmentName = level.info.environmentName;
-	}
 	return {
 		beatmap: difficulty.beatmap,
 		beatsPerMinute: level.info.beatsPerMinute,
 		noteJumpSpeed: difficulty.noteJumpSpeed,
 		noteJumpOffset: difficulty.noteJumpOffset,
-		environmentName,
+		environmentName: environmentOf(level.info, difficulty),
 		colors: levelColors(level.info, difficulty),
 		show: showOf(difficulty),
 		saber: saberOf(level)

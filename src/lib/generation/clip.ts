@@ -1,6 +1,6 @@
 /** Cuts out what the model needs to write a span of a song: hearing all of it again would only take longer. */
 import type { DecodedSong } from './messages';
-import type { Continuation, GivenInstant, GivenNote } from './types';
+import type { Continuation, GivenInstant, InstantInFrames } from './types';
 
 const framesPerSecond = 100;
 /** The model reads the notes of the eight seconds before those it writes. */
@@ -13,9 +13,6 @@ export interface Clip {
 	startSeconds: number;
 	endSeconds: number;
 }
-
-/** As the module reads it: a frame of 10 ms from the clip's start, then the left and the right note. */
-type InstantInFrames = [number, GivenNote, GivenNote];
 
 export interface ContinuationInFrames {
 	given: InstantInFrames[];

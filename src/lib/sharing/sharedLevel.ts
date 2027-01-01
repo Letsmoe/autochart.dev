@@ -10,6 +10,7 @@ import { retimeTo, tempoOf } from '#lib/editor/tempoGrid.ts';
 import { valueAt, withOperations } from './applying';
 import { bytesOf, textOf } from './base64';
 import { differences, markAll, sortAll } from './differences';
+import { withEarlierPackedTurns } from './earlierLevels';
 import {
 	entriesById,
 	idOfEntry,
@@ -402,7 +403,7 @@ export function packLevel({ tree }: SharedLevel): unknown {
 
 /** `song` is that of the level, which is not packed. */
 export function unpackLevel(content: unknown, song?: Uint8Array): SharedLevel {
-	const tree = unpacked(levelShape, content) as LevelTree;
+	const tree = unpacked(levelShape, withEarlierPackedTurns(content)) as LevelTree;
 	const files = new Map<string, Uint8Array>();
 	if (song !== undefined) {
 		files.set(tree.info.songFileName, song);

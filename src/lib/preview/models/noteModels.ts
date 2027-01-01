@@ -1,7 +1,8 @@
 /** The preview's notes, whole and cut into halves, and the links of chains. */
 import * as THREE from 'three';
-import { CutDirection } from '#lib/level/index.ts';
-import { hands, type Hand } from '../timeline';
+import { isDot } from '#lib/level/index.ts';
+import type { Hand } from '../timeline';
+import { solid } from './chosenOutlines';
 import { floors, mirrored, mirrorImage } from './floorMirror';
 import {
 	CutMaterial,
@@ -40,17 +41,23 @@ function halfOf(cube: THREE.BufferGeometry, side: number): THREE.BufferGeometry 
 	return half;
 }
 
+type ColoredMaterial = THREE.ShaderMaterial & { setColor(color: string): void };
+
 /** Half of a cut note. All of them share their materials. */
 export class NoteHalf {
 	readonly object = new THREE.Group();
 	/** From 0 for all of it left to 1 for nothing. */
 	gone = 0;
 
-	constructor(meshes: THREE.Mesh[], shared: THREE.IUniform<number>) {
+	/** Instead of the hand's. */
+	ownColor: string | undefined;
+
+	constructor(meshes: THREE.Mesh[], materials: HandMaterials) {
 		this.object.add(...meshes);
 		for (const mesh of meshes) {
 			mesh.onBeforeRender = () => {
-				shared.value = this.gone;
+				materials.gone.value = this.gone;
+				(mesh.material as ColoredMaterial).setColor(this.ownColor || materials.color);
 				(mesh.material as THREE.ShaderMaterial).uniformsNeedUpdate = true;
 			};
 		}
@@ -59,6 +66,7 @@ export class NoteHalf {
 
 /** The materials of one hand. */
 class HandMaterials {
+	color = '#ffffff';
 	readonly body = new NoteMaterial(halfSide, halfSide);
 	readonly linkBody = new NoteMaterial(linkSize.x, linkSize.y);
 	readonly arrow = new SignMaterial(arrow);
@@ -75,10 +83,24 @@ class HandMaterials {
 		dot: mirrored(new SignMaterial(dot))
 	};
 
+	setColor(color: string): void {
+		this.color = color;
+		this.all.forEach((material) => material.setColor(color));
+	}
+
 	get all() {
 		const { body, linkBody, arrow, dot, linkDot, half, cut } = this;
 		return [body, linkBody, arrow, dot, linkDot, half, cut, ...Object.values(this.images)];
 	}
+}
+
+/** For a mesh that shares its material with others of other colours. */
+export function colorBeforeRender(mesh: THREE.Mesh, color: string): void {
+	mesh.onBeforeRender = () => {
+		const material = mesh.material as ColoredMaterial;
+		material.setColor(color);
+		material.uniformsNeedUpdate = true;
+	};
 }
 
 /** Shared shapes and materials of all notes. Unturned, an arrow points down and faces the player. */
@@ -90,32 +112,43 @@ export class NoteModels {
 	private halves = [halfOf(this.cube, -1), halfOf(this.cube, 1)];
 	private cutFace = new THREE.PlaneGeometry(halfSide * 2, halfSide * 2);
 	private materials = { left: new HandMaterials(), right: new HandMaterials() };
+	/** Takes on the colour of each note that has one of its own, right before it is drawn. */
+	private ownMaterials = new HandMaterials();
 
 	setColor(hand: Hand, color: string): void {
-		this.materials[hand].all.forEach((material) => material.setColor(color));
+		this.materials[hand].setColor(color);
 	}
 
 	/** Without a polished floor there are no images to draw. */
 	showImages(): void {
 		const isShown = floors.count.value > 0;
-		for (const hand of hands) {
-			Object.values(this.materials[hand].images).forEach((image) => (image.visible = isShown));
+		for (const { images } of [...Object.values(this.materials), this.ownMaterials]) {
+			Object.values(images).forEach((image) => (image.visible = isShown));
 		}
 	}
 
-	note(hand: Hand, direction: number): THREE.Object3D {
+	note(hand: Hand, direction: number, ownColor?: string): THREE.Object3D {
 		const note = new THREE.Group();
-		const { body, images, ...signs } = this.materials[hand];
+		let materials = this.materials[hand];
+		if (ownColor !== undefined) {
+			materials = this.ownMaterials;
+		}
+		const { body, images, ...signs } = materials;
 		let kind: 'arrow' | 'dot' = 'arrow';
-		if (direction === CutDirection.any) {
+		if (isDot(direction)) {
 			kind = 'dot';
 		}
 		const block = new THREE.Mesh(this.cube, body);
+		block.name = solid;
 		const sign = new THREE.Mesh(this.sign, signs[kind]);
 		sign.position.z = faceZ;
 		const signImage = mirrorImage(sign, images[kind]);
 		signImage.renderOrder = 1;
-		note.add(block, sign, mirrorImage(block, images.body), signImage);
+		const meshes = [block, sign, mirrorImage(block, images.body), signImage];
+		if (ownColor !== undefined) {
+			meshes.forEach((mesh) => colorBeforeRender(mesh, ownColor));
+		}
+		note.add(...meshes);
 		return note;
 	}
 
@@ -125,24 +158,29 @@ export class NoteModels {
 		const { linkBody, linkDot } = this.materials[hand];
 		const sign = new THREE.Mesh(this.linkSign, linkDot);
 		sign.position.z = linkSize.z + 0.002;
-		link.add(new THREE.Mesh(this.linkBlock, linkBody), sign);
+		const block = new THREE.Mesh(this.linkBlock, linkBody);
+		block.name = solid;
+		link.add(block, sign);
 		return link;
 	}
 
 	/** The left and right half of a cut note, with the cut surface glowing. */
 	halvesOf(hand: Hand): NoteHalf[] {
-		const { half, cut, gone } = this.materials[hand];
+		const materials = this.materials[hand];
+		const { half, cut } = materials;
 		return this.halves.map((geometry, index) => {
 			const cutFace = new THREE.Mesh(this.cutFace, cut);
 			cutFace.rotation.y = Math.PI / 2;
 			cutFace.position.x = [0.001, -0.001][index];
-			return new NoteHalf([new THREE.Mesh(geometry, half), cutFace], gone);
+			return new NoteHalf([new THREE.Mesh(geometry, half), cutFace], materials);
 		});
 	}
 
 	dispose(): void {
 		const shapes = [this.cube, this.linkBlock, this.sign, this.linkSign, this.cutFace];
-		const materials = hands.flatMap((hand) => this.materials[hand].all);
+		const materials = [...Object.values(this.materials), this.ownMaterials].flatMap(
+			({ all }) => all
+		);
 		[...shapes, ...this.halves, ...materials].forEach((resource) => resource.dispose());
 	}
 }

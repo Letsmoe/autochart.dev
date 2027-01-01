@@ -2,9 +2,10 @@
  * Difficulty files of version 4. They keep each object's place and its data apart; here both are joined back
  * under the names of version 3 and read as such.
  */
-import { numberOr, objectList, unknownFields, type JsonObject } from './json';
+import { isObject, numberOr, objectList, unknownFields, type JsonObject } from './json';
 import type { Beatmap } from './model';
 import { readV3 } from './readV3';
+import { turnsKey, turnsOfV4 } from './rotationFormats';
 
 const beatmapKeys = [
 	'version',
@@ -35,12 +36,15 @@ const lightshowKeys = [
 	'lightRotationEventBoxes',
 	'lightRotationEvents',
 	'lightTranslationEventBoxes',
-	'lightTranslationEvents'
+	'lightTranslationEvents',
+	'fxEventBoxes',
+	'floatFxEvents'
 ];
 
 const colorGroupType = 1;
 const rotationGroupType = 2;
 const translationGroupType = 3;
+const effectGroupType = 4;
 
 type Lookup = (index: unknown) => JsonObject;
 
@@ -82,6 +86,7 @@ function arcList(file: JsonObject): JsonObject[] {
 		const tail = notes(arc.ti);
 		const shape = data(arc.ai);
 		return {
+			...unknownFields(shape, ['m', 'tm', 'a']),
 			b: arc.hb,
 			c: head.c,
 			x: head.x,
@@ -105,6 +110,7 @@ function chainList(file: JsonObject): JsonObject[] {
 		const head = notes(chain.i);
 		const shape = data(chain.ci);
 		return {
+			...unknownFields(shape, ['tx', 'ty', 'c', 's']),
 			b: chain.hb,
 			c: head.c,
 			x: head.x,
@@ -185,10 +191,30 @@ function groupsOfType(
 	return objectList(file.eventBoxGroups, 'eventBoxGroups')
 		.filter((group) => group.t === type)
 		.map((group) => ({
+			...unknownFields(group, ['t']),
 			b: group.b,
 			g: group.g,
 			e: objectList(group.e, 'eventBoxGroups').map(box)
 		}));
+}
+
+/** Version 3 numbers the steps of all effect boxes in one list. The editor does not touch them. */
+function effectsAsV3(file: JsonObject, filters: Lookup): JsonObject {
+	const boxes = lookup(file, 'fxEventBoxes');
+	const events = lookup(file, 'floatFxEvents');
+	const collected: JsonObject[] = [];
+	const groups = groupsOfType(file, effectGroupType, (box) => {
+		const { e: easing, ...data } = boxes(box.e);
+		const numbers = steps(box, (index) => {
+			const { e: stepEasing, ...event } = events(index);
+			return { ...event, i: stepEasing };
+		}).map((step) => collected.push(step) - 1);
+		return { ...data, i: easing, f: filters(box.f), l: numbers };
+	});
+	if (groups.length === 0) {
+		return {};
+	}
+	return { fxEventBoxGroups: groups, _fxEventsCollection: { _fl: collected, _il: [] } };
 }
 
 function lightsAsV3(file: JsonObject): JsonObject {
@@ -204,9 +230,10 @@ function lightsAsV3(file: JsonObject): JsonObject {
 		translationEvents: lookup(file, 'lightTranslationEvents')
 	};
 	return {
+		...effectsAsV3(file, tables.filters),
 		basicBeatmapEvents: objectList(file.basicEvents, 'basicEvents').map((event) => {
-			const { t: type, i: value, f: floatValue } = events(event.i);
-			return { b: event.b, et: type, i: value, f: floatValue };
+			const { t: type, ...data } = events(event.i);
+			return { ...data, b: event.b, et: type };
 		}),
 		colorBoostBeatmapEvents: objectList(file.colorBoostEvents, 'colorBoostEvents').map((event) => ({
 			b: event.b,
@@ -222,15 +249,24 @@ function lightsAsV3(file: JsonObject): JsonObject {
 	};
 }
 
+function otherCustomData({ customData }: JsonObject): JsonObject {
+	if (!isObject(customData)) {
+		return {};
+	}
+	return { customData: unknownFields(customData, [turnsKey]) };
+}
+
 export function readV4(beatmapFile: JsonObject, lightshowFile: JsonObject): Beatmap {
 	return readV3({
 		...unknownFields(lightshowFile, lightshowKeys),
 		...unknownFields(beatmapFile, beatmapKeys),
+		...otherCustomData(beatmapFile),
 		...lightsAsV3(lightshowFile),
 		colorNotes: noteList(beatmapFile),
 		bombNotes: bombList(beatmapFile),
 		obstacles: wallList(beatmapFile),
 		sliders: arcList(beatmapFile),
-		burstSliders: chainList(beatmapFile)
+		burstSliders: chainList(beatmapFile),
+		rotationEvents: turnsOfV4(beatmapFile)
 	});
 }

@@ -2,6 +2,7 @@
  * How the sabers of the preview move: like the person whose play the network in `swingNetwork.ts` learned from. Any
  * moment follows from the notes alone, without the moments before.
  */
+import { ownCssColor } from './colors';
 import { arcPoint } from './arcCurve';
 import { cellHeight, cellX, directionOf, hitZ, smoothStep } from './noteMotion';
 import { type NetworkSwing, pathAt, swingPath } from './swingNetwork';
@@ -22,6 +23,8 @@ interface Flat {
 export interface Swing extends NetworkSwing {
 	/** How long before its moment the note was cut; missing where that is not known. */
 	early?: number;
+	/** Of its note, if that has a colour of its own. */
+	ownColor?: string;
 	/** An arc from this swing's note to the next one's. */
 	arc?: TimedArc;
 }
@@ -182,7 +185,8 @@ export function cutsOf(notes: TimedNote[], swings: Swing[]): Swing[] {
 			...swing,
 			seconds: timed.seconds,
 			x: cellX(timed.note.x),
-			y: cellHeight(timed.note.y)
+			y: cellHeight(timed.note.y),
+			ownColor: ownCssColor(timed.note)
 		};
 		const arrow = arrowOf(timed);
 		if (!isStill(arrow)) {

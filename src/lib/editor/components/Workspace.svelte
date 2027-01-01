@@ -46,9 +46,10 @@
 	import { needsHeadsetReminder, rememberHeadsetReminder } from '../headsetReminder';
 	import { HeadsetSync } from '../headsetSync.svelte';
 	import { highlightOf } from '../lighting';
+	import { cellsOf, cellsWith, objectsAt, usualGrid } from '../placementGrid';
 	import type { Preparation } from '../tutorial/steps';
 	import type { Tour } from '../tutorial/tour.svelte';
-	import { createTours } from '../tutorial/tours';
+	import { createTours, type TourName } from '../tutorial/tours';
 	import TutorialOverlay from '../tutorial/TutorialOverlay.svelte';
 	import type { Activity } from '../activity';
 	import ActivityBar from './ActivityBar.svelte';
@@ -59,8 +60,10 @@
 	import ElementPanel from './ElementPanel.svelte';
 	import ElementTools from './ElementTools.svelte';
 	import HeadsetDialog from './HeadsetDialog.svelte';
+	import { severityOf } from '../hints/hint';
 	import HintsPanel from './HintsPanel.svelte';
 	import HotkeyDialog from './HotkeyDialog.svelte';
+	import LaneControls from './LaneControls.svelte';
 	import LightPanel from './LightPanel.svelte';
 	import NoteGrid from './NoteGrid.svelte';
 	import NotePanel from './NotePanel.svelte';
@@ -70,6 +73,7 @@
 	import SharingDialog from './SharingDialog.svelte';
 	import SharingEnd from './SharingEnd.svelte';
 	import Timeline from './Timeline.svelte';
+	import TourDialog from './TourDialog.svelte';
 	import UseStageDialog from './UseStageDialog.svelte';
 	import VersionsPanel from './VersionsPanel.svelte';
 	import ViewMenu from './ViewMenu.svelte';
@@ -136,6 +140,7 @@
 	const sidePanel = new SidePanel();
 	const panelId = $props.id();
 	let helping = $state(false);
+	let choosingTour = $state(false);
 	let choosingPeople = $state(false);
 	let showingHeadset = $state(false);
 
@@ -165,7 +170,8 @@
 		{ id: 'stage', label: 'Stage', icon: DiscoBallIcon }
 	];
 	let checkingActivities = $derived.by(() => {
-		const hintCount = editor.hints.length + editor.missedSpots.length;
+		const urgent = editor.hints.filter((hint) => severityOf(hint) !== 'ranking');
+		const hintCount = urgent.length + editor.missedSpots.length;
 		const activities: Activity[] = [
 			{ id: 'hints', label: `Hints (${hintCount})`, icon: LightbulbIcon, count: hintCount }
 		];
@@ -211,6 +217,22 @@
 			!editor.playback.playing &&
 			!editor.elements.active
 	);
+	/** While playing, the view follows the level. */
+	let shownRotation = $derived.by(() => {
+		if (editor.playback.playing) return undefined;
+		return editor.lane.rotation;
+	});
+	/** Undefined for the game's own grid. */
+	let gridCells = $derived.by(() => {
+		if (!placing || !editor.isExtended) {
+			return undefined;
+		}
+		const objects = objectsAt(editor.difficulty.beatmap, editor.cursorBeat, editor.snap).filter(
+			({ beat }) => editor.lane.isSeen(beat)
+		);
+		return cellsWith(editor.placementGrid || usualGrid, objects);
+	});
+	let gridFrame = $derived(editor.placementGrid && cellsOf(editor.placementGrid));
 	let elementTool = $derived.by(() => {
 		const { elements } = editor;
 		if (!elements.active) {
@@ -233,6 +255,11 @@
 				elements.place(id, place, drag),
 			ondragging: (isDragging: boolean) => (elements.isDragging = isDragging)
 		};
+	});
+	/** Like the timeline, which shows cues instead while the elements are open. */
+	let chosenObjects = $derived.by(() => {
+		if (editor.elements.active) return undefined;
+		return editor.selection;
 	});
 	let hasElementBar = $derived(
 		editor.elements.active &&
@@ -356,12 +383,17 @@
 		}
 	}
 
-	async function restartTour(): Promise<void> {
+	function chooseTour(): void {
 		helping = false;
+		choosingTour = true;
+	}
+
+	async function takeTour(name: TourName): Promise<void> {
+		choosingTour = false;
 		await tick();
 		// The closed dialog gave the focus back to its button; the tour takes it only from the page itself
 		(document.activeElement as HTMLElement).blur();
-		startTour(tours.workspace.tour);
+		startTour(tours[name].tour);
 	}
 
 	function startTour(tour: Tour): void {
@@ -521,6 +553,7 @@
 		status={editor.sharing ? editor.sharing.status : saver.status}
 		onclose={close}
 		onhelp={() => (helping = true)}
+		ontours={chooseTour}
 		onpeople={() => (choosingPeople = true)}
 		onheadset={showHeadset}
 		headsetSummary={headsetSync.summary}
@@ -540,6 +573,7 @@
 				<PreviewCanvas
 					bind:this={preview}
 					highlighted={highlightOf(editor.hoveredTrack)}
+					chosen={chosenObjects}
 					content={editor.content}
 					{song}
 					seconds={editor.playback.seconds}
@@ -549,11 +583,17 @@
 					editing={placing || (editor.elements.active && !editor.playback.playing)}
 					workLight={workLight && !editor.playback.playing}
 					{elementTool}
+					laneRotation={shownRotation}
+					{gridCells}
+					{gridFrame}
 					oncells={(next: CellBox[]) => (cells = next)}
 					onchosenbox={(next: ScreenBox | undefined) => (chosenBox = next)}
 				/>
 				{#if placing}
 					<NoteGrid {editor} {cells} />
+				{/if}
+				{#if placing && editor.lane.isOffered}
+					<LaneControls {editor} />
 				{/if}
 				{#if editor.elements.active}
 					<ElementTools {editor} bind:adding={addingElement} />
@@ -679,7 +719,8 @@
 {#if lesson && tours[lesson.tour].tour.isFinished}
 	<GuidedLessonEnd {lesson} />
 {/if}
-<HotkeyDialog bind:open={helping} ontour={restartTour} />
+<HotkeyDialog bind:open={helping} ontours={chooseTour} />
+<TourDialog bind:open={choosingTour} {tours} onchoose={takeTour} />
 {#each Object.values(tours) as { tour, steps } (steps)}
 	{#if tour.isRunning}
 		<TutorialOverlay {tour} {steps} {editor} {tab} {helping} onprepare={prepareForTour} />

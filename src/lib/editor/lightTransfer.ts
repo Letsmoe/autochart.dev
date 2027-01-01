@@ -8,6 +8,7 @@ import type {
 	Beatmap,
 	ColorBox,
 	ColorStep,
+	Difficulty,
 	EventGroup,
 	Level
 } from '#lib/level/index.ts';
@@ -187,14 +188,21 @@ export function lightsFit(from: string, to: string): boolean {
 	);
 }
 
-/** All difficulties with their lights turned into ones for the stage `to`. */
-export function withCarriedLights(level: Level, from: string, to: string): Level {
+/** All difficulties, or those that are meant, with their lights turned into ones for the stage `to`. */
+export function withCarriedLights(
+	level: Level,
+	from: string,
+	to: string,
+	isMeant: (difficulty: Difficulty) => boolean = () => true
+): Level {
 	if (lightsFit(from, to)) {
 		return level;
 	}
-	const difficulties = level.difficulties.map((difficulty) => ({
-		...difficulty,
-		beatmap: carried(difficulty.beatmap, from, to)
-	}));
+	const difficulties = level.difficulties.map((difficulty) => {
+		if (!isMeant(difficulty)) {
+			return difficulty;
+		}
+		return { ...difficulty, beatmap: carried(difficulty.beatmap, from, to) };
+	});
 	return { ...level, difficulties };
 }

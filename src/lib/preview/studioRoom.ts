@@ -42,14 +42,17 @@ export class StudioRoom {
 	private readonly surroundings: THREE.Texture;
 	private distance = 1;
 
-	constructor(readonly canvas: HTMLCanvasElement) {
+	constructor(
+		readonly canvas: HTMLCanvasElement,
+		background = darkness
+	) {
 		this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 		this.renderer.toneMapping = THREE.NeutralToneMapping;
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, mostPixels));
 		const generator = new THREE.PMREMGenerator(this.renderer);
 		this.surroundings = generator.fromScene(new RoomEnvironment(), 0.04).texture;
 		generator.dispose();
-		this.scene.background = new THREE.Color(darkness);
+		this.scene.background = new THREE.Color(background);
 		this.scene.environment = this.surroundings;
 		this.scene.environmentIntensity = 0.7;
 		const key = new THREE.DirectionalLight(0xffffff, 1.8);

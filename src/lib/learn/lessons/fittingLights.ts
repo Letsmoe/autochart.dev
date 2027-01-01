@@ -16,7 +16,7 @@ export const fittingLights: Lesson = {
 	clip: 'Small lights follow the drums, and when a cymbal crashes, the whole room lights up.',
 	task: 'The notes are done, but the room is still dark. Give every bar at least one light that changes on a sound, and light up two or more lanes on each of the two crashes.',
 	controls: [
-		'Every row in the timeline is one group of lights. Click in it to place a light, and right-click to remove one.',
+		'Every row in the timeline is one group of lights. Click in it to place a light. To remove one, right-click it and choose “Delete”.',
 		'If something is still selected, your first click only lets go of it. Just click again.'
 	],
 	hint: 'The crashes are at beats 4 and 12, so light at least two rows on each. After that, one light in each of the other bars is enough.',

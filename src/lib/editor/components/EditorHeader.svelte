@@ -21,6 +21,8 @@
 		status: SaveStatus | SharingStatus;
 		onclose: () => void;
 		onhelp: () => void;
+		/** Shows the tours to choose from. */
+		ontours: () => void;
 		onpeople: () => void;
 		onheadset: () => void;
 		/** Undefined without a linked headset. */
@@ -43,6 +45,7 @@
 		status,
 		onclose,
 		onhelp,
+		ontours,
 		onpeople,
 		onheadset,
 		headsetSummary,
@@ -131,7 +134,15 @@
 		<p class="ml-2 w-32 leading-tight tabular-nums" data-testid="position">
 			<span class="font-semibold">{timeText(editor.playback.seconds)}</span>
 			<span class="text-sm text-muted">/ {timeText(editor.playback.durationSeconds)}</span>
-			<span class="block text-xs text-muted">Beat {beat}</span>
+			<button
+				type="button"
+				class="block cursor-pointer text-xs text-muted hover:text-ink"
+				title="Go to a beat"
+				onclick={() => (editor.asked = 'beat')}
+			>
+				Beat {beat}
+				<Kbd action="toBeat" plain />
+			</button>
 		</p>
 	</div>
 
@@ -143,7 +154,8 @@
 				{viewerCount}
 			</span>
 		{/if}
-		<IconButton icon="people" label="Edit together" onclick={onpeople} />
+		<IconButton icon="people" label="Edit together" onclick={onpeople} data-tour="people" />
+		<IconButton icon="tours" label="Tutorial" onclick={ontours} data-tour="tours" />
 		<IconButton
 			icon="keyboard"
 			label="Hotkeys"
@@ -157,6 +169,7 @@
 				variant="secondary"
 				onclick={onheadset}
 				title={headsetSummary?.text || 'Play in your headset'}
+				data-tour="headset"
 			>
 				<VirtualRealityIcon weight="bold" class="size-5" aria-hidden="true" />
 				<span class="max-xl:sr-only">Headset</span>

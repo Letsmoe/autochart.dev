@@ -33,15 +33,20 @@ function lastGranule(bytes: Uint8Array, view: DataView): number {
 	return 0;
 }
 
-/** 0 if the file is not Ogg Vorbis. */
-export function oggDurationSeconds(bytes: Uint8Array): number {
+/** In hertz, or 0 if the file is not Ogg Vorbis. */
+export function oggSampleRate(bytes: Uint8Array): number {
 	if (bytes.length < 64 || !matches(bytes, 0, oggCapture)) {
 		return 0;
 	}
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const rate = sampleRate(bytes, view);
+	return sampleRate(bytes, new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+}
+
+/** 0 if the file is not Ogg Vorbis. */
+export function oggDurationSeconds(bytes: Uint8Array): number {
+	const rate = oggSampleRate(bytes);
 	if (rate === 0) {
 		return 0;
 	}
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	return Math.max(0, lastGranule(bytes, view)) / rate;
 }

@@ -73,5 +73,5 @@ export function ghostOf(
 ): PatternGhost {
 	const { beatsPerMinute } = editor.level.info;
 	const { beatmap } = insertPattern(emptyBeatmap(), beatsPerMinute, content, beat, { mirrored });
-	return { beat, model: noteModel(beatmap, editor.content.colors) };
+	return { beat, model: noteModel(beatmap, editor.content.colors, editor.columnSpan) };
 }

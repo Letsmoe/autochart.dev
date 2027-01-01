@@ -1,6 +1,7 @@
 /** What a cut leaves behind: the note's two halves flying apart, and sparks. */
 import * as THREE from 'three';
 import { cutTurn, hitZ, jumpShare, noteZ, risenHeight, type Jump } from '../noteMotion';
+import { turnInScene, type EyesOfLane } from '../laneTurns';
 import type { Swing } from '../saberMotion';
 import { countUntil, hands, type Hand } from '../timeline';
 import { frontLayer, glow } from './look';
@@ -36,11 +37,25 @@ function scatter(seed: number): number {
 interface View {
 	seconds: number;
 	jump: Jump;
-	eyes: THREE.Vector3 | undefined;
+	eyesOf: EyesOfLane;
+	/** Of the player at a moment, in degrees clockwise. */
+	playerAt: (seconds: number) => number;
+}
+
+const upwards = new THREE.Vector3(0, 1, 0);
+
+/** Towards the side that the note came from. The player faced it when it arrived. */
+function sideOf(cut: Swing, { playerAt }: View): number {
+	return playerAt(cut.seconds + (cut.early || 0));
+}
+
+function turnOf(cut: Swing, view: View): THREE.Quaternion {
+	const angle = turnInScene(sideOf(cut, view));
+	return new THREE.Quaternion().setFromAxisAngle(upwards, angle);
 }
 
 function poseHalf({ object }: NoteHalf, cut: Swing, side: number, view: View): void {
-	const { jump, eyes } = view;
+	const { jump, eyesOf } = view;
 	const elapsed = view.seconds - cut.seconds;
 	const early = cut.early || 0;
 	// Unturned, the cut runs down and the halves lie left and right of it.
@@ -50,7 +65,7 @@ function poseHalf({ object }: NoteHalf, cut: Swing, side: number, view: View): v
 	const along = flown * speeds.along;
 	const start = new THREE.Vector3(cut.x, risenHeight(cut.y, early, jump), noteZ(early, jump));
 	object.position.copy(start);
-	turnToEyes(object, turn, eyes, jumpShare(early, jump));
+	turnToEyes(object, turn, eyesOf(sideOf(cut, view)), jumpShare(early, jump));
 	object.rotateZ(-side * elapsed * turns.around);
 	object.rotateY(-elapsed * turns.aside).rotateX(-elapsed * turns.over);
 	object.position.set(
@@ -58,6 +73,9 @@ function poseHalf({ object }: NoteHalf, cut: Swing, side: number, view: View): v
 		start.y + Math.sin(turn) * apart + cut.cutY * along - (gravity / 2) * elapsed ** 2,
 		start.z + flown * keptSpeed * jump.speed
 	);
+	const towardsLane = turnOf(cut, view);
+	object.position.applyQuaternion(towardsLane);
+	object.quaternion.premultiply(towardsLane);
 }
 
 function lifeOf(cut: Swing, side: number): number {
@@ -74,6 +92,7 @@ function poseHalves(pair: NoteHalf[], cut: Swing | undefined, view: View): void 
 		const side = [-1, 1][index];
 		const share = (view.seconds - cut.seconds) / lifeOf(cut, side);
 		half.gone = Math.max(0, (share - wholeShare) / (1 - wholeShare));
+		half.ownColor = cut.ownColor;
 		half.object.visible = share < 1;
 		poseHalf(half, cut, side, view);
 	});
@@ -181,15 +200,21 @@ class Sparks {
 		this.color.set(css).lerp(new THREE.Color(0xffffff), 0.75).multiplyScalar(glow.sparks);
 	}
 
-	pose(cuts: Swing[], seconds: number): void {
+	pose(cuts: Swing[], view: View): void {
+		const { seconds } = view;
 		const place = new THREE.Matrix4();
+		const turns = cuts.map((cut) => turnOf(cut, view));
+		const turned = new THREE.Vector3();
 		let shown = 0;
 		for (let index = 0; index < cuts.length * sparksPerCut; index++) {
-			const cut = cuts[Math.floor(index / sparksPerCut)];
+			const number = Math.floor(index / sparksPerCut);
+			const cut = cuts[number];
 			const { position, tail, fade } = sparkState(cut, index, seconds);
 			if (fade > 0) {
-				this.object.setMatrixAt(shown, place.makeTranslation(...position));
-				this.tails.setXYZ(shown, ...tail);
+				turned.set(...position).applyQuaternion(turns[number]);
+				this.object.setMatrixAt(shown, place.makeTranslation(turned));
+				turned.set(...tail).applyQuaternion(turns[number]);
+				this.tails.setXYZ(shown, turned.x, turned.y, turned.z);
 				this.fades.setX(shown, fade);
 				shown++;
 			}
@@ -232,7 +257,7 @@ export class CutEffects {
 			);
 			const shown = recent.slice(-maxCuts);
 			this.halves[hand].forEach((pair, index) => poseHalves(pair, shown[index], view));
-			this.sparks[hand].pose(shown, seconds);
+			this.sparks[hand].pose(shown, view);
 		}
 	}
 }

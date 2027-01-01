@@ -1,5 +1,13 @@
 /** Choosing the stage and the colours of a level, for all its difficulties. */
-import type { Color, ColorScheme, Difficulty, Level } from '#lib/level/index.ts';
+import {
+	environmentOf,
+	isRotating,
+	withEnvironments,
+	type Color,
+	type ColorScheme,
+	type Difficulty,
+	type Level
+} from '#lib/level/index.ts';
 import type { LevelColors } from '#lib/preview/colors.ts';
 import { coverColors } from './coverColors';
 import { withCover } from './media';
@@ -27,13 +35,26 @@ const customColorKeys = [
 	'_obstacleColor'
 ];
 
-export function withStage(level: Level, environmentName: string): Level {
-	const info = { ...level.info, environmentName, environmentNames: [environmentName] };
-	const difficulties = level.difficulties.map((difficulty) => ({
-		...difficulty,
-		environmentIndex: 0
-	}));
-	return { ...level, info, difficulties };
+/**
+ * Another stage for all difficulties. Given the one being edited, those that turn the player keep theirs while
+ * it is one of the others, and the other way round.
+ */
+export function withStage(level: Level, environmentName: string, edited?: Difficulty): Level {
+	const { info, difficulties } = level;
+	const rotating = difficulties.find(isRotating);
+	if (rotating === undefined) {
+		return withEnvironments(level, environmentName, info.allDirectionsEnvironmentName);
+	}
+	if (edited === undefined) {
+		return withEnvironments(level, environmentName, environmentName);
+	}
+	if (isRotating(edited)) {
+		const usual = difficulties.find((difficulty) => !isRotating(difficulty)) || {
+			environmentIndex: -1
+		};
+		return withEnvironments(level, environmentOf(info, usual), environmentName);
+	}
+	return withEnvironments(level, environmentName, environmentOf(info, rotating));
 }
 
 /** Colours of other tools would win over the chosen ones. */

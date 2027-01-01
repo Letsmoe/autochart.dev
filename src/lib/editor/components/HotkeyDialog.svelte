@@ -7,13 +7,20 @@
 	import { useHotkeys } from '../hotkeys/hotkeys.svelte';
 	import { belongsToBrowser, isModifier, keyOfPress } from '../hotkeys/keys';
 
-	let { open = $bindable(), ontour }: { open: boolean; ontour: () => void } = $props();
+	let { open = $bindable(), ontours }: { open: boolean; ontours: () => void } = $props();
 
 	const hotkeys = useHotkeys();
 	const pointerHints = [
 		['Wheel', 'Through the song'],
 		['Ctrl + wheel', 'Zoom the timeline'],
-		['Right click', 'Delete what is under the pointer'],
+		['Right click', 'In the timeline: menu'],
+		['Right click', 'In the 3D view: delete what is under the pointer'],
+		['Middle click', 'Swap the colour of a note'],
+		['Alt + drag', 'Turn a note'],
+		['Alt + drag', 'Draw lights along the timeline'],
+		['Alt + wheel', 'Turn the note, stretch the wall or change the light under the pointer'],
+		['Alt + Shift + wheel', 'Turn the note by 15°'],
+		['Ctrl + drag', 'Place a note at any angle'],
 		['Drag', 'Free camera: turn around the point under the pointer'],
 		['Right drag', 'Free camera: slide'],
 		['Wheel', 'Free camera: closer or farther'],
@@ -125,7 +132,7 @@
 		</section>
 	</div>
 	{#snippet actions()}
-		<Button size="small" variant="secondary" class="mr-auto" onclick={ontour}>Show the tour</Button>
+		<Button size="small" variant="secondary" class="mr-auto" onclick={ontours}>Tutorial</Button>
 		<Button
 			size="small"
 			variant="secondary"

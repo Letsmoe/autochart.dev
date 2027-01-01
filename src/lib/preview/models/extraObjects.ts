@@ -1,7 +1,16 @@
 /** Arcs, chains, bombs and walls, travelling with the notes. */
 import * as THREE from 'three';
-import type { Beatmap, TempoMap } from '#lib/level/index.ts';
+import {
+	isPlainWall,
+	normalizedDegrees,
+	type Beatmap,
+	type LevelObject,
+	type TempoMap,
+	type Wall
+} from '#lib/level/index.ts';
 import { arcPoint } from '../arcCurve';
+import { ownCssColor } from '../colors';
+import { turnInScene, type EyesOfLane, type LaneTurns } from '../laneTurns';
 import {
 	cellHeight,
 	cellX,
@@ -26,8 +35,10 @@ import {
 	type TimedWall
 } from '../timeline';
 import { ArcMaterial } from './arcMaterial';
+import { ChosenOutlines, solid } from './chosenOutlines';
 import { frontLayer } from './look';
-import type { NoteModels } from './noteModels';
+import { LaneGroups } from './laneGroups';
+import { colorBeforeRender, type NoteModels } from './noteModels';
 import { bombGeometry } from './noteShapes';
 import { turnToEyes } from './noteFacing';
 import { WallMaterial } from './wallMaterial';
@@ -37,11 +48,17 @@ const arcSteps = 32;
 const leavesAfterSeconds = 0.3;
 const wallTop = 3.1;
 const wallRowHeight = wallTop / 5;
+/** Of the walls that need Mapping Extensions, whose rows are as high as the columns are wide. */
+const freeWallBottom = 0.1;
 const maxLinks = 31;
+/** Of walls and arcs, which are see-through and would show a rim's inside. */
+const chosenColor = '#ffffff';
 
 interface Extra {
 	object: THREE.Object3D;
+	beat: number;
 	pose(seconds: number, jump: Jump, eyes: THREE.Vector3 | undefined): void;
+	mark(isChosen: boolean): void;
 }
 
 /** A strip with two corners for every step, one to each side of the arc. */
@@ -63,9 +80,16 @@ function arcGeometry(): THREE.BufferGeometry {
 
 /** For how long arcs are drawn past the cutting place, which takes them out of the player's view. */
 const arcPassingSeconds = 0.15;
+const upwards = new THREE.Vector3(0, 1, 0);
 
-/** Bends the strip along the arc. */
-function poseArc(mesh: THREE.Mesh, timed: TimedArc, seconds: number, jump: Jump): void {
+/** Bends the strip along the arc, and around the player if its ends come from two sides. */
+function poseArc(
+	mesh: THREE.Mesh,
+	timed: TimedArc,
+	seconds: number,
+	jump: Jump,
+	degrees: number
+): void {
 	const { position, way, place } = mesh.geometry.attributes;
 	const length = Math.max(0.001, timed.endSeconds - timed.seconds);
 	const firstShare = Math.min(
@@ -77,7 +101,8 @@ function poseArc(mesh: THREE.Mesh, timed: TimedArc, seconds: number, jump: Jump)
 		const share = shareOf(step);
 		const until = timed.seconds + share * length - seconds;
 		const { x, y } = arcPoint(timed.arc, share);
-		return new THREE.Vector3(x, y, noteZ(until, jump));
+		const point = new THREE.Vector3(x, y, noteZ(until, jump));
+		return point.applyAxisAngle(upwards, turnInScene(degrees * share));
 	});
 	const whole = (1 - firstShare) * length * jump.speed;
 	const heading = new THREE.Vector3();
@@ -97,12 +122,23 @@ function poseArc(mesh: THREE.Mesh, timed: TimedArc, seconds: number, jump: Jump)
 	[position, way, place].forEach((attribute) => (attribute.needsUpdate = true));
 }
 
+/** Without Mapping Extensions all walls end at one height. */
+function wallHeights(wall: Wall): [number, number] {
+	const { y, height } = wall;
+	if (isPlainWall(wall)) {
+		const bottom = y * wallRowHeight;
+		return [bottom, Math.min(wallTop, bottom + height * wallRowHeight)];
+	}
+	const first = freeWallBottom + y * laneWidth;
+	const second = first + height * laneWidth;
+	return [Math.min(first, second), Math.max(first, second)];
+}
+
 function poseWall(object: THREE.Object3D, timed: TimedWall, seconds: number, jump: Jump): void {
 	const near = noteZ(timed.seconds - seconds, jump);
 	const far = noteZ(timed.endSeconds - seconds, jump);
-	const { x, y, width, height } = timed.wall;
-	const bottom = y * wallRowHeight;
-	const top = Math.min(wallTop, bottom + height * wallRowHeight);
+	const { x, width } = timed.wall;
+	const [bottom, top] = wallHeights(timed.wall);
 	const left = cellX(x) - laneWidth / 2;
 	object.position.set(left + (width * laneWidth) / 2, (bottom + top) / 2, (near + far) / 2);
 	object.scale.set(
@@ -135,7 +171,9 @@ function placeLinks(links: THREE.Object3D[], timed: TimedChain): void {
 }
 
 export class ExtraObjects {
-	readonly object = new THREE.Group();
+	private readonly lanes = new LaneGroups();
+	readonly object = this.lanes.object;
+	private turns: LaneTurns | undefined;
 	private bomb = bombGeometry();
 	private bombMaterial = new THREE.MeshLambertMaterial({
 		color: 0x08090b,
@@ -146,8 +184,19 @@ export class ExtraObjects {
 	private wallMaterial = new WallMaterial();
 	private shown = new Map<object, Extra>();
 
-	/** Links look like the notes they follow. */
-	constructor(private readonly notes: NoteModels) {}
+	private chosenArcMaterial = new ArcMaterial();
+	private chosenWallMaterial = new WallMaterial();
+	/** Takes on the colour of each wall that has one of its own, right before it is drawn. */
+	private ownWallMaterial = new WallMaterial();
+
+	constructor(
+		/** Links look like the notes they follow. */
+		private readonly notes: NoteModels,
+		private readonly outlines = new ChosenOutlines()
+	) {
+		this.chosenArcMaterial.setColor(chosenColor);
+		this.chosenWallMaterial.setColor(chosenColor);
+	}
 
 	setColors(saberLeft: string, saberRight: string, wallColor: string): void {
 		const colors: Record<Hand, string> = { left: saberLeft, right: saberRight };
@@ -157,18 +206,21 @@ export class ExtraObjects {
 		this.wallMaterial.setColor(wallColor);
 	}
 
-	/** `eyes` are what notes and their links turn to; undefined leaves them straight. */
 	pose(
 		beatmap: Beatmap,
 		tempo: TempoMap,
 		seconds: number,
 		jump: Jump,
-		eyes: THREE.Vector3 | undefined
+		eyesOf: EyesOfLane,
+		turns: LaneTurns,
+		chosen: ReadonlySet<LevelObject> = new Set()
 	): void {
+		this.turns = turns;
 		const visibleUntil = seconds + jump.halfSeconds + moveInSeconds;
 		const kept = new Set<object>();
 		const show = <Timed extends { seconds: number }>(
 			items: Timed[],
+			objectOf: (item: Timed) => LevelObject,
 			endOf: (item: Timed) => number,
 			create: (item: Timed) => Extra
 		) => {
@@ -178,27 +230,35 @@ export class ExtraObjects {
 				}
 				if (endOf(item) > seconds) {
 					kept.add(item);
-					this.extraOf(item, () => create(item)).pose(seconds, jump, eyes);
+					const extra = this.extraOf(item, () => create(item));
+					const degrees = turns.objectAt(extra.beat);
+					this.lanes.put(extra.object, degrees);
+					extra.pose(seconds, jump, eyesOf(degrees));
+					extra.mark(chosen.has(objectOf(item)));
 				}
 			}
 		};
 		show(
 			timedBombs(beatmap.bombs, tempo),
+			(item) => item.bomb,
 			(item) => item.seconds,
 			(item) => this.bombExtra(item)
 		);
 		show(
 			timedChains(beatmap.chains, tempo),
+			(item) => item.chain,
 			(item) => item.seconds,
 			(item) => this.chainExtra(item)
 		);
 		show(
 			timedArcs(beatmap.arcs, tempo),
+			(item) => item.arc,
 			(item) => item.endSeconds + arcPassingSeconds,
 			(item) => this.arcExtra(item)
 		);
 		show(
 			timedWalls(beatmap.walls, tempo),
+			(item) => item.wall,
 			(item) => item.endSeconds + leavesAfterSeconds,
 			(item) => this.wallExtra(item)
 		);
@@ -207,7 +267,14 @@ export class ExtraObjects {
 
 	dispose(): void {
 		this.hideAllBut(new Set());
-		const materials = [this.bombMaterial, ...Object.values(this.arcMaterials), this.wallMaterial];
+		const materials = [
+			this.bombMaterial,
+			...Object.values(this.arcMaterials),
+			this.wallMaterial,
+			this.chosenArcMaterial,
+			this.chosenWallMaterial,
+			this.ownWallMaterial
+		];
 		[this.bomb, this.wall, ...materials].forEach((resource) => resource.dispose());
 	}
 
@@ -216,7 +283,7 @@ export class ExtraObjects {
 			if (kept.has(item)) {
 				continue;
 			}
-			this.object.remove(extra.object);
+			extra.object.removeFromParent();
 			// Arcs have a shape of their own, everything else shares its shapes.
 			if (extra.object.userData.ownsGeometry) {
 				(extra.object as THREE.Mesh).geometry.dispose();
@@ -230,19 +297,20 @@ export class ExtraObjects {
 		if (extra === undefined) {
 			extra = create();
 			this.shown.set(item, extra);
-			this.object.add(extra.object);
 		}
 		return extra;
 	}
 
 	private bombExtra(timed: TimedBomb): Extra {
 		const object = new THREE.Mesh(this.bomb, this.bombMaterial);
-		const { x, y } = timed.bomb;
+		object.name = solid;
+		const { x, y, beat } = timed.bomb;
 		const pose = (seconds: number, jump: Jump) => {
 			const until = timed.seconds - seconds;
 			object.position.set(cellX(x), risenHeight(cellHeight(y), until, jump), noteZ(until, jump));
 		};
-		return { object, pose };
+		const mark = (isChosen: boolean) => this.outlines.mark(object, isChosen);
+		return { object, beat, pose, mark };
 	}
 
 	private chainExtra(timed: TimedChain): Extra {
@@ -252,13 +320,14 @@ export class ExtraObjects {
 			object.add(this.notes.link(timed.hand));
 		}
 		placeLinks(object.children, timed);
-		const { x, y } = timed.chain;
+		const { x, y, beat } = timed.chain;
 		const pose = (seconds: number, jump: Jump, eyes: THREE.Vector3 | undefined) => {
 			const until = timed.seconds - seconds;
 			object.position.set(cellX(x), risenHeight(cellHeight(y), until, jump), noteZ(until, jump));
 			turnToEyes(object, 0, eyes, jumpShare(until, jump));
 		};
-		return { object, pose };
+		const mark = (isChosen: boolean) => this.outlines.mark(object, isChosen);
+		return { object, beat, pose, mark };
 	}
 
 	private arcExtra(timed: TimedArc): Extra {
@@ -267,14 +336,43 @@ export class ExtraObjects {
 		object.userData.ownsGeometry = true;
 		object.layers.set(frontLayer);
 		object.renderOrder = 1;
-		return { object, pose: (seconds, jump) => poseArc(object, timed, seconds, jump) };
+		const { beat, tailBeat } = timed.arc;
+		const pose = (seconds: number, jump: Jump) =>
+			poseArc(object, timed, seconds, jump, this.turnBetween(beat, tailBeat));
+		const mark = (isChosen: boolean) => {
+			object.material = this.arcMaterials[timed.hand];
+			if (isChosen) {
+				object.material = this.chosenArcMaterial;
+			}
+		};
+		return { object, beat, pose, mark };
 	}
 
 	private wallExtra(timed: TimedWall): Extra {
+		const ownColor = ownCssColor(timed.wall);
 		const object = new THREE.Mesh(this.wall, this.wallMaterial);
 		object.layers.set(frontLayer);
 		// Lights and walls are drawn in one go; this puts the walls last
 		object.renderOrder = 1;
-		return { object, pose: (seconds, jump) => poseWall(object, timed, seconds, jump) };
+		const pose = (seconds: number, jump: Jump) => poseWall(object, timed, seconds, jump);
+		const mark = (isChosen: boolean) => {
+			object.material = this.wallMaterial;
+			object.onBeforeRender = () => {};
+			if (isChosen) {
+				object.material = this.chosenWallMaterial;
+			} else if (ownColor !== undefined) {
+				object.material = this.ownWallMaterial;
+				colorBeforeRender(object, ownColor);
+			}
+		};
+		return { object, beat: timed.wall.beat, pose, mark };
+	}
+
+	/** Degrees clockwise. */
+	private turnBetween(beat: number, laterBeat: number): number {
+		if (this.turns === undefined) {
+			return 0;
+		}
+		return normalizedDegrees(this.turns.objectAt(laterBeat) - this.turns.objectAt(beat));
 	}
 }

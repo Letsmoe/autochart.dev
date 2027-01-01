@@ -1,5 +1,5 @@
 /** How the two sabers move: swings in turn, hands that don't clash, and time between swings. */
-import { sameSwing } from '#lib/editor/playability.ts';
+import { resetSeconds, sameSwing } from '#lib/editor/hints/oneHand.ts';
 import { CutDirection, type Note } from '#lib/level/index.ts';
 import {
 	at,
@@ -12,9 +12,6 @@ import {
 	type Rule,
 	type Work
 } from './finding.ts';
-
-/** After a break this long, a hand has drawn back and may swing the same way again. */
-const resetSeconds = 1.8;
 
 const { up, down, left, right, upLeft, upRight, downLeft, downRight, any } = CutDirection;
 
@@ -46,7 +43,7 @@ function swingOf(note: Note, previous: Note | undefined): Note {
 	if (note.direction !== any || previous === undefined) {
 		return note;
 	}
-	return { ...note, direction: opposites[previous.direction] };
+	return { ...note, direction: opposites[previous.direction], angleOffset: previous.angleOffset };
 }
 
 function isRepeat(work: Work, previous: Note, next: Note): boolean {

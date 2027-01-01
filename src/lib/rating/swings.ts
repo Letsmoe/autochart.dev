@@ -1,5 +1,5 @@
 /** What one hand does in a difficulty, as swings with how much each asks of the player. */
-import { CutDirection, type Note } from '#lib/level/index.ts';
+import { CutDirection, isDot, isPreciseDirection, turnOf, type Note } from '#lib/level/index.ts';
 
 export interface TimedNote {
 	note: Note;
@@ -46,13 +46,17 @@ const cutAngles: Partial<Record<number, number>> = {
 	[CutDirection.downRight]: 315
 };
 
-function angleBetween(first: number, second: number): number {
+export function angleBetween(first: number, second: number): number {
 	const difference = Math.abs(first - second) % 360;
 	return Math.min(difference, 360 - difference);
 }
 
-function cutAngle(note: Note): number | undefined {
-	const angle = cutAngles[note.direction];
+/** Degrees counterclockwise from "to the right", or undefined for a dot. */
+export function cutAngle(note: Note): number | undefined {
+	let angle = cutAngles[note.direction];
+	if (isPreciseDirection(note.direction) && !isDot(note.direction)) {
+		angle = downwards + turnOf(note.direction);
+	}
 	if (angle === undefined) return undefined;
 	return angle + note.angleOffset;
 }

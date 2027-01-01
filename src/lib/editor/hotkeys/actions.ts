@@ -27,13 +27,10 @@ interface Action {
 	keys: string[];
 	/** Also while the user types in a field, where the key means nothing. */
 	worksInFields?: boolean;
+	/** Only while a note is pointed at or selected. Until then its key may do something else. */
+	isForNotes?: boolean;
 	/** May return a message for the user, such as why nothing happened. */
 	run(commands: EditorCommands): string | void;
-}
-
-function chooseDirection(editor: EditorState, direction: number): void {
-	editor.direction = direction;
-	editor.setSelected({ direction });
 }
 
 function direction(id: string, label: string, key: string, value: number): Action {
@@ -42,7 +39,29 @@ function direction(id: string, label: string, key: string, value: number): Actio
 		group: 'Cut direction',
 		label,
 		keys: [key],
-		run: ({ editor }) => chooseDirection(editor, value)
+		run: ({ editor }) => editor.chooseDirection(value)
+	};
+}
+
+/** Counterclockwise. */
+function turn(id: string, label: string, key: string, degrees: number): Action {
+	return {
+		id,
+		group: 'Cut direction',
+		label,
+		keys: [key],
+		run: ({ editor }) => editor.turnNotes(degrees)
+	};
+}
+
+function toColumn(number: number): Action {
+	return {
+		id: `toColumn${number}`,
+		group: 'Selection',
+		label: `Move to column ${number}`,
+		keys: [`Digit${number}`, `Numpad${number}`],
+		isForNotes: true,
+		run: ({ editor }) => editor.moveToColumn(number - 1)
 	};
 }
 
@@ -58,6 +77,26 @@ function tool(id: string, label: string, key: string, value: Tool): Action {
 	};
 }
 
+function laneTurn(id: string, label: string, key: string, steps: number): Action {
+	return {
+		id,
+		group: '360° and 90° levels',
+		label,
+		keys: [key],
+		run: ({ editor }) => editor.lane.turn(steps)
+	};
+}
+
+function selectionTurn(id: string, label: string, key: string, steps: number): Action {
+	return {
+		id,
+		group: '360° and 90° levels',
+		label,
+		keys: [key],
+		run: ({ editor }) => editor.lane.turnSelection(steps)
+	};
+}
+
 /** Moves the selection by lines of the timeline's grid, columns and rows. */
 function move(id: string, label: string, key: string, by: [number, number, number]): Action {
 	const [lines, columns, rows] = by;
@@ -66,7 +105,7 @@ function move(id: string, label: string, key: string, by: [number, number, numbe
 		group: 'Selection',
 		label,
 		keys: [key],
-		run: ({ editor }) => editor.moveSelection(lines / editor.snap, columns, rows)
+		run: ({ editor }) => editor.stepSelection(lines / editor.snap, columns, rows)
 	};
 }
 
@@ -87,7 +126,7 @@ function switchMode(editor: EditorState): string | void {
 function clearSelection(editor: EditorState): void {
 	editor.selection = new Set();
 	editor.elements.select(undefined, false);
-	editor.span = undefined;
+	editor.clearSpan();
 }
 
 function elementHandles(id: string, label: string, key: string, value: ElementHandles): Action {
@@ -100,6 +139,14 @@ function elementHandles(id: string, label: string, key: string, value: ElementHa
 			editor.elements.handles = value;
 		}
 	};
+}
+
+function tieSides(editor: EditorState): string {
+	editor.hasTiedSides = !editor.hasTiedSides;
+	if (editor.hasTiedSides) {
+		return 'Left and right lights are edited as one.';
+	}
+	return 'Left and right lights are edited on their own.';
 }
 
 function setCue({ elements }: EditorState): string | void {
@@ -146,6 +193,22 @@ export const actions: Action[] = [
 		run: ({ editor }) => editor.playback.seek(0)
 	},
 	{
+		id: 'toBeat',
+		group: 'Song',
+		label: 'Go to a beat',
+		keys: ['KeyJ'],
+		run: ({ editor }) => {
+			editor.asked = 'beat';
+		}
+	},
+	{
+		id: 'loop',
+		group: 'Song',
+		label: 'Repeat the marked span, or the next 8 beats',
+		keys: ['KeyL'],
+		run: ({ editor }) => editor.toggleLoop()
+	},
+	{
 		id: 'coarserGrid',
 		group: 'Song',
 		label: 'Coarser grid',
@@ -170,6 +233,13 @@ export const actions: Action[] = [
 		keys: ['Tab'],
 		run: ({ editor }) => switchMode(editor)
 	},
+	{
+		id: 'tieSides',
+		group: 'Place',
+		label: 'Edit left and right lights as one',
+		keys: ['KeyO'],
+		run: ({ editor }) => tieSides(editor)
+	},
 	direction('directionUpLeft', 'Up left', 'KeyQ', 4),
 	direction('directionUp', 'Up', 'KeyW', 0),
 	direction('directionUpRight', 'Up right', 'KeyE', 5),
@@ -179,6 +249,10 @@ export const actions: Action[] = [
 	direction('directionDownLeft', 'Down left', 'KeyZ', 6),
 	direction('directionDownRight', 'Down right', 'KeyC', 7),
 	direction('directionAny', 'Any direction', 'KeyF', 8),
+	turn('directionTurnLeft', 'Turn left by 15°', 'Comma', 15),
+	turn('directionTurnRight', 'Turn right by 15°', 'Period', -15),
+	turn('directionNudgeLeft', 'Turn left by 1°', 'Shift+Comma', 1),
+	turn('directionNudgeRight', 'Turn right by 1°', 'Shift+Period', -1),
 	{
 		id: 'selectAll',
 		group: 'Selection',
@@ -187,12 +261,22 @@ export const actions: Action[] = [
 		run: ({ editor }) => editor.selectAll()
 	},
 	{
+		id: 'selectBeats',
+		group: 'Selection',
+		label: 'Select certain beats',
+		keys: ['KeyB'],
+		run: ({ editor }) => {
+			editor.asked = 'range';
+		}
+	},
+	{
 		id: 'clearSelection',
 		group: 'Selection',
 		label: 'Clear the selection and the span',
 		keys: ['Escape'],
 		run: ({ editor }) => clearSelection(editor)
 	},
+	...[1, 2, 3, 4].map(toColumn),
 	move('moveLeft', 'Move left', 'Shift+ArrowLeft', [0, -1, 0]),
 	move('moveRight', 'Move right', 'Shift+ArrowRight', [0, 1, 0]),
 	move('moveUp', 'Move up', 'Shift+ArrowUp', [0, 0, 1]),
@@ -205,6 +289,13 @@ export const actions: Action[] = [
 		label: 'Mirror',
 		keys: ['KeyM'],
 		run: ({ editor }) => editor.mirrorSelection()
+	},
+	{
+		id: 'flip',
+		group: 'Selection',
+		label: 'Swap top and bottom',
+		keys: ['Shift+KeyM'],
+		run: ({ editor }) => editor.flipSelection()
 	},
 	{
 		id: 'swapColors',
@@ -248,6 +339,17 @@ export const actions: Action[] = [
 		keys: ['Delete', 'Backspace'],
 		run: ({ editor }) => editor.deleteSelection()
 	},
+	laneTurn('laneLeft', 'Turn the lane left by 15°', 'Alt+Comma', -1),
+	laneTurn('laneRight', 'Turn the lane right by 15°', 'Alt+Period', 1),
+	{
+		id: 'laneReset',
+		group: '360° and 90° levels',
+		label: 'Turn the lane back to 0°',
+		keys: ['Alt+Digit0'],
+		run: ({ editor }) => editor.lane.reset()
+	},
+	selectionTurn('selectionLaneLeft', 'Selection from farther left', 'Shift+Alt+Comma', -1),
+	selectionTurn('selectionLaneRight', 'Selection from farther right', 'Shift+Alt+Period', 1),
 	{
 		id: 'elementAdd',
 		group: 'Light elements',

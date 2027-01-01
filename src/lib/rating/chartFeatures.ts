@@ -2,7 +2,7 @@
  * What the star rating knows about a difficulty. The training reads its features from this same code, so any
  * change here needs a new training and a new version of the weights.
  */
-import { CutDirection, type Difficulty, type Note, TempoMap } from '#lib/level/index.ts';
+import { isDot, type Difficulty, type Note, TempoMap } from '#lib/level/index.ts';
 import { swingsOf, type Swing, type TimedNote } from './swings';
 
 const windowSeconds = [1, 4, 15, 45];
@@ -144,8 +144,8 @@ export function chartFeatures(difficulty: Difficulty, beatsPerMinute: number): M
 		['wallsPerSecond', beatmap.walls.length / span],
 		['chainsPerSecond', beatmap.chains.length / span],
 		['arcsPerSecond', beatmap.arcs.length / span],
-		['dotShare', shareOf(notes, ({ note }) => note.direction === CutDirection.any)],
-		['topRowShare', shareOf(notes, ({ note }) => note.y === 2)],
+		['dotShare', shareOf(notes, ({ note }) => isDot(note.direction))],
+		['topRowShare', shareOf(notes, ({ note }) => note.y >= 2)],
 		['handBalance', Math.min(...hands.map(({ length }) => length)) / Math.max(1, swings.length)],
 		...swingFeatures(swings),
 		...strainFeatures(swings),

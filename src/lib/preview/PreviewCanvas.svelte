@@ -1,11 +1,12 @@
 <!-- @component The 3D view of a difficulty at one moment of its song. It fills its parent. -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import type { LevelObject } from '#lib/level/index.ts';
 	import type { Frame, Recording } from '#lib/shared/rankings/recording.ts';
 	import type { ScreenBox } from './chosenBox';
 	import type { PreviewContent } from './content';
 	import type { ElementTool } from './elementGizmo';
-	import type { CellBox } from './gridProjection';
+	import type { CellBox, GridCell } from './gridProjection';
 	import type { LightName } from './lights/highlightedLights';
 	import type { CameraMode, PreviewScene, Quality } from './scene';
 
@@ -27,8 +28,16 @@
 		workLight?: boolean;
 		/** Lets the visitor choose and move light elements. */
 		elementTool?: ElementTool;
+		/** Where the player looks, in degrees clockwise. Without it they turn to what comes next. */
+		laneRotation?: number;
 		/** Lets one light of the stage shine alone. */
 		highlighted?: LightName;
+		/** Objects of the level that stand out in white. */
+		chosen?: ReadonlySet<LevelObject>;
+		/** Instead of those of the 4×3 grid. */
+		gridCells?: GridCell[];
+		/** What the view has to take in, if that is more than the 4×3 grid. */
+		gridFrame?: GridCell[];
 		/** Told where the grid's cells are in the player's view. */
 		oncells?: (cells: CellBox[]) => void;
 		/** Told where the chosen elements are on the canvas whenever that changes; undefined for out of view. */
@@ -47,7 +56,11 @@
 		editing = false,
 		workLight = false,
 		elementTool,
+		laneRotation,
 		highlighted,
+		chosen = new Set(),
+		gridCells,
+		gridFrame,
 		oncells,
 		onchosenbox
 	}: Props = $props();
@@ -76,9 +89,12 @@
 
 	function reportCells(target: PreviewScene | undefined): void {
 		if (target !== undefined) {
-			oncells?.(target.gridCells());
+			target.frameGrid(gridFrame);
+			oncells?.(target.gridCells(gridCells));
 		}
 	}
+
+	$effect(() => reportCells(scene));
 
 	onMount(() => {
 		let removed = false;
@@ -121,6 +137,8 @@
 		scene.playing = playing;
 		scene.editing = editing;
 		scene.highlighted = highlighted;
+		scene.chosen = chosen;
+		scene.laneRotation = laneRotation;
 		scene.setWorkLight(workLight);
 		scene.setQuality(quality);
 		scene.setCameraMode(cameraMode);

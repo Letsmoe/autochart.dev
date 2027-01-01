@@ -1,13 +1,16 @@
 /** A level from the files of its archive. */
 import { withCheckedSaber } from '#lib/elements/levelData.ts';
 import { showFileName, withShows } from '#lib/elements/showFiles.ts';
+import { readAudioData } from './audioData';
 import { LevelError } from './errors';
 import { readInfoV2, readInfoV4, type DifficultyEntry, type ParsedInfo } from './info';
-import { numberOr, objectList, parseJson, stringOr, type JsonObject } from './json';
-import { difficultyNames, type Beatmap, type BpmEvent, type Difficulty, type Level } from './model';
+import { parseJson, stringOr, type JsonObject } from './json';
+import { withDecodedPlaces } from './mappingExtensions';
+import { difficultyNames, type Beatmap, type Difficulty, type Level } from './model';
 import { readV2 } from './readV2';
 import { readV3 } from './readV3';
 import { readV4 } from './readV4';
+import { withEarlierTurns } from './rotationFormats';
 import { isOggVorbis } from './oggTags';
 import { withoutPictureTags } from './pictureTags';
 
@@ -70,23 +73,11 @@ function readBeatmap(folder: Folder, entry: DifficultyEntry): Beatmap {
 	return readV2(file);
 }
 
-/** Version 4 keeps the tempo changes of the song in a file of their own, as spans of samples and beats. */
-function tempoOfAudioData(file: JsonObject): BpmEvent[] {
-	const frequency = numberOr(file.songFrequency, 44_100);
-	const regions = objectList(file.bpmData, 'bpmData');
-	const events = regions.map((region) => {
-		const seconds = (numberOr(region.ei, 0) - numberOr(region.si, 0)) / frequency;
-		const beats = numberOr(region.eb, 0) - numberOr(region.sb, 0);
-		return { beat: numberOr(region.sb, 0), beatsPerMinute: (beats / seconds) * 60 };
-	});
-	return events.filter((event) => Number.isFinite(event.beatsPerMinute));
-}
-
 function addSongTempo(folder: Folder, parsed: ParsedInfo, difficulties: Difficulty[]): void {
 	if (!parsed.audioDataFileName || folder.nameOf(parsed.audioDataFileName) === undefined) {
 		return;
 	}
-	const events = tempoOfAudioData(folder.json(parsed.audioDataFileName));
+	const events = readAudioData(folder.json(parsed.audioDataFileName));
 	const isSteady =
 		events.length === 1 && Math.abs(events[0].beatsPerMinute - parsed.info.beatsPerMinute) < 0.01;
 	if (isSteady) {
@@ -100,7 +91,8 @@ function addSongTempo(folder: Folder, parsed: ParsedInfo, difficulties: Difficul
 function readDifficulty(folder: Folder, entry: DifficultyEntry): Difficulty {
 	const difficulty = { ...entry };
 	delete difficulty.lightshowFileName;
-	return { ...difficulty, beatmap: readBeatmap(folder, entry) };
+	const beatmap = withDecodedPlaces(readBeatmap(folder, entry));
+	return withEarlierTurns({ ...difficulty, beatmap });
 }
 
 /** The files Info.dat names that hold charts. */

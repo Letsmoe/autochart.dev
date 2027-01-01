@@ -23,6 +23,52 @@ export function placedSomething(start: Snapshot): Watch {
 	return (now) => now.objects.some((object) => !before.has(object));
 }
 
+/** Also counts what was moved, turned or taken away. */
+export function changedObjects(start: Snapshot): Watch {
+	const placed = placedSomething(start);
+	return (now) => placed(now) || now.objects.length !== start.objects.length;
+}
+
+export function joinedNotes(start: Snapshot): Watch {
+	return (now) => now.joinedCount > start.joinedCount;
+}
+
+export function changedSelection(start: Snapshot): Watch {
+	return (now) => now.selection !== start.selection;
+}
+
+export function changedGrid(start: Snapshot): Watch {
+	return (now) => now.snap !== start.snap;
+}
+
+export function markedSpan(start: Snapshot): Watch {
+	return (now) => now.span !== undefined && now.span !== start.span;
+}
+
+export function startedRepeating(): Watch {
+	return (now) => now.isLooping;
+}
+
+export function changedSpeed(start: Snapshot): Watch {
+	return (now) => now.speedChangeCount > start.speedChangeCount;
+}
+
+export function openedRotating(): Watch {
+	return (now) => now.isRotating;
+}
+
+export function turnedLane(start: Snapshot): Watch {
+	return (now) => now.laneRotation !== start.laneRotation;
+}
+
+export function turnedExtensionsOn(): Watch {
+	return (now) => now.isExtended;
+}
+
+export function tiedSides(start: Snapshot): Watch {
+	return (now) => now.hasTiedSides !== start.hasTiedSides;
+}
+
 export function selectedSeveral(start: Snapshot): Watch {
 	return (now) => now.selection !== start.selection && now.selection.size > 1;
 }

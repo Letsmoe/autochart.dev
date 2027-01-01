@@ -1,7 +1,13 @@
 <!-- @component The level's difficulties: their settings, adding, removing and generating again. -->
 <script lang="ts">
 	import { Button, Field, Select, Slider, showToast } from '#lib/components/ui/index.ts';
-	import { requestedDensity, type Difficulty, type Level } from '#lib/level/index.ts';
+	import {
+		isRotating,
+		requestedDensity,
+		sharesTempo,
+		type Difficulty,
+		type Level
+	} from '#lib/level/index.ts';
 	import { labelOf, songOf } from '#lib/preview/levelChoice.ts';
 	import {
 		addDifficulty,
@@ -23,9 +29,11 @@
 	import { generateDifficulties } from '../generate';
 	import type { Rewriting } from '../rewriting.svelte';
 	import type { GenerationTask } from '../task.svelte';
+	import { addTurnedVersion, generateTurns, turnableDifficulty } from '../turnedVersion';
 	import DifficultyChoice from './DifficultyChoice.svelte';
 	import ExtraSliders from './ExtraSliders.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
+	import PanelSection from './PanelSection.svelte';
 
 	interface Props {
 		editor: EditorState;
@@ -46,7 +54,25 @@
 		{ value: 'span', label: 'The marked span' }
 	];
 
-	let source = $state('generate');
+	/** Those that turn the player are not generated from the song, but from a finished difficulty. */
+	const kindOptions = [
+		{ value: 'Standard', label: 'Standard' },
+		{ value: '360Degree', label: '360°' },
+		{ value: '90Degree', label: '90°' }
+	];
+
+	/** What keeps its notes in a version that turns the player. */
+	let turnable = $derived(turnableDifficulty(editor.level, editor.difficulty));
+	let turnedKinds = $derived.by(() => {
+		const source = turnable;
+		if (source === undefined) return [];
+		return kindOptions
+			.filter((option) => isRotating({ characteristic: option.value }))
+			.filter((option) => missingNames(editor.level, option.value).includes(source.name));
+	});
+
+	let kind = $state('Standard');
+	let chosenSource = $state('generate');
 	/** Undefined until something is chosen, so that one that is missing is on to begin with. */
 	let chosenDensities = $state.raw<Record<string, number>>();
 	let part = $state('everything');
@@ -61,7 +87,16 @@
 		return densityPosition(name, density);
 	});
 
-	let missing = $derived(missingNames(editor.level));
+	let isBusy = $derived(adding.running || rewriting.running);
+	let isGenerating = $derived(!isRotating({ characteristic: kind }));
+	let source = $derived.by(() => {
+		if (chosenSource === 'generate' && !isGenerating) return 'empty';
+		return chosenSource;
+	});
+	let missing = $derived(missingNames(editor.level, kind));
+	let isAnyMissing = $derived(
+		kindOptions.some(({ value }) => missingNames(editor.level, value).length > 0)
+	);
 	/** A level has each difficulty once, so those that it has by now do not count. */
 	let densities = $derived.by(() => {
 		const wanted = chosenDensities;
@@ -71,8 +106,13 @@
 		return Object.fromEntries(Object.entries(wanted).filter(([name]) => missing.includes(name)));
 	});
 	let chosen = $derived(difficultiesIn(densities));
+	let addLabel = $derived.by(() => {
+		const names = chosen.map((name) => name.replace('Plus', '+')).join(', ');
+		if (source === 'generate') return `Generate ${names}`.trim();
+		return `Add ${names}`.trim();
+	});
 	let sourceOptions = $derived([
-		{ value: 'generate', label: 'Generated from the song' },
+		...[{ value: 'generate', label: 'From the song' }].filter(() => isGenerating),
 		{ value: 'empty', label: 'Empty' },
 		...editor.level.difficulties.map((difficulty, index) => ({
 			value: String(index),
@@ -91,9 +131,9 @@
 		editor.setLevel({ ...editor.level, difficulties }, joinKey);
 	}
 
-	function show(name: string): void {
+	function show(name: string, characteristic = 'Standard'): void {
 		editor.difficultyIndex = editor.level.difficulties.findIndex(
-			(difficulty) => difficulty.name === name && difficulty.characteristic === 'Standard'
+			(difficulty) => difficulty.name === name && difficulty.characteristic === characteristic
 		);
 		editor.selection = new Set();
 	}
@@ -109,9 +149,12 @@
 		if (source !== 'empty') {
 			copied = editor.level.difficulties[Number(source)];
 		}
-		const level = names.reduce((next, name) => addDifficulty(next, name, copied), editor.level);
+		const level = names.reduce(
+			(next, name) => addDifficulty(next, name, copied, kind),
+			editor.level
+		);
 		editor.setLevel(level);
-		show(names[0]);
+		show(names[0], kind);
 	}
 
 	async function generate(): Promise<void> {
@@ -128,26 +171,53 @@
 		}
 	}
 
-	/** Adds beside whatever was edited while generating, in one step of undo. */
-	function takeIn(before: Level, generated: GeneratedDifficulties): void {
-		if (songOf(editor.level) !== songOf(before)) {
-			adding.error = 'The song was changed while generating, so the result was not used.';
+	async function turnPlayer(source: Difficulty, characteristic: string): Promise<void> {
+		const before = editor.level;
+		const turns = await adding.run((hooks) => generateTurns(before, source, characteristic, hooks));
+		if (turns === undefined || !isSameSong(before)) {
 			return;
 		}
-		const current = editor.difficulty;
+		const level = addTurnedVersion(editor.level, source, characteristic, turns);
+		if (level === editor.level) {
+			adding.error = 'The level has this version by now, so the result was not used.';
+			return;
+		}
+		showToast('The new version is added. Undo takes it back.', 'info');
+		change(before, level, () => show(source.name, characteristic));
+	}
+
+	/** One step of undo. What is new is only shown if nothing was edited since `before`. */
+	function change(before: Level, level: Level, showNew: () => void): void {
 		const untouched = editor.level === before;
-		const level = addGeneratedDifficulties(editor.level, generated, current);
+		const current = editor.difficulty;
+		editor.setLevel(level);
+		if (untouched) {
+			showNew();
+			return;
+		}
+		editor.difficultyIndex = level.difficulties.indexOf(current);
+	}
+
+	function isSameSong(before: Level): boolean {
+		if (songOf(editor.level) === songOf(before)) {
+			return true;
+		}
+		adding.error = 'The song was changed while generating, so the result was not used.';
+		return false;
+	}
+
+	/** Adds beside whatever was edited while generating, in one step of undo. */
+	function takeIn(before: Level, generated: GeneratedDifficulties): void {
+		if (!isSameSong(before)) {
+			return;
+		}
+		const level = addGeneratedDifficulties(editor.level, generated, editor.difficulty);
 		if (level === editor.level) {
 			adding.error = 'The level has these difficulties by now, so the result was not used.';
 			return;
 		}
-		editor.setLevel(level);
 		showToast('The new difficulties are added. Undo takes them back.', 'info');
-		if (untouched) {
-			show(generated.names[0]);
-			return;
-		}
-		editor.difficultyIndex = level.difficulties.indexOf(current);
+		change(before, level, () => show(generated.names[0]));
 	}
 
 	function remove(): void {
@@ -177,6 +247,10 @@
 		await rewriting.rewrite({ part: part as Part, span, density });
 	}
 
+	let hasJumpSpeeds = $derived(
+		editor.level.difficulties.some(({ beatmap }) => beatmap.jumpSpeedEvents.length > 0)
+	);
+
 	/** A span that nothing was chosen for gets as many notes as there are around it. */
 	function againLabel(position: number): string {
 		if (scope === 'span' && againDensity === undefined) return 'Like around it';
@@ -185,6 +259,19 @@
 </script>
 
 <div class="flex flex-col gap-3">
+	<div class="flex min-h-9 items-center justify-between gap-2">
+		<h3 class="menu-text text-lg">{labelOf(editor.difficulty)}</h3>
+		{#if editor.level.difficulties.length > 1}
+			<Button
+				size="small"
+				variant="ghost"
+				aria-label="Remove {labelOf(editor.difficulty)}"
+				onclick={remove}
+			>
+				Remove
+			</Button>
+		{/if}
+	</div>
 	<div class="grid grid-cols-2 gap-2">
 		<Field
 			label="Note jump speed"
@@ -212,58 +299,89 @@
 		/>
 	</div>
 	<p class="text-sm text-muted">
-		The speed is how fast notes fly at the player. A higher offset lets them appear earlier.
+		A higher offset lets notes appear earlier. Right-click the timeline to change the speed in
+		mid-song.
 	</p>
-	{#if editor.level.difficulties.length > 1}
-		<Button size="small" variant="danger" onclick={remove}>
-			Remove {labelOf(editor.difficulty)}
-		</Button>
+	{#if hasJumpSpeeds}
+		<p class="text-sm text-muted">
+			{#if sharesTempo(editor.level)}
+				The speed changes in this level need Beat Saber 1.40 or newer.
+			{:else}
+				The game leaves out the speed changes while the difficulties have different tempos.
+			{/if}
+		</p>
+	{/if}
+	{#if adding.progress}
+		<GenerationProgress progress={adding.progress} oncancel={() => adding.cancel()} />
+	{:else if rewriting.progress}
+		<GenerationProgress progress={rewriting.progress} oncancel={() => rewriting.cancel()} />
+	{/if}
+	{#if adding.error}
+		<p class="text-sm text-hand-left" role="alert">{adding.error}</p>
 	{/if}
 
-	<fieldset class="flex flex-col gap-2 border-t border-line pt-3">
-		<legend class="font-semibold">Generated notes</legend>
-		<ExtraSliders bind:amounts={rewriting.amounts} />
-		<p class="text-sm text-muted">Easy and Normal have no multi-slices.</p>
-	</fieldset>
+	<div>
+		<PanelSection id="generate-again" title="Generate {labelOf(editor.difficulty)} again">
+			<Select label="What" options={partOptions} bind:value={part} />
+			<Select label="Where" options={scopeOptions} bind:value={scope} />
+			{#if part !== 'lights'}
+				<Slider
+					label="Notes"
+					{...densityScale}
+					format={againLabel}
+					bind:value={() => againPosition, chooseAgainDensity}
+				/>
+			{/if}
+			<Button size="small" disabled={isBusy} onclick={generateAgain}>Generate again</Button>
+		</PanelSection>
+		{#if turnable && turnedKinds.length > 0}
+			<PanelSection id="turned-version" title="360° or 90° version" isBeta>
+				<p class="text-sm text-muted">
+					A model adds turns to the notes of {labelOf(turnable)}. Try them out in the game.
+				</p>
+				<div class="flex gap-2">
+					{#each turnedKinds as { value, label } (value)}
+						<Button
+							size="small"
+							disabled={isBusy}
+							onclick={() => turnable && turnPlayer(turnable, value)}
+						>
+							Make {label}
+						</Button>
+					{/each}
+				</div>
+			</PanelSection>
+		{/if}
+	</div>
 
-	{#if missing.length > 0 || adding.running || adding.error}
-		<fieldset class="flex flex-col gap-2 border-t border-line pt-3">
-			<legend class="font-semibold">Add difficulties</legend>
-			{#if adding.progress}
-				<GenerationProgress progress={adding.progress} oncancel={() => adding.cancel()} />
-			{:else if missing.length > 0}
-				<Select label="Start with" options={sourceOptions} bind:value={source} />
+	<h3 class="menu-text text-lg">Whole level</h3>
+	<div>
+		{#if isAnyMissing}
+			<PanelSection id="add-difficulties" title="Add difficulties">
 				<DifficultyChoice
+					title="Which ones"
 					bind:densities={() => densities, (chosenNow) => (chosenDensities = chosenNow)}
 					available={missing}
 					withDensity={source === 'generate'}
 				/>
-				<Button size="small" disabled={chosen.length === 0 || rewriting.running} onclick={add}>
-					{source === 'generate' ? 'Generate' : 'Add'}
+				<div class="grid grid-cols-[2fr_3fr] gap-2">
+					<Select label="Kind" options={kindOptions} bind:value={kind} />
+					<Select
+						label="Notes"
+						options={sourceOptions}
+						bind:value={() => source, (next) => (chosenSource = next)}
+					/>
+				</div>
+				<Button size="small" disabled={chosen.length === 0 || isBusy} onclick={add}>
+					{addLabel}
 				</Button>
-			{/if}
-			{#if adding.error}
-				<p class="text-sm text-hand-left" role="alert">{adding.error}</p>
-			{/if}
-		</fieldset>
-	{/if}
-
-	<fieldset class="flex flex-col gap-2 border-t border-line pt-3">
-		<legend class="font-semibold">Generate again</legend>
-		<Select label="What" options={partOptions} bind:value={part} />
-		<Select label="Where" options={scopeOptions} bind:value={scope} />
-		{#if part !== 'lights'}
-			<Slider
-				label="Notes"
-				{...densityScale}
-				format={againLabel}
-				bind:value={() => againPosition, chooseAgainDensity}
-			/>
+			</PanelSection>
 		{/if}
-		{#if rewriting.progress}
-			<GenerationProgress progress={rewriting.progress} oncancel={() => rewriting.cancel()} />
-		{:else}
-			<Button size="small" disabled={adding.running} onclick={generateAgain}>Generate again</Button>
-		{/if}
-	</fieldset>
+		<PanelSection id="generated-notes" title="Arcs and chains">
+			<ExtraSliders bind:amounts={rewriting.amounts} />
+			<p class="text-sm text-muted">
+				Counts for everything you generate. Easy and Normal have no multi-slices.
+			</p>
+		</PanelSection>
+	</div>
 </div>

@@ -10,6 +10,7 @@
 	import { savedStageOf } from '#lib/stages/stageContent.ts';
 	import { StageStore } from '#lib/stages/stageStore.svelte.ts';
 	import type { EditorState } from '../editorState.svelte';
+	import PanelSection from './PanelSection.svelte';
 	import SaveStageDialog from './SaveStageDialog.svelte';
 	import SharedStages from './SharedStages.svelte';
 	import StageCardButton from './StageCardButton.svelte';
@@ -58,11 +59,10 @@
 	onMount(() => void store.load());
 </script>
 
-<section class="flex flex-col gap-3 border-t border-line pt-4" aria-label="Saved stages">
-	<div class="flex items-center justify-between gap-2">
-		<h2 class="text-sm font-semibold text-muted">Saved stages</h2>
-		<Button size="small" variant="secondary" onclick={startSaving}>Save stage</Button>
-	</div>
+<PanelSection id="saved-stages" title="Saved stages">
+	<Button size="small" variant="secondary" class="self-start" onclick={startSaving}>
+		Save stage
+	</Button>
 	<div role="group" aria-label="Shelf" class="grid grid-cols-2 rounded-lg bg-night/60 p-0.5">
 		{#each shelves as { id, label } (id)}
 			<button
@@ -95,7 +95,7 @@
 			{/each}
 		</ul>
 	{/if}
-</section>
+</PanelSection>
 
 {#if isSaving}
 	<SaveStageDialog {editor} {store} onclose={() => (isSaving = false)} />

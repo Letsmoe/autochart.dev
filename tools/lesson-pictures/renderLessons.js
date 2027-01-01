@@ -8,6 +8,7 @@ import { lessons } from '../../src/lib/learn/lessons/index.ts';
 import { songs } from '../../src/lib/learn/songs.ts';
 import { previewContent } from '../../src/lib/preview/levelChoice.ts';
 import { PreviewScene } from '../../src/lib/preview/scene.ts';
+import { drawTimelinePicture, tourShots } from './tourPictures.js';
 
 const renderSize = { width: 1600, height: 900 };
 const pictureSize = { width: 800, height: 450 };
@@ -96,17 +97,37 @@ function levelOf(lesson) {
 	return withShow(level, level.difficulties, { ...emptyShow, ...show });
 }
 
-async function pictureOf(lesson) {
+function levelOfTour({ beatmap, stage, hidesStage = false, characteristic = 'Standard' }) {
+	const level = lessonLevel('yourTurn', new Uint8Array(), beatmap);
+	level.difficulties[0].characteristic = characteristic;
+	if (stage !== undefined) {
+		level.info.environmentNames = [stage];
+	}
+	if (!hidesStage) {
+		return level;
+	}
+	return withShow(level, level.difficulties, { ...emptyShow, stage: hiddenStage });
+}
+
+function dataUrlOf(picture) {
+	return picture.toDataURL('image/webp', webpQuality);
+}
+
+async function pictureOf(level, { beat, view, chosenBeats, isPlayed = false }, beatsPerMinute) {
 	const canvas = document.body.appendChild(document.createElement('canvas'));
-	const { beat, view } = shots[lesson.id];
 	const scene = new PreviewScene(canvas, false, stagingOf(view));
-	const level = levelOf(lesson);
-	const shownSeconds = (beat * 60) / songs[lesson.song || 'yourTurn'].beatsPerMinute;
-	level.difficulties[0].noteJumpSpeed = noteJumpSpeed;
-	scene.editing = true;
+	const shownSeconds = (beat * 60) / beatsPerMinute;
+	const [difficulty] = level.difficulties;
+	difficulty.noteJumpSpeed = noteJumpSpeed;
+	scene.editing = !isPlayed;
 	scene.setQuality('high');
 	scene.resize(renderSize.width, renderSize.height);
-	scene.setContent(previewContent(level, level.difficulties[0]));
+	scene.setContent(previewContent(level, difficulty));
+	if (chosenBeats !== undefined) {
+		const [first, last] = chosenBeats;
+		const isChosen = (note) => note.beat >= first && note.beat <= last;
+		scene.chosen = new Set(difficulty.beatmap.notes.filter(isChosen));
+	}
 	// The models of the stage and the notes arrive a moment later
 	await wait(1500);
 	const picture = document.createElement('canvas');
@@ -116,16 +137,30 @@ async function pictureOf(lesson) {
 	picture.getContext('2d').drawImage(canvas, 0, 0, pictureSize.width, pictureSize.height);
 	scene.dispose();
 	canvas.remove();
-	return { name: lesson.id, dataUrl: picture.toDataURL('image/webp', webpQuality) };
+	return dataUrlOf(picture);
 }
 
-/** All lessons if no ids are given. */
+async function timelinePicture() {
+	const picture = Object.assign(document.createElement('canvas'), pictureSize);
+	await drawTimelinePicture(picture);
+	return dataUrlOf(picture);
+}
+
+/** All lessons and tours if no ids are given. Names are paths below the folder of the site's pictures. */
 export async function renderLessons(ids) {
-	const all = [...lessons, ...guidedLessons];
-	const wanted = all.filter((lesson) => ids.length === 0 || ids.includes(lesson.id));
+	const isWanted = (id) => ids.length === 0 || ids.includes(id);
 	const pictures = [];
-	for (const lesson of wanted) {
-		pictures.push(await pictureOf(lesson));
+	for (const lesson of [...lessons, ...guidedLessons].filter(({ id }) => isWanted(id))) {
+		const { beatsPerMinute } = songs[lesson.song || 'yourTurn'];
+		const dataUrl = await pictureOf(levelOf(lesson), shots[lesson.id], beatsPerMinute);
+		pictures.push({ name: `lessons/${lesson.id}`, dataUrl });
+	}
+	for (const [id, shot] of Object.entries(tourShots).filter(([id]) => isWanted(id))) {
+		const dataUrl = await pictureOf(levelOfTour(shot), shot, songs.yourTurn.beatsPerMinute);
+		pictures.push({ name: `tours/${id}`, dataUrl });
+	}
+	if (isWanted('timeline')) {
+		pictures.push({ name: 'tours/timeline', dataUrl: await timelinePicture() });
 	}
 	return pictures;
 }

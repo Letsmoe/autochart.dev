@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { requestedDensity } from '#lib/level/index.ts';
 import { expect, test } from '../support/browserTest';
-import { downloadedLevel, noteCount, skipIntroductions, testSong } from './editing';
+import { downloadedLevel, noteCount, skipIntroductions, testSong, unfold } from './editing';
 
 const generationMilliseconds = 60_000;
 
@@ -75,15 +75,18 @@ test('have parts written again, finish a level in the own style, add difficultie
 
 	// More difficulties leave the existing one alone.
 	await page.getByRole('tab', { name: 'Difficulties' }).click();
+	await unfold(page, 'Arcs and chains');
+	await unfold(page, 'Add difficulties');
+	await unfold(page, /^Generate .* again$/);
 	await page.getByRole('slider', { name: 'Holds (arcs)' }).fill('-1');
 	// The messages lie over the end of the panel
 	await expect(page.getByRole('button', { name: 'Dismiss' })).toHaveCount(0, { timeout: 15_000 });
 	const hard = page.getByRole('checkbox', { name: 'Hard' });
 	await hard.check({ force: true });
-	await page.getByRole('slider', { name: 'Hard' }).fill('0.5');
-	await page.getByRole('slider', { name: 'Easy' }).fill('-0.5');
+	await page.getByRole('slider', { name: 'Notes in Hard' }).fill('0.5');
+	await page.getByRole('slider', { name: 'Notes in Easy' }).fill('-0.5');
 	await expect(hard).toBeChecked();
-	await page.getByRole('button', { name: 'Generate', exact: true }).click();
+	await page.getByRole('button', { name: 'Generate Easy, Hard' }).click();
 	await expect(page.getByRole('button', { name: 'Remove Easy' })).toBeVisible({
 		timeout: generationMilliseconds
 	});

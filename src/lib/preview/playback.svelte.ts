@@ -4,12 +4,15 @@ import { FrameLimit } from './frameLimit';
 // The audio's clock advances in small steps; the shown moment runs evenly and is pulled towards it.
 const clockPull = 0.1;
 const maxClockErrorSeconds = 0.08;
+const songEndSeconds = 0.05;
 
 export class Playback {
 	seconds = $state(0);
 	playing = $state(false);
 	durationSeconds = $state(0);
 	speed = $state(1);
+	/** What is played again and again, if anything. */
+	repeatedSpan: () => { firstSeconds: number; endSeconds: number } | undefined = () => undefined;
 	private audio = new Audio();
 	private address = '';
 
@@ -43,6 +46,7 @@ export class Playback {
 
 	toggle(): void {
 		if (this.audio.paused) {
+			this.returnToSpan();
 			void this.audio.play();
 			return;
 		}
@@ -85,10 +89,36 @@ export class Playback {
 			if (!limit.allows(now)) {
 				return;
 			}
+			const before = this.seconds;
 			this.seconds = this.smoothedSeconds(((now - shownAt) / 1000) * this.speed);
 			shownAt = now;
+			this.repeat(before);
 		};
 		requestAnimationFrame(update);
+	}
+
+	/** Back to the start of the repeated span once its end is reached, but not from somewhere else. */
+	private repeat(before: number): void {
+		const span = this.repeatedSpan();
+		if (span === undefined) {
+			return;
+		}
+		// The audio stops by itself at the very end
+		const end = Math.min(span.endSeconds, this.durationSeconds - songEndSeconds);
+		if (before < end && this.seconds >= end) {
+			this.seek(span.firstSeconds);
+		}
+	}
+
+	/** To its start, when playing begins outside of the repeated span. */
+	private returnToSpan(): void {
+		const span = this.repeatedSpan();
+		if (span === undefined) {
+			return;
+		}
+		if (this.seconds < span.firstSeconds || this.seconds >= span.endSeconds - songEndSeconds) {
+			this.seek(span.firstSeconds);
+		}
 	}
 
 	private smoothedSeconds(elapsedSeconds: number): number {

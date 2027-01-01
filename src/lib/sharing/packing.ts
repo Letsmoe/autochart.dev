@@ -58,6 +58,12 @@ function unpackedFields(shape: FieldsShape, value: unknown): Tree {
 			result[name] = unpacked(shape.fields[name], content);
 		}
 	}
+	// Levels from before there was such a list
+	for (const [name, inner] of Object.entries(shape.fields)) {
+		if (inner.kind === 'entries' && !inner.isOptional && result[name] === undefined) {
+			result[name] = [];
+		}
+	}
 	return result;
 }
 

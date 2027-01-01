@@ -87,9 +87,9 @@ export function markedBeats(marked: Marked): number[] {
 
 function modelOf(beatmap: Beatmap, editor: EditorState): TimelineModel {
 	if (editor.mode === 'lights') {
-		return lightModel(beatmap, editor.tracks, editor.content.colors);
+		return lightModel(beatmap, editor.shownTracks, editor.content.colors);
 	}
-	return noteModel(beatmap, editor.content.colors);
+	return noteModel(beatmap, editor.content.colors, editor.columnSpan);
 }
 
 /** Across all lanes and modes, so that no change is out of sight. */

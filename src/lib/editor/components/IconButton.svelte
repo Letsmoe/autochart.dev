@@ -5,11 +5,15 @@
 	import ClipboardIcon from 'phosphor-svelte/lib/ClipboardIcon';
 	import EqualizerIcon from 'phosphor-svelte/lib/EqualizerIcon';
 	import EyeIcon from 'phosphor-svelte/lib/EyeIcon';
+	import FlipHorizontalIcon from 'phosphor-svelte/lib/FlipHorizontalIcon';
+	import GraduationCapIcon from 'phosphor-svelte/lib/GraduationCapIcon';
 	import KeyboardIcon from 'phosphor-svelte/lib/KeyboardIcon';
 	import MinusIcon from 'phosphor-svelte/lib/MinusIcon';
 	import PauseIcon from 'phosphor-svelte/lib/PauseIcon';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import PlusIcon from 'phosphor-svelte/lib/PlusIcon';
+	import RepeatIcon from 'phosphor-svelte/lib/RepeatIcon';
+	import SelectionIcon from 'phosphor-svelte/lib/SelectionIcon';
 	import UsersIcon from 'phosphor-svelte/lib/UsersIcon';
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 
@@ -20,10 +24,14 @@
 		play: PlayIcon,
 		pause: PauseIcon,
 		keyboard: KeyboardIcon,
+		tours: GraduationCapIcon,
 		minus: MinusIcon,
 		plus: PlusIcon,
 		paste: ClipboardIcon,
 		spectrogram: EqualizerIcon,
+		repeat: RepeatIcon,
+		select: SelectionIcon,
+		sides: FlipHorizontalIcon,
 		people: UsersIcon,
 		viewers: EyeIcon
 	};

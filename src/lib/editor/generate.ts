@@ -78,7 +78,7 @@ export interface Regeneration {
 	density?: number;
 }
 
-function newSeed(): number {
+export function newSeed(): number {
 	return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
@@ -127,6 +127,14 @@ function optionsFor(level: Level, request: Request): GenerationOptions {
 	};
 }
 
+export function songFileOf(level: Level): File {
+	const song = songOf(level);
+	if (song === undefined) {
+		throw new Error('This level has no song.');
+	}
+	return new File([song as BlobPart], 'song.ogg', { type: 'audio/ogg' });
+}
+
 /**
  * Generates from the level's own song. The generator lights only some of the stages; for the others it takes
  * one of these, and the lights are carried over.
@@ -137,12 +145,7 @@ async function generateAgainFor(
 	options: GenerationOptions,
 	hooks: GenerationHooks
 ): Promise<{ source: Level; startSeconds: number }> {
-	const song = songOf(level);
-	if (song === undefined) {
-		throw new Error('This level has no song.');
-	}
-	const file = new File([song as BlobPart], 'song.ogg', { type: 'audio/ogg' });
-	const generated = await generateLevel(file, options, hooks);
+	const generated = await generateLevel(songFileOf(level), options, hooks);
 	const written = await readLevel(generated.archive, { dropOtherFiles: true });
 	const source = withCarriedLights(written, written.info.environmentName, environmentName);
 	return { source, startSeconds: generated.startSeconds };

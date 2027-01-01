@@ -1,23 +1,16 @@
-// The module's entry point: one level from a song the page has decoded.
+// Makes one level from a song the page has decoded.
 #include "autochart/beat_tracker.hpp"
 #include "autochart/chart_seed.hpp"
-#include "autochart/errors.hpp"
 #include "autochart/generation.hpp"
-#include "autochart/tokens.hpp"
-
-#include <nlohmann/json.hpp>
+#include "requests.hpp"
 
 #include <emscripten.h>
 
 #include <memory>
-#include <string>
 
 using namespace autochart;
-using Json = nlohmann::json;
 
 namespace {
-
-EM_JS(void, jsProgress, (const char* stage, double fraction), { Module.bridge.progress(UTF8ToString(stage), fraction); });
 
 class PageDecoder : public AudioDecoder {
 public:
@@ -54,37 +47,6 @@ public:
 private:
     std::unique_ptr<ChartModel> model;
 };
-
-Difficulty difficultyNamed(const std::string& name) {
-    for (Difficulty difficulty : allDifficulties) {
-        if (difficultyName(difficulty) == name) {
-            return difficulty;
-        }
-    }
-    throw UserError("Unknown difficulty: " + name);
-}
-
-// A note is [column, row, direction], or null while the hand rests.
-std::optional<Note> noteFrom(const Json& note) {
-    if (note.is_null()) {
-        return std::nullopt;
-    }
-    const Note given{.column = note.at(0), .row = note.at(1), .direction = note.at(2)};
-    const int index = noteIndex(given);
-    if (index < 0 || index >= rowCount * columnCount * directionCount || noteFromIndex(index) != given) {
-        throw UserError("The level has a note outside the grid.");
-    }
-    return given;
-}
-
-// An instant is [frame, left note, right note].
-std::vector<Instant> instantsFrom(const Json& instants) {
-    std::vector<Instant> result;
-    for (const Json& instant : instants) {
-        result.push_back(Instant{.frame = instant.at(0), .left = noteFrom(instant.at(1)), .right = noteFrom(instant.at(2))});
-    }
-    return result;
-}
 
 std::optional<Continuation> continuationFrom(const Json& request) {
     if (!request.contains("continuation")) {
@@ -154,8 +116,7 @@ Json generate(const Json& request, StereoAudio audio) {
     BeatRecordingModel model(loadChartModel({.directory = "/models", .quantized = true, .threadCount = 1}));
     const CancellationToken cancellation;
     const GenerationResult result = generateLevel(
-        generationRequest(request), decoder, model, FixedTempoFitter(), cancellation,
-        [](const std::string& stage, double fraction) { jsProgress(stage.c_str(), fraction); });
+        generationRequest(request), decoder, model, FixedTempoFitter(), cancellation, reportToPage);
     const ModelTimings& timings = result.timings.model;
     return Json{
         {"beatTimes", model.beatSeconds},
@@ -171,19 +132,7 @@ Json generate(const Json& request, StereoAudio audio) {
 
 }
 
-// The samples are copied. The answer stays valid until the next call.
 extern "C" EMSCRIPTEN_KEEPALIVE const char* autochart_generate(const char* requestText, const float* left, const float* right,
                                                               int sampleCount, int sampleRate, int channelCount) {
-    static std::string answer;
-    try {
-        const Json request = Json::parse(requestText);
-        StereoAudio audio{.sampleRate = sampleRate,
-                          .channelCount = channelCount,
-                          .left = {left, left + sampleCount},
-                          .right = {right, right + sampleCount}};
-        answer = generate(request, std::move(audio)).dump();
-    } catch (const std::exception& failure) {
-        answer = Json{{"error", failure.what()}}.dump(-1, ' ', false, Json::error_handler_t::replace);
-    }
-    return answer.c_str();
+    return answerTo(requestText, pageAudio(left, right, sampleCount, sampleRate, channelCount), generate);
 }

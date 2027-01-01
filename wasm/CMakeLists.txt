@@ -49,7 +49,7 @@ target_link_options(song_encoder PRIVATE -sEXPORTED_FUNCTIONS=_autochart_encode_
 
 target_link_options(generator PRIVATE
     -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536
-    -sEXPORTED_FUNCTIONS=_autochart_generate,_malloc,_free)
+    -sEXPORTED_FUNCTIONS=_autochart_generate,_autochart_turn,_malloc,_free)
 
 foreach(module generator song_encoder)
     # onset_selection.cpp uses std::back_inserter without including its header, which libc++ does not forgive.

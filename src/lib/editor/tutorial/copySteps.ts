@@ -13,10 +13,12 @@ const elements = { tab: 'elements' } as const;
 export const copySteps: TourStep[] = [
 	{
 		id: 'copy-choose',
-		title: 'It starts with one line',
+		title: 'It starts with one element',
 		targets: ['view', 'panels'],
 		text: [
-			'There is a single glowing line in this level. We will turn it into something much bigger, and you never have to place a second one. Click the line, or its name in the list.'
+			'We will turn a single glowing line into something much bigger, and you never have to place a second one. Click an element, or its name in the list. If there is none yet, add a line first with ',
+			{ action: 'elementAdd' },
+			'.'
 		],
 		prepare: elements,
 		watch: choseElement

@@ -22,9 +22,11 @@ export const listLabels: Record<ListName, string> = {
 	chains: 'Chains',
 	basicEvents: 'Light events',
 	boostEvents: 'Color boosts',
+	rotationEvents: 'Lane turns',
 	colorGroups: 'Color groups',
 	rotationGroups: 'Rotation groups',
-	translationGroups: 'Movement groups'
+	translationGroups: 'Movement groups',
+	jumpSpeedEvents: 'Jump speed changes'
 };
 
 export interface ChangedObject {

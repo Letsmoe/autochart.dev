@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { directionOfDrag } from '#lib/editor/dragDirection.ts';
+import { aimOfDrag } from '#lib/editor/dragDirection.ts';
 
 describe('direction of a drag', () => {
 	it.each([
@@ -13,10 +13,15 @@ describe('direction of a drag', () => {
 		['down right', 40, 40, 7],
 		['nearly left, from below', -50, 8, 2]
 	])('is %s', (_name, x, y, direction) => {
-		expect(directionOfDrag(x, y)).toBe(direction);
+		expect(aimOfDrag(x, y, false)).toEqual({ direction, angleOffset: 0 });
 	});
 
 	it('is none for a click with a shaky hand', () => {
-		expect(directionOfDrag(6, -5)).toBeUndefined();
+		expect(aimOfDrag(6, -5, false)).toBeUndefined();
+	});
+
+	it('keeps the angle of a fine one', () => {
+		// 20 degrees to the right of straight down
+		expect(aimOfDrag(36.4, 100, true)).toEqual({ direction: 1, angleOffset: 20 });
 	});
 });

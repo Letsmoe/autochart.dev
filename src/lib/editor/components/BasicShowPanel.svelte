@@ -1,11 +1,11 @@
 <!-- @component Has a first light show generated, for the whole song or the marked span. -->
 <script lang="ts">
-	import SparkleIcon from 'phosphor-svelte/lib/SparkleIcon';
 	import { showThemeIds, themeLabel } from '#lib/choreography/index.ts';
 	import { Button, Checkbox, Select, showToast, Slider } from '#lib/components/ui/index.ts';
 	import type { BasicShows, ShowPart } from '../basicShows.svelte';
 	import type { EditorState } from '../editorState.svelte';
 	import GenerationProgress from './GenerationProgress.svelte';
+	import PanelSection from './PanelSection.svelte';
 
 	interface Props {
 		editor: EditorState;
@@ -36,17 +36,7 @@
 	}
 </script>
 
-<section
-	aria-label="Basic show"
-	class="flex flex-col gap-3 rounded-lg border border-line px-3 py-3"
-	data-tour="basic-show"
->
-	<div>
-		<h3 class="flex items-center gap-2 font-semibold">
-			<SparkleIcon weight="fill" class="size-4 text-hand-right" aria-hidden="true" />
-			Basic show
-		</h3>
-	</div>
+<PanelSection id="basic-show" title="Basic show" startsOpen>
 	{#if shows.progress}
 		<GenerationProgress progress={shows.progress} oncancel={() => shows.cancel()} />
 	{:else}
@@ -81,4 +71,4 @@
 	{#if shows.error}
 		<p role="alert" class="text-danger text-sm">{shows.error}</p>
 	{/if}
-</section>
+</PanelSection>
