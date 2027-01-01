@@ -82,7 +82,7 @@ test('sign up, publish, find, watch, download, edit, report and hide a level', a
 		expect(cover.headers()['content-type']).toBe('image/jpeg');
 	});
 
-	await test.step('edit it, and publish a new version', async () => {
+	await test.step('edit it, and publish a new version with a note', async () => {
 		await skipIntroductions(author);
 		await author.goto(`/editor?level=${levelPath.split('/').at(-1)}`);
 		expect(await noteCount(author)).toBe(40);
@@ -90,9 +90,16 @@ test('sign up, publish, find, watch, download, edit, report and hide a level', a
 
 		await expect(author.getByLabel('Title')).toHaveValue(title);
 		await expect(author.getByRole('region', { name: 'Level preview' })).toBeVisible();
+		await expect(author.getByLabel('Note', { exact: true })).toHaveCount(0);
+		await author.getByRole('button', { name: 'Add a note' }).click();
+		await expect(author.getByLabel('Note', { exact: true })).toBeFocused();
+		await author.keyboard.type('Sung by Tim.');
 		await author.getByLabel('I made the charts and may share this song').check();
 		await author.getByRole('button', { name: 'Publish' }).click();
 		await expect(author).toHaveURL(new RegExp(`${levelPath}$`));
+		await expect(author.getByRole('main').getByText('Sung by Tim.').first()).toBeVisible();
+		await author.getByText('Edit details').click();
+		await expect(author.getByLabel('Note', { exact: true })).toHaveValue('Sung by Tim.');
 		const level = await author.request.get(`/api/v1${levelPath}`);
 		expect(await level.json()).toMatchObject({ title, version: 2 });
 	});

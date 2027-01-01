@@ -23,6 +23,7 @@
 	import { guidedLessonOf, guidedLevel, type GuidedLesson } from '#lib/learn/guidedLessons.ts';
 	import { loadSong as loadLessonSong } from '#lib/learn/openLesson.ts';
 	import { readLevel, recordIfGenerated, type Level } from '#lib/level/index.ts';
+	import { withMapperName } from '#lib/level/mapperName.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
 	import { newProgressId } from '#lib/shared/levelsInProgress.ts';
 	import { publishedVersionsPath } from '#lib/shared/versions.ts';
@@ -86,7 +87,8 @@
 	}
 
 	function openNew(level: Level): void {
-		open(level, { progressId: newProgressId(), publishedId: '', isKept: false });
+		const named = withMapperName(level, data.user?.name);
+		open(named, { progressId: newProgressId(), publishedId: '', isKept: false });
 	}
 
 	/** The song is only in this level, so it has to be saved. */

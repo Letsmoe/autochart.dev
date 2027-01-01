@@ -24,7 +24,7 @@ import type { LevelUses } from './levelUses';
 import { keepsAiLabel, type RemixSource, type RemixSourceFinder } from './remixSources';
 
 /** The account that a new level belongs to. */
-type LevelOwner = Pick<SessionUser, 'id'>;
+type LevelOwner = Pick<SessionUser, 'id' | 'name'>;
 
 /** What a version of a level refers to. */
 interface VersionFiles {
@@ -140,7 +140,7 @@ export class LevelService {
 		progressId = ''
 	): Promise<string> {
 		await this.assertBelowLevelLimit(owner);
-		const content = await inspectArchive(archive);
+		const content = await inspectArchive(archive, owner.name);
 		return this.withFileLock(async () => {
 			// Others of the same account may have been published during the inspection
 			await this.assertBelowLevelLimit(owner);
@@ -164,7 +164,7 @@ export class LevelService {
 		progressId = ''
 	): Promise<void> {
 		await this.ownedLevel(user, id);
-		const content = await inspectArchive(archive);
+		const content = await inspectArchive(archive, user.name);
 		await this.withFileLock(async () => {
 			// Read again: it may have been replaced or taken down during the inspection
 			const level = await this.ownedLevel(user, id);
@@ -206,14 +206,18 @@ export class LevelService {
 	}
 
 	/** Checks a song as if it was published. `keep` has to store what refers to it. */
-	async admitSong(owner: LevelOwner, song: NewSong, keep: () => Promise<void>): Promise<void> {
+	async admitSong(
+		owner: Pick<LevelOwner, 'id'>,
+		song: NewSong,
+		keep: () => Promise<void>
+	): Promise<void> {
 		await this.withFileLock(async () => {
 			await this.addSong(owner, song);
 			await keep();
 		});
 	}
 
-	private async addSong(owner: LevelOwner, song: NewSong): Promise<void> {
+	private async addSong(owner: Pick<LevelOwner, 'id'>, song: NewSong): Promise<void> {
 		const sameSongs = await this.songs.findSame(song.fingerprint);
 		await this.staydown.assertAllowed(owner.id, [song.hash, ...sameSongs]);
 		await this.songs.add(song, sameSongs);

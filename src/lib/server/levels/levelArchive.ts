@@ -8,6 +8,7 @@ import {
 	writeLevel
 } from '#lib/level/index.ts';
 import type { GeneratedObject, Level, LevelSummary } from '#lib/level/index.ts';
+import { withMapperName } from '#lib/level/mapperName.ts';
 import { withoutSongTags } from '#lib/level/oggTags.ts';
 import { unzip } from '#lib/level/zip.ts';
 import { RequestError } from '#lib/server/requestError.ts';
@@ -67,10 +68,10 @@ async function inspectSong(file: Uint8Array, names: SongNames): Promise<NewSong>
 	return { hash: hashContent(file), name, artist, ...sound };
 }
 
-async function inspectLevel(upload: Uint8Array): Promise<LevelArchive> {
+async function inspectLevel(upload: Uint8Array, ownerName: string): Promise<LevelArchive> {
 	// The reader has wider limits of its own; these are checked first
 	unzip(upload, zipLimits);
-	const level = await readLevel(upload);
+	const level = withMapperName(await readLevel(upload), ownerName);
 	const songFile = songFileOf(level);
 	const summary = summarizeLevel(level);
 	assertLength(summary.durationSeconds);
@@ -102,9 +103,10 @@ export async function inspectSongFile(file: Uint8Array, names: SongNames): Promi
 	}
 }
 
-export async function inspectArchive(upload: Uint8Array): Promise<LevelArchive> {
+/** The owner becomes the mapper of a level that names only the generator. */
+export async function inspectArchive(upload: Uint8Array, ownerName: string): Promise<LevelArchive> {
 	try {
-		return await inspectLevel(upload);
+		return await inspectLevel(upload, ownerName);
 	} catch (error) {
 		if (error instanceof LevelError) refuse(error.message);
 		if (error instanceof ToolFailure) refuse('The song or the cover of the level is broken.');
