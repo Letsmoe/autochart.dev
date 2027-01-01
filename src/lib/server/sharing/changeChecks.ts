@@ -5,6 +5,7 @@
 import { LevelError } from '#lib/level/errors.ts';
 import { difficultyNames, emptyBeatmap, type Beatmap, type Level } from '#lib/level/index.ts';
 import { readInfoV2, writeInfo } from '#lib/level/info.ts';
+import { withDecodedPlaces, withEncodedPlaces } from '#lib/level/mappingExtensions.ts';
 import { withoutLocalPaths } from '#lib/level/personal.ts';
 import { withoutPictureTags } from '#lib/level/pictureTags.ts';
 import { readV3 } from '#lib/level/readV3.ts';
@@ -84,8 +85,8 @@ function changedPart(before: Beatmap | undefined, after: Beatmap): Beatmap {
 
 function checkBeatmap(before: Beatmap | undefined, after: Beatmap): void {
 	const part = changedPart(before, after);
-	const written = readAgain(writeV3(part));
-	const read = readV3(written);
+	const written = readAgain(writeV3(withEncodedPlaces(part)));
+	const read = withDecodedPlaces(readV3(written));
 	const isSameLists = [...listNames, 'bpmEvents' as const].every((name) =>
 		isSame(read[name], part[name])
 	);

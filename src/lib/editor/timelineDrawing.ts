@@ -219,10 +219,14 @@ function drawNote(context: CanvasRenderingContext2D, item: Item, { x, y, size }:
 		context.fill();
 		return;
 	}
-	const [stepX, stepY] = [arrow[0] * size, arrow[1] * size];
-	context.moveTo(x + stepX * 0.36, y + stepY * 0.36);
-	context.lineTo(x - stepY * 0.3 - stepX * 0.12, y + stepX * 0.3 - stepY * 0.12);
-	context.lineTo(x + stepY * 0.3 - stepX * 0.12, y - stepX * 0.3 - stepY * 0.12);
+	const turn = ((item.angleOffset || 0) * Math.PI) / 180;
+	const [across, down] = [arrow[0] * size, arrow[1] * size];
+	const stepX = across * Math.cos(turn) + down * Math.sin(turn);
+	const stepY = down * Math.cos(turn) - across * Math.sin(turn);
+	// Clearly longer than wide, or its other corners look like the tip at some angles
+	context.moveTo(x + stepX * 0.4, y + stepY * 0.4);
+	context.lineTo(x - stepY * 0.22 - stepX * 0.26, y + stepX * 0.22 - stepY * 0.26);
+	context.lineTo(x + stepY * 0.22 - stepX * 0.26, y - stepX * 0.22 - stepY * 0.26);
 	context.fill();
 }
 
@@ -356,7 +360,8 @@ function drawItem(context: CanvasRenderingContext2D, view: View, item: Item): vo
 	}
 	if (item.glyph === 'value') {
 		context.fillStyle = item.color;
-		context.fillText(String(item.value), x - 3, y + 4);
+		const text = item.text || String(item.value);
+		context.fillText(text, x - context.measureText(text).width / 2, y + 4);
 		return;
 	}
 	context.strokeStyle = item.color;

@@ -12,3 +12,13 @@ export function placeAtButton(popover: HTMLElement, button: Element): void {
 	popover.style.left = `${Math.max(edge, left)}px`;
 	popover.style.top = `${Math.max(edge, top)}px`;
 }
+
+/** With a corner at the point, on the side of it that has room. */
+export function placeAtPoint(popover: HTMLElement, { x, y }: { x: number; y: number }): void {
+	const { offsetWidth, offsetHeight } = popover;
+	let [left, top] = [x, y];
+	if (left + offsetWidth > window.innerWidth - edge) left = x - offsetWidth;
+	if (top + offsetHeight > window.innerHeight - edge) top = y - offsetHeight;
+	popover.style.left = `${Math.max(edge, left)}px`;
+	popover.style.top = `${Math.max(edge, top)}px`;
+}

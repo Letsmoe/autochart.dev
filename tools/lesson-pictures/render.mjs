@@ -1,15 +1,15 @@
 /**
- * Renders the pictures of the lessons into src/lib/assets/lessons/ from their own clips:
- * `node tools/lesson-pictures/render.mjs [lesson …]`, all lessons without arguments.
+ * Renders the pictures of the lessons and of the editor's tours into src/lib/assets/ from their own clips:
+ * `node tools/lesson-pictures/render.mjs [lesson or tour …]`, all of them without arguments.
  */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
 const projectDirectory = resolve(import.meta.dirname, '../..');
-const pictureDirectory = join(projectDirectory, 'src/lib/assets/lessons');
+const pictureDirectory = join(projectDirectory, 'src/lib/assets');
 const emptyPagePath = '/lesson-pictures';
 
 /** A blank page of the same origin as the modules it imports. */
@@ -31,10 +31,11 @@ async function renderInPage(page, ids) {
 }
 
 async function writePictures(pictures) {
-	await mkdir(pictureDirectory, { recursive: true });
 	for (const { name, dataUrl } of pictures) {
 		const bytes = Buffer.from(dataUrl.split(',')[1], 'base64');
-		await writeFile(join(pictureDirectory, `${name}.webp`), bytes);
+		const path = join(pictureDirectory, `${name}.webp`);
+		await mkdir(dirname(path), { recursive: true });
+		await writeFile(path, bytes);
 		console.log(name, `${(bytes.length / 1000).toFixed(1)} kB`);
 	}
 }

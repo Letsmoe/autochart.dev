@@ -1,4 +1,5 @@
 /** The score of a play, worked out again from its events and the notes of the level. */
+import { recordedColumn, recordedRow } from '#lib/level/mappingExtensions.ts';
 import { RequestError } from '#lib/server/requestError.ts';
 import { Multiplier } from '#lib/shared/rankings/multiplier.ts';
 import type { ChartObject } from './chartObjects';
@@ -35,7 +36,7 @@ function eventKey(event: PlayEvent): string {
 /** The game places links along a curve, so only their colour and time tell which one it was. */
 function objectKey({ kind, color, x, y }: ChartObject): string {
 	if (kind === 'link') return keyOf(kind, color, 0, 0);
-	return keyOf(kind, color, x, y);
+	return keyOf(kind, color, recordedColumn(x), recordedRow(y));
 }
 
 /** Hands out every note once. */

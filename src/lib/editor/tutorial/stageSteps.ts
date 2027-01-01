@@ -30,10 +30,10 @@ export const stageSteps: TourStep[] = [
 	{
 		id: 'stage-colors',
 		title: 'Colours of your own',
-		targets: ['panels', 'view'],
+		targets: ['stage-colors', 'view'],
 		isBesideFirst: true,
 		text: [
-			'Below the pictures are the colours of the sabers, the lights and the walls. Change one of them. Two colours that are easy to tell apart make a level much easier to read.'
+			'These are the colours of the sabers, the lights and the walls. Change one of them. Two colours that are easy to tell apart make a level much easier to read.'
 		],
 		prepare: stage,
 		watch: changedColors,
@@ -53,9 +53,9 @@ export const stageSteps: TourStep[] = [
 	{
 		id: 'stage-save',
 		title: 'Keep it for the next level',
-		targets: ['panels'],
+		targets: ['saved-stages'],
 		text: [
-			'“Save stage” further down keeps the stage, its colours and your light elements together. You can use it again in any level, or share it in the workshop. Under “Shared” you find what others made.'
+			'“Save stage” keeps the stage, its colours and your light elements together. You can use it again in any level, or share it in the workshop. Under “Shared” you find what others made.'
 		],
 		prepare: stage
 	}

@@ -17,9 +17,11 @@ import {
 	onlyBeatWorker,
 	type DecodedSong,
 	type GenerationJob,
+	turningWorker,
+	type TurningJob,
 	type WorkerMessage
 } from './messages';
-import { addressOf, listFiles, loadFiles, type ListedFile } from './modelFiles';
+import { addressOf, listFiles, loadFiles, turningModels, type ListedFile } from './modelFiles';
 import { SongEncoding } from './songEncoding';
 import type { GeneratedLevel, GenerationOptions } from './types';
 
@@ -54,15 +56,26 @@ type GeneratorFactory = (settings: {
 	bridge: GraphBridge;
 }) => Promise<GeneratorModule>;
 
-interface Answer {
-	error?: string;
+interface GenerationAnswer {
 	beatTimes: number[];
 	seconds: Record<string, number>;
 }
 
+interface TurningAnswer {
+	turns: number[];
+}
+
+/** Addresses of the left and the right samples in the module's memory, their count, rate and channels. */
+type HeldSong = [number, number, number, number, number];
+
 const modelFolder = '/models';
 /** What finds the beat, see `GenerationOptions.onlyBeat`. */
 const beatModels = ['features.onnx', 'encoder_int8.onnx'];
+/** The models of the workers that do not need all of them. */
+const modelsByWorker: Partial<Record<string, string[]>> = {
+	[onlyBeatWorker]: beatModels,
+	[turningWorker]: [...beatModels, ...turningModels]
+};
 const isOnlyBeat = self.name === onlyBeatWorker;
 const inputFolder = '/input';
 const levelFolder = '/level';
@@ -85,7 +98,10 @@ function reportStep(stage: string, fraction: number): void {
 }
 
 function isWanted(fileName: string): boolean {
-	return !isOnlyBeat || !fileName.endsWith('.onnx') || beatModels.includes(fileName);
+	if (!fileName.endsWith('.onnx')) return true;
+	const models = modelsByWorker[self.name];
+	if (models === undefined) return !turningModels.includes(fileName);
+	return models.includes(fileName);
 }
 
 function scriptAddress(files: ListedFile[], fileName: string): string {
@@ -236,6 +252,33 @@ function copyToHeap(module: GeneratorModule, samples: Float32Array): number {
 	return address;
 }
 
+function copySong(module: GeneratorModule, song: DecodedSong): HeldSong {
+	const left = copyToHeap(module, song.left);
+	const right = copyToHeap(module, song.right);
+	return [left, right, song.left.length, song.sampleRate, song.channelCount];
+}
+
+/** Asks one of the module's entry points, see wasm/bridge. */
+async function ask<Answer>(
+	module: GeneratorModule,
+	entryPoint: string,
+	request: string,
+	song: HeldSong
+): Promise<Answer> {
+	const text = await module.ccall(
+		entryPoint,
+		'string',
+		['string', 'number', 'number', 'number', 'number', 'number'],
+		[request, ...song],
+		{ async: true }
+	);
+	const answer = JSON.parse(text) as Answer & { error?: string };
+	if (answer.error) {
+		throw new Error(answer.error);
+	}
+	return answer;
+}
+
 function levelFiles(module: GeneratorModule): Map<string, Uint8Array> {
 	const names = module.FS.readdir(levelFolder).filter((name) => name !== '.' && name !== '..');
 	return new Map(names.map((name) => [name, module.FS.readFile(`${levelFolder}/${name}`)]));
@@ -259,25 +302,25 @@ async function generate(job: GenerationJob): Promise<GeneratedLevel> {
 	const clip = clipOf(job.song, options);
 	const song = clippedSong(job.song, clip);
 	const request = await prepareRequest(module, song, options, clip);
-	const left = copyToHeap(module, song.left);
-	const right = copyToHeap(module, song.right);
-	const sampleCount = song.left.length;
+	const held = copySong(module, song);
 	encodeBeside(generator, song);
-	const text = await module.ccall(
-		'autochart_generate',
-		'string',
-		['string', 'number', 'number', 'number', 'number', 'number'],
-		[request, left, right, sampleCount, song.sampleRate, song.channelCount],
-		{ async: true }
-	);
-	const answer = JSON.parse(text) as Answer;
-	if (answer.error) {
-		throw new Error(answer.error);
-	}
+	const answer = await ask<GenerationAnswer>(module, 'autochart_generate', request, held);
 	const archive = levelZip(levelFiles(module), options);
 	const { startSeconds } = clip;
 	const beatTimes = answer.beatTimes.map((seconds) => seconds + startSeconds);
 	return { archive, startSeconds, beatTimes, seconds: answer.seconds };
+}
+
+async function chooseTurns({ song, turning }: TurningJob): Promise<number[]> {
+	const { module } = await loading;
+	const held = copySong(module, song);
+	const { turns } = await ask<TurningAnswer>(
+		module,
+		'autochart_turn',
+		JSON.stringify(turning),
+		held
+	);
+	return turns;
 }
 
 function messageOf(failure: unknown): string {
@@ -298,8 +341,15 @@ addEventListener('unhandledrejection', (event) => reportFailure(event.reason));
 /** Starts before there is a job, while the page is still decoding the song. */
 const loading = loadGenerator();
 
-addEventListener('message', (event: MessageEvent<GenerationJob>) => {
-	generate(event.data)
-		.then((level) => send({ kind: 'done', level }, [level.archive.buffer]))
-		.catch(reportFailure);
+async function work(job: GenerationJob | TurningJob): Promise<void> {
+	if ('turning' in job) {
+		send({ kind: 'done', result: await chooseTurns(job) });
+		return;
+	}
+	const level = await generate(job);
+	send({ kind: 'done', result: level }, [level.archive.buffer]);
+}
+
+addEventListener('message', ({ data }: MessageEvent<GenerationJob | TurningJob>) => {
+	work(data).catch(reportFailure);
 });

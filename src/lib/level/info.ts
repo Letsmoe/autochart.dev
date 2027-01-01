@@ -1,8 +1,12 @@
-/** Info.dat: read in versions 2 and 4, written as 2.1.0. */
+/** Info.dat: read in versions 2 and 4, written as 2.1.0. For 4 see `writeInfoV4.ts`. */
+import { defaultRotatingEnvironment, withListedEnvironments } from './environments';
 import { isObject, numberOr, objectList, stringOr, unknownFields, type JsonObject } from './json';
+import { isRotating } from './laneRotations';
 import type { Color, ColorScheme, Difficulty, LevelInfo } from './model';
 
 export const defaultEnvironment = 'DefaultEnvironment';
+/** In the custom data of version 4: details that it has no place for. */
+export const olderDetailsKey = '_autoChartOlderDetails';
 
 /** A difficulty as Info.dat lists it, before its files are read. */
 export interface DifficultyEntry extends Omit<Difficulty, 'beatmap'> {
@@ -15,7 +19,7 @@ export interface ParsedInfo {
 	audioDataFileName?: string;
 }
 
-const colorNames = [
+export const colorNames = [
 	'saberAColor',
 	'saberBColor',
 	'environmentColor0',
@@ -159,7 +163,7 @@ export function readInfoV2(file: JsonObject): ParsedInfo {
 		environmentName,
 		allDirectionsEnvironmentName: stringOr(
 			file._allDirectionsEnvironmentName,
-			'GlassDesertEnvironment'
+			defaultRotatingEnvironment
 		),
 		environmentNames: stringList(file._environmentNames),
 		colorSchemes: objectList(file._colorSchemes, '_colorSchemes').map(readSchemeV2),
@@ -168,7 +172,7 @@ export function readInfoV2(file: JsonObject): ParsedInfo {
 		shufflePeriod: numberOr(file._shufflePeriod, 0.5),
 		unknown: unknownFields(file, v2InfoKeys)
 	};
-	return { info, entries };
+	return withListedEnvironments(info, entries);
 }
 
 function readEntryV4(source: JsonObject): DifficultyEntry {
@@ -180,8 +184,12 @@ function readEntryV4(source: JsonObject): DifficultyEntry {
 		'noteJumpMovementSpeed',
 		'noteJumpStartBeatOffset',
 		'beatmapDataFilename',
-		'lightshowDataFilename'
+		'lightshowDataFilename',
+		'customData'
 	]);
+	if (isObject(source.customData) && Object.keys(source.customData).length > 0) {
+		unknown._customData = source.customData;
+	}
 	return {
 		characteristic: stringOr(source.characteristic, 'Standard'),
 		name: stringOr(source.difficulty, 'Expert'),
@@ -202,7 +210,7 @@ function objectOrEmpty(value: unknown): JsonObject {
 	return value;
 }
 
-function mapperNames(entries: JsonObject[]): string {
+export function mapperNames(entries: JsonObject[]): string {
 	const names = entries.flatMap((entry) => {
 		const authors = objectOrEmpty(entry.beatmapAuthors);
 		return [...stringList(authors.mappers), ...stringList(authors.lighters)];
@@ -210,11 +218,49 @@ function mapperNames(entries: JsonObject[]): string {
 	return [...new Set(names)].join(', ');
 }
 
+/** Custom data keeps the name it has in version 2, and gives back what this site wrote for lack of a place. */
+function customDetails({
+	customData
+}: JsonObject): Partial<LevelInfo> & Pick<LevelInfo, 'unknown'> {
+	if (!isObject(customData)) {
+		return { unknown: {} };
+	}
+	const { [olderDetailsKey]: older, ...rest } = customData;
+	const unknown: JsonObject = {};
+	if (Object.keys(rest).length > 0) {
+		unknown._customData = rest;
+	}
+	if (!isObject(older)) {
+		return { unknown };
+	}
+	return {
+		...(typeof older.environmentName === 'string' && { environmentName: older.environmentName }),
+		allDirectionsEnvironmentName: stringOr(
+			older.allDirectionsEnvironmentName,
+			defaultRotatingEnvironment
+		),
+		songTimeOffset: numberOr(older.songTimeOffset, 0),
+		shuffle: numberOr(older.shuffle, 0),
+		shufflePeriod: numberOr(older.shufflePeriod, 0.5),
+		unknown
+	};
+}
+
+/** Version 4 only lists stages and has none for all levels that turn the player. */
+function rotatingEnvironmentIn(entries: DifficultyEntry[], environmentNames: string[]): string {
+	const rotating = entries.find(isRotating);
+	if (rotating === undefined) {
+		return defaultRotatingEnvironment;
+	}
+	return environmentNames[rotating.environmentIndex] || defaultRotatingEnvironment;
+}
+
 export function readInfoV4(file: JsonObject): ParsedInfo {
 	const song = objectOrEmpty(file.song);
 	const audio = objectOrEmpty(file.audio);
 	const beatmaps = objectList(file.difficultyBeatmaps, 'difficultyBeatmaps');
 	const environmentNames = stringList(file.environmentNames);
+	const entries = beatmaps.map(readEntryV4);
 	const info: LevelInfo = {
 		songName: stringOr(song.title, ''),
 		songSubName: stringOr(song.subTitle, ''),
@@ -226,17 +272,17 @@ export function readInfoV4(file: JsonObject): ParsedInfo {
 		songFileName: stringOr(audio.songFilename, 'song.egg'),
 		coverFileName: stringOr(file.coverImageFilename, 'cover.png'),
 		environmentName: stringOr(environmentNames[0], defaultEnvironment),
-		allDirectionsEnvironmentName: 'GlassDesertEnvironment',
+		allDirectionsEnvironmentName: rotatingEnvironmentIn(entries, environmentNames),
 		environmentNames,
 		colorSchemes: objectList(file.colorSchemes, 'colorSchemes').map(readSchemeV4),
 		songTimeOffset: 0,
 		shuffle: 0,
 		shufflePeriod: 0.5,
-		unknown: {}
+		...customDetails(file)
 	};
 	return {
 		info,
-		entries: beatmaps.map(readEntryV4),
+		entries,
 		audioDataFileName: stringOr(audio.audioDataFilename, '')
 	};
 }

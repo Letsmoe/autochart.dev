@@ -7,10 +7,10 @@ const elements = { tab: 'elements' } as const;
 export const cueSteps: TourStep[] = [
 	{
 		id: 'cue-choose',
-		title: 'A row that does nothing yet',
+		title: 'A shape that does nothing yet',
 		targets: ['view', 'panels'],
 		text: [
-			'These lines are one element with nine copies. They look nice, but they don’t know about the music. We will let a wave run through them. Click the row to choose it.'
+			'An element with several copies looks nice, but it doesn’t know about the music. We will let a wave run through it. Click one to choose it. If yours has no copies yet, give it some under “Copies” first.'
 		],
 		prepare: elements,
 		watch: choseElement
@@ -20,9 +20,9 @@ export const cueSteps: TourStep[] = [
 		title: 'Pick the moment',
 		targets: ['timeline', 'view'],
 		text: [
-			'A cue is a change that happens at one moment of the song. Go to beat 8 with ',
+			'A cue is a change that happens at one moment of the song. Go to where a new bar begins, for example beat 8, with ',
 			{ action: 'stepForward' },
-			', or click the ruler of the timeline. A new bar begins there, so it is a good place for something new.'
+			', or click the ruler of the timeline.'
 		],
 		prepare: elements,
 		watch: movedWhilePaused,
@@ -33,9 +33,9 @@ export const cueSteps: TourStep[] = [
 		title: 'Say what changes',
 		targets: ['view', 'element-bar'],
 		text: [
-			'Now change the row. Pull it up a little, or make it taller with “Scale”. Then press “Set a cue” ',
+			'Now change the element. Pull it up a little, or make it taller with “Scale”. Then press “Set a cue” ',
 			{ action: 'elementCue' },
-			'. Before this beat the row stays as it was.'
+			'. Before this beat it stays as it was.'
 		],
 		prepare: elements,
 		watch: setCue,
@@ -46,7 +46,7 @@ export const cueSteps: TourStep[] = [
 		title: 'Let it travel',
 		targets: ['timeline', 'view'],
 		text: [
-			'The block in the timeline is your cue. Click it, open “Timing” and pull “From copy to copy” to the right. The lines now follow each other instead of moving together, and that is your wave.'
+			'The block in the timeline is your cue. Click it, open “Timing” and pull “From copy to copy” to the right. The copies now follow each other instead of moving together, and that is your wave.'
 		],
 		prepare: elements,
 		watch: delayedCue,

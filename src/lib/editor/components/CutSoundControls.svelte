@@ -4,6 +4,7 @@
 	import { Button, showToast } from '#lib/components/ui/index.ts';
 	import { decodedCutSounds } from '#lib/preview/cutSounds.ts';
 	import { removeCutSounds, storeCutSounds, storedCutSounds } from '#lib/preview/cutSoundStore.ts';
+	import PanelSection from './PanelSection.svelte';
 
 	const maxFiles = 20;
 	const maxFileBytes = 2 * 1024 * 1024;
@@ -55,9 +56,8 @@
 	});
 </script>
 
-<details class="text-sm">
-	<summary class="cursor-pointer text-muted">Your own cut sounds</summary>
-	<div class="mt-2 flex flex-wrap items-center gap-1">
+<PanelSection id="cut-sounds" title="Your own cut sounds">
+	<div class="flex flex-wrap items-center gap-1 text-sm">
 		<Button size="small" variant="secondary" disabled={busy} onclick={() => picker.click()}>
 			Choose sounds
 		</Button>
@@ -75,4 +75,4 @@
 			onchange={load}
 		/>
 	</div>
-</details>
+</PanelSection>

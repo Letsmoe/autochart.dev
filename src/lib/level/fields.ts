@@ -87,11 +87,24 @@ export const bpmFields: readonly Field[] = [
 	['beatsPerMinute', 'm', 120]
 ];
 
+export const jumpSpeedFields: readonly Field[] = [
+	['beat', 'b', 0],
+	['change', 'd', 0],
+	['easing', 'e', 0],
+	['usePrevious', 'p', 0]
+];
+
 export const basicEventFields: readonly Field[] = [
 	['beat', 'b', 0],
 	['type', 'et', 0],
 	['value', 'i', 0],
 	['floatValue', 'f', 1]
+];
+
+export const rotationEventFields: readonly Field[] = [
+	['beat', 'b', 0],
+	['late', 'e', 0],
+	['degrees', 'r', 0]
 ];
 
 export const filterFields: readonly Field[] = [

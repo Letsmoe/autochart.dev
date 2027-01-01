@@ -9,6 +9,9 @@ export interface ListedFile {
 	sha256: string;
 }
 
+/** Only needed for turning the player, so a first generation does not download them. */
+export const turningModels = ['turning_frames_int8.onnx', 'turning_steps_int8.onnx'];
+
 export async function listFiles(): Promise<ListedFile[]> {
 	const response = await fetch(`${directory}files.json`, { cache: 'no-cache' });
 	if (!response.ok) {

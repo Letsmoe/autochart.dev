@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
-import { skipIntroductions } from './editing';
+import { openTab, skipIntroductions, unfold } from './editing';
 
 async function openLevel(page: Page): Promise<void> {
 	await page.goto('/editor');
@@ -61,4 +61,20 @@ test('open, close and move through the side panel, which is remembered', async (
 		expect(Number(panelBox?.y)).toBeLessThan(Number(barBox?.y));
 		expect(Number(barBox?.y) + Number(barBox?.height)).toBeCloseTo(844, -1);
 	});
+});
+
+test('fold the parts of a panel away, which is remembered', async ({ page }) => {
+	await skipIntroductions(page);
+	await openLevel(page);
+	await openTab(page, 'Difficulties');
+	const kind = page.getByLabel('Kind');
+	await expect(page.getByLabel('Note jump speed')).toBeVisible();
+	await expect(kind).toBeHidden();
+	await unfold(page, 'Add difficulties');
+	await expect(kind).toBeVisible();
+
+	await openLevel(page);
+	await expect(kind).toBeVisible();
+	await page.getByRole('region', { name: 'Add difficulties' }).locator('summary').click();
+	await expect(kind).toBeHidden();
 });

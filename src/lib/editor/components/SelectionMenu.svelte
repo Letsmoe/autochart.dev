@@ -2,6 +2,7 @@
 <script lang="ts">
 	import CopyIcon from 'phosphor-svelte/lib/CopyIcon';
 	import FlipHorizontalIcon from 'phosphor-svelte/lib/FlipHorizontalIcon';
+	import FlipVerticalIcon from 'phosphor-svelte/lib/FlipVerticalIcon';
 	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
 	import { ProgressBar, showToast } from '#lib/components/ui/index.ts';
 	import type { EditorState } from '../editorState.svelte';
@@ -9,8 +10,11 @@
 	import BarButton from './bar/BarButton.svelte';
 	import BarDivider from './bar/BarDivider.svelte';
 	import FloatingBar from './bar/FloatingBar.svelte';
+	import LaneActions from './LaneActions.svelte';
 	import LightActions from './LightActions.svelte';
 	import NoteActions from './NoteActions.svelte';
+	import OwnColor from './OwnColor.svelte';
+	import PropertyFields from './PropertyFields.svelte';
 	import SavePattern from './SavePattern.svelte';
 
 	interface Props {
@@ -67,15 +71,28 @@
 		{/if}
 		{#if editsNotes}
 			<NoteActions {editor} />
+			<OwnColor {editor} />
+			{#if editor.lane.isOffered}
+				<LaneActions {editor} />
+			{/if}
 		{:else}
 			<LightActions {editor} />
 		{/if}
+		<PropertyFields {editor} />
 		<BarButton
 			label="Mirror"
 			icon={FlipHorizontalIcon}
 			action="mirror"
 			onclick={() => editor.mirrorSelection()}
 		/>
+		{#if editsNotes}
+			<BarButton
+				label="Swap top and bottom"
+				icon={FlipVerticalIcon}
+				action="flip"
+				onclick={() => editor.flipSelection()}
+			/>
+		{/if}
 		<BarButton label="Copy" icon={CopyIcon} action="copy" onclick={copySelection} />
 		{#if editsNotes && rewriting}
 			<SavePattern {editor} />

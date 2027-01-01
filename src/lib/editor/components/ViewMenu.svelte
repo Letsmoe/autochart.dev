@@ -46,6 +46,7 @@
 	bind:this={menu}
 	bind:open
 	class="absolute top-3 right-3 text-sm"
+	data-tour="view-menu"
 	onwheel={(event) => event.stopPropagation()}
 >
 	<summary

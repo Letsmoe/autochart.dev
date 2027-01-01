@@ -3,6 +3,8 @@ import {
 	emptyBeatmap,
 	TempoMap,
 	type Beatmap,
+	type ColorBox,
+	type EventGroup,
 	type Level,
 	type LevelObject,
 	type Note
@@ -10,8 +12,17 @@ import {
 import { addDifficulty, takeOver } from './difficulties';
 import { History } from './history';
 import { applyEffect, type EffectRequest } from './lightEffects';
-import { brushOfValue, eventValue, highlightOf, trackEvents, tracksOf } from './lighting';
-import { copy, insert, mirror, move, paste, remove } from './operations';
+import {
+	brushOfValue,
+	eventValue,
+	highlightOf,
+	lookOfGroup,
+	newEvent,
+	painted,
+	trackEvents,
+	tracksOf
+} from './lighting';
+import { copy, flip, insert, mirror, move, moveToColumn, paste, remove } from './operations';
 import { playabilityHints } from './playability';
 import { estimateGrid, gridOf, halfJumpBeats, retime } from './tempoGrid';
 
@@ -72,6 +83,23 @@ describe('editing operations', () => {
 		expect(moved.beatmap.notes[1]).toBe(second);
 		expect(moved.beatmap.bombs).toBe(beatmap.bombs);
 		expect(moved.selection.has(moved.beatmap.notes[0])).toBe(true);
+	});
+
+	it('moves to a column and keeps several notes apart', () => {
+		const columns = (selection: Note[], column: number) =>
+			moveToColumn(beatmap, new Set(selection), column).beatmap.notes.map(({ x }) => x);
+		expect(columns([first], 3)).toEqual([3, 2]);
+		expect(columns([first, second], 0)).toEqual([0, 1]);
+		expect(columns([first, second], 3)).toEqual([2, 3]);
+		expect(moveToColumn(beatmap, new Set([first]), 1).beatmap).toBe(beatmap);
+	});
+
+	it('swaps top and bottom, which keeps the colour', () => {
+		const tilted = { ...note(1, 0, 0, 1, 6), angleOffset: 10 };
+		const low = { beat: 1, x: 0, y: 0, width: 1, height: 2, duration: 1 };
+		const edit = flip({ ...beatmapWith([tilted]), walls: [low] }, new Set([tilted, low]));
+		expect(edit.beatmap.notes).toEqual([{ ...tilted, y: 2, direction: 4, angleOffset: -10 }]);
+		expect(edit.beatmap.walls).toEqual([{ ...low, y: 3 }]);
 	});
 
 	it('mirrors place, colour and direction', () => {
@@ -153,6 +181,18 @@ describe('beat grid', () => {
 	});
 });
 
+describe('flipping what only Mapping Extensions knows', () => {
+	it.each([
+		['an arrow', 1030, 1150],
+		['one past half a turn', 1270, 1270],
+		['a turned dot', 2045, 2135]
+	])('mirrors %s from top to bottom', (_, direction, flippedDirection) => {
+		const precise = { ...note(1, 1.5, 4), direction };
+		const edit = flip(beatmapWith([precise]), new Set([precise]));
+		expect(edit.beatmap.notes[0]).toMatchObject({ x: 1.5, y: -2, direction: flippedDirection });
+	});
+});
+
 describe('playability hints', () => {
 	const tempo = new TempoMap(120);
 
@@ -209,6 +249,16 @@ describe('lighting', () => {
 		expect(beatmap.colorGroups.length).toBeGreaterThan(0);
 		expect(trackEvents(beatmap, tracks)[0].length).toBeGreaterThan(0);
 	});
+
+	it.each(['on', 'flash', 'fade'] as const)(
+		'keeps the brightness a group was given: %s',
+		(style) => {
+			const brush = { color: 1, style, brightness: 1 } as const;
+			const group = newEvent({ kind: 'group', name: 'Wings', group: 7 }, 1, brush, 0);
+			const next = painted(group, 'colorGroups', { brightness: 0.5 }) as EventGroup<ColorBox>;
+			expect(lookOfGroup(next)).toEqual({ ...brush, brightness: 0.5 });
+		}
+	);
 
 	it('knows which lights a track is about', () => {
 		const highlights = tracksOf('DefaultEnvironment').map((track) => highlightOf(track));

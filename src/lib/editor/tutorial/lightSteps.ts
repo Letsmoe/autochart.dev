@@ -6,7 +6,8 @@ import {
 	placedLight,
 	playedAndPaused,
 	pointedAtTwoLights,
-	selectedSeveral
+	selectedSeveral,
+	tiedSides
 } from './watches';
 
 const lights = { tab: 'edit', mode: 'lights' } as const;
@@ -39,10 +40,33 @@ export const lightSteps: TourStep[] = [
 		targets: ['timeline', 'light-brush', 'view'],
 		isBesideFirst: true,
 		text: [
-			'Click in a row right where you hear something, such as a drum in the blue wave. The light stays until the next one in the same row, so place an “Off” where it should end. Right-click removes a light.'
+			'Click in a row right where you hear something, such as a drum in the blue wave. The light stays until the next one in the same row, so place an “Off” where it should end. Right-click a light to delete it.'
 		],
 		prepare: { ...lights, clearSelection: true },
 		watch: placedLight
+	},
+	{
+		id: 'light-draw',
+		title: 'Draw a whole row',
+		targets: ['timeline', 'light-brush', 'view'],
+		isBesideFirst: true,
+		text: [
+			'Hold Alt and drag along a row: you get a light on every line of the grid. Alt and the mouse wheel over a light make it brighter or darker, and over a laser speed faster or slower.'
+		],
+		prepare: { ...lights, clearSelection: true },
+		watch: placedLight
+	},
+	{
+		id: 'light-sides',
+		title: 'Left and right as one',
+		targets: ['light-rows', 'timeline'],
+		text: [
+			'With the two mirrored shapes, or ',
+			{ action: 'tieSides' },
+			', whatever you do to a light on the left also happens on the right. The eye next to it hides rows you don’t need right now.'
+		],
+		prepare: lights,
+		watch: tiedSides
 	},
 	{
 		id: 'light-values',
@@ -63,7 +87,7 @@ export const lightSteps: TourStep[] = [
 			{ action: 'copy' },
 			' and paste ',
 			{ action: 'paste' },
-			' them into the next chorus. No idea for a part? “Regenerate” ',
+			' them where the pointer is. No idea for a part? “Regenerate” ',
 			{ action: 'regenerate' },
 			' writes new lights for it.'
 		],

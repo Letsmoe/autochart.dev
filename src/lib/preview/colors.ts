@@ -1,5 +1,12 @@
 /** The colours a difficulty is shown in: the level's own where it has them, else the stage's. */
-import type { Color, ColorScheme, Difficulty, LevelInfo } from '#lib/level/index.ts';
+import {
+	ownColorOf,
+	type Color,
+	type ColorScheme,
+	type Difficulty,
+	type LevelInfo,
+	type LevelObject
+} from '#lib/level/index.ts';
 import { stageSchemes } from './stageSchemes';
 
 /** All as CSS colours such as `#c81414`. */
@@ -42,6 +49,12 @@ export function cssColor(color: { r: number; g: number; b: number }): string {
 		return byte.toString(16).padStart(2, '0');
 	});
 	return `#${hex.join('')}`;
+}
+
+/** Of an object that has a colour of its own. */
+export function ownCssColor(object: LevelObject): string | undefined {
+	const color = ownColorOf(object);
+	return color && cssColor(color);
 }
 
 export function stageColors(environmentName: string): LevelColors {

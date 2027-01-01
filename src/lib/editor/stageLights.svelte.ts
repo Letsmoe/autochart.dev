@@ -1,7 +1,7 @@
 /** What becomes of the lights when another stage is chosen: carried over, made anew or left as they are. */
 /* eslint-disable svelte/prefer-svelte-reactivity -- the selection is replaced, never changed in place */
 import { showToast } from '#lib/components/ui/index.ts';
-import type { Difficulty, Level } from '#lib/level/index.ts';
+import { environmentOf, isRotating, type Difficulty, type Level } from '#lib/level/index.ts';
 import { songOf } from '#lib/preview/levelChoice.ts';
 import { hasLights, sameDifficulty, takeOver } from './difficulties';
 import type { EditorState } from './editorState.svelte';
@@ -10,10 +10,15 @@ import { lightsFit, withCarriedLights } from './lightTransfer';
 import { withStage } from './stageChoice';
 import { GenerationTask } from './task.svelte';
 
-/** The lights of one difficulty for all of them, so that the level keeps one light show. */
+function isOnStage(level: Level, environmentName: string): (difficulty: Difficulty) => boolean {
+	return (difficulty) => environmentOf(level.info, difficulty) === environmentName;
+}
+
+/** The lights of one difficulty for all in the same stage, so that the level keeps one light show. */
 function withLightsOf(level: Level, source: Difficulty): Level {
+	const isMeant = isOnStage(level, environmentOf(level.info, source));
 	return level.difficulties
-		.filter((difficulty) => difficulty !== source)
+		.filter((difficulty) => difficulty !== source && isMeant(difficulty))
 		.reduce(
 			(next, target) =>
 				takeOver(next, target, { source: level, sourceDifficulty: source, part: 'lights' }),
@@ -24,6 +29,8 @@ function withLightsOf(level: Level, source: Difficulty): Level {
 export class StageLights extends GenerationTask {
 	/** The stage the lights were made for, or empty if that is not known to be another one. */
 	private madeFor = $state('');
+	/** Whether that is the stage of the difficulties that turn the player, which have their own. */
+	private isOfRotating = $state(false);
 	/** The level before its lights were changed, to which undoing leads back. */
 	private before = $state.raw<{ level: Level; madeFor: string }>();
 
@@ -33,8 +40,11 @@ export class StageLights extends GenerationTask {
 
 	/** The stage the lights still belong to, if they do not fit the current one. */
 	get misfit(): string {
-		const { level, content } = this.editor;
+		const { level, content, difficulty } = this.editor;
 		const { origin } = this;
+		if (isRotating(difficulty) !== this.isOfRotating) {
+			return '';
+		}
 		if (origin === '' || lightsFit(origin, content.environmentName)) {
 			return '';
 		}
@@ -61,13 +71,18 @@ export class StageLights extends GenerationTask {
 	}
 
 	chooseStage(environmentName: string): void {
-		this.madeFor = this.origin || this.editor.content.environmentName;
-		this.editor.setLevel(withStage(this.editor.level, environmentName));
+		const { level, content, difficulty } = this.editor;
+		const isOfSame = isRotating(difficulty) === this.isOfRotating;
+		this.madeFor = (isOfSame && this.origin) || content.environmentName;
+		this.isOfRotating = isRotating(difficulty);
+		this.editor.setLevel(withStage(level, environmentName, difficulty));
 	}
 
 	carryOver(): void {
 		const { level, content } = this.editor;
-		this.setLit(withCarriedLights(level, this.origin, content.environmentName));
+		const { environmentName } = content;
+		const isMeant = isOnStage(level, environmentName);
+		this.setLit(withCarriedLights(level, this.origin, environmentName, isMeant));
 	}
 
 	/** Has the generator make lights for the current stage, for all difficulties. */

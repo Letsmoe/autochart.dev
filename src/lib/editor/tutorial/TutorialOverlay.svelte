@@ -61,8 +61,8 @@ The dimming takes no pointer input, so the whole editor stays usable.
 	);
 
 	function snapshot(): Snapshot {
-		const { notes, bombs, walls, basicEvents, colorGroups, boostEvents } =
-			editor.difficulty.beatmap;
+		const { beatmap } = editor.difficulty;
+		const { notes, bombs, walls, basicEvents, colorGroups, boostEvents } = beatmap;
 		const { show } = editor.elements;
 		return {
 			hoveredLight: editor.hoveredTrack?.name,
@@ -75,6 +75,14 @@ The dimming takes no pointer input, so the whole editor stays usable.
 			chosenElementCount: editor.elements.selectedIds.length,
 			stageName: editor.content.environmentName,
 			colors: JSON.stringify(editor.content.colors),
+			snap: editor.snap,
+			isLooping: editor.isLooping,
+			joinedCount: beatmap.arcs.length + beatmap.chains.length,
+			speedChangeCount: beatmap.jumpSpeedEvents.length,
+			isRotating: editor.lane.isOffered,
+			laneRotation: editor.lane.rotation,
+			isExtended: editor.placementGrid !== undefined,
+			hasTiedSides: editor.hasTiedSides,
 			playing: editor.playback.playing,
 			seconds: editor.playback.seconds,
 			tool: editor.tool,
@@ -89,6 +97,12 @@ The dimming takes no pointer input, so the whole editor stays usable.
 
 	function elementOf(target: string): HTMLElement | null {
 		return document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+	}
+
+	/** A part of a side panel may be folded away. */
+	function unfold(target: string): void {
+		const part = elementOf(target)?.querySelector<HTMLDetailsElement>(':scope > details');
+		if (part) part.open = true;
 	}
 
 	function spotOf(target: string): Box | undefined {
@@ -129,6 +143,8 @@ The dimming takes no pointer input, so the whole editor stays usable.
 		if (step !== entered) {
 			return;
 		}
+		entered.targets.forEach(unfold);
+		await tick();
 		const element = elementOf(entered.targets[0]);
 		if (element === null || element.getClientRects().length === 0) {
 			tour.skipStep();

@@ -83,6 +83,16 @@ export interface BpmEvent extends LevelObject {
 	beatsPerMinute: number;
 }
 
+/** Changes how fast notes fly at the player from then on. Only version 4 of the format has it. */
+export interface JumpSpeedEvent extends LevelObject {
+	/** Added to the difficulty's note jump speed. */
+	change: number;
+	/** How the speed gets there from the event before: -1 at once, otherwise one of `eased`. */
+	easing: number;
+	/** 1 keeps the speed of the event before. */
+	usePrevious: number;
+}
+
 export interface BasicEvent extends LevelObject {
 	type: number;
 	value: number;
@@ -91,6 +101,14 @@ export interface BasicEvent extends LevelObject {
 
 export interface BoostEvent extends LevelObject {
 	on: boolean;
+}
+
+/** Turns the side from which objects come, for all that follow. */
+export interface RotationEvent extends LevelObject {
+	/** 1 leaves out the objects of the same beat. */
+	late: number;
+	/** Clockwise, added to the turns before. */
+	degrees: number;
 }
 
 /**
@@ -176,6 +194,7 @@ export interface EventGroup<Box> extends LevelObject {
 
 export interface Beatmap {
 	bpmEvents: BpmEvent[];
+	jumpSpeedEvents: JumpSpeedEvent[];
 	notes: Note[];
 	bombs: Bomb[];
 	walls: Wall[];
@@ -183,6 +202,7 @@ export interface Beatmap {
 	chains: Chain[];
 	basicEvents: BasicEvent[];
 	boostEvents: BoostEvent[];
+	rotationEvents: RotationEvent[];
 	colorGroups: EventGroup<ColorBox>[];
 	rotationGroups: EventGroup<RotationBox>[];
 	translationGroups: EventGroup<TranslationBox>[];
@@ -259,6 +279,7 @@ export const difficultyNames = ['Easy', 'Normal', 'Hard', 'Expert', 'ExpertPlus'
 export function emptyBeatmap(): Beatmap {
 	return {
 		bpmEvents: [],
+		jumpSpeedEvents: [],
 		notes: [],
 		bombs: [],
 		walls: [],
@@ -266,6 +287,7 @@ export function emptyBeatmap(): Beatmap {
 		chains: [],
 		basicEvents: [],
 		boostEvents: [],
+		rotationEvents: [],
 		colorGroups: [],
 		rotationGroups: [],
 		translationGroups: [],

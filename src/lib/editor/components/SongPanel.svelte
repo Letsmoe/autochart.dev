@@ -3,10 +3,12 @@
 	import XIcon from 'phosphor-svelte/lib/XIcon';
 	import { Button, Field, showToast } from '#lib/components/ui/index.ts';
 	import type { LevelInfo } from '#lib/level/index.ts';
+	import { timeText } from '#lib/preview/levelChoice.ts';
 	import type { EditorState } from '../editorState.svelte';
 	import { sectionsOfSound, type Section } from '../media';
 	import { sectionsOf, withSections } from '../sections';
 	import { withCoverAndColors } from '../stageChoice';
+	import PanelSection from './PanelSection.svelte';
 
 	interface Props {
 		editor: EditorState;
@@ -100,85 +102,94 @@
 		{/if}
 		<Field label="Cover" type="file" accept="image/*" onchange={chooseCover} />
 	</div>
-	<div class="grid grid-cols-2 gap-2">
-		<Field
-			label="Tempo (BPM)"
-			type="number"
-			step="0.01"
-			value={editor.grid.beatsPerMinute}
-			onchange={(event: Event) => setGrid(Number(textOf(event)), editor.grid.firstBeatSeconds)}
-		/>
-		<Field
-			label="First beat (s)"
-			type="number"
-			step="0.005"
-			min="0"
-			value={editor.grid.firstBeatSeconds}
-			onchange={(event: Event) => setGrid(editor.grid.beatsPerMinute, Number(textOf(event)))}
-		/>
-	</div>
-	<p class="text-sm text-muted">
-		Correct these if the lines in the timeline don’t meet the beats you hear.
-	</p>
-	{#if editor.difficulty.beatmap.bpmEvents.length > 2}
-		<p class="text-sm text-muted">
-			This level changes its tempo; setting a grid here replaces those changes.
-		</p>
-	{/if}
-	<div class="grid grid-cols-2 gap-2">
-		<Field
-			label="Preview starts (s)"
-			type="number"
-			step="0.1"
-			min="0"
-			value={Math.round(editor.level.info.previewStartTime * 10) / 10}
-			onchange={(event: Event) =>
-				setInfo({ previewStartTime: Number(textOf(event)) }, 'previewStart')}
-		/>
-		<Button
-			size="small"
-			variant="secondary"
-			class="self-end"
-			onclick={() => setInfo({ previewStartTime: editor.playback.seconds }, 'previewStart')}
+	<div>
+		<PanelSection id="song-tempo" title="Tempo" note="{editor.grid.beatsPerMinute} BPM">
+			<div class="grid grid-cols-2 gap-2">
+				<Field
+					label="Tempo (BPM)"
+					type="number"
+					step="0.01"
+					value={editor.grid.beatsPerMinute}
+					onchange={(event: Event) => setGrid(Number(textOf(event)), editor.grid.firstBeatSeconds)}
+				/>
+				<Field
+					label="First beat (s)"
+					type="number"
+					step="0.005"
+					min="0"
+					value={editor.grid.firstBeatSeconds}
+					onchange={(event: Event) => setGrid(editor.grid.beatsPerMinute, Number(textOf(event)))}
+				/>
+			</div>
+			<p class="text-sm text-muted">
+				Correct these if the lines in the timeline don’t meet the beats you hear.
+			</p>
+			{#if editor.difficulty.beatmap.bpmEvents.length > 2}
+				<p class="text-sm text-muted">
+					This level changes its tempo; setting a grid here replaces those changes.
+				</p>
+			{/if}
+		</PanelSection>
+		<PanelSection
+			id="song-preview"
+			title="Start of the preview"
+			note={timeText(editor.level.info.previewStartTime)}
 		>
-			Use cursor
-		</Button>
-	</div>
-	<div class="border-t border-line pt-3">
-		<h3 class="mb-2 text-sm font-semibold">Sections</h3>
-		<ul class="flex flex-col gap-1">
-			{#each sections as section, index (index)}
-				<li class="flex items-center gap-1">
-					<input
-						class="control"
-						aria-label="Name of section {index + 1}"
-						value={section.name}
-						onchange={(event) =>
-							setSections(sections.with(index, { ...section, name: textOf(event) }))}
-					/>
-					<Button size="small" variant="ghost" onclick={() => markSection(index)}>Mark</Button>
-					<Button
-						size="small"
-						variant="ghost"
-						aria-label="Remove section {index + 1}"
-						onclick={() => setSections(sections.toSpliced(index, 1))}
-					>
-						<XIcon weight="bold" class="size-4" aria-hidden="true" />
-					</Button>
-				</li>
-			{/each}
-		</ul>
-		<div class="mt-2 flex flex-wrap gap-1">
-			<Button size="small" variant="secondary" onclick={addSection}>Add at cursor</Button>
-			{#if peaks}
+			<div class="grid grid-cols-2 gap-2">
+				<Field
+					label="Preview starts (s)"
+					type="number"
+					step="0.1"
+					min="0"
+					value={Math.round(editor.level.info.previewStartTime * 10) / 10}
+					onchange={(event: Event) =>
+						setInfo({ previewStartTime: Number(textOf(event)) }, 'previewStart')}
+				/>
 				<Button
 					size="small"
 					variant="secondary"
-					onclick={() => setSections(sectionsOfSound(peaks))}
+					class="self-end"
+					onclick={() => setInfo({ previewStartTime: editor.playback.seconds }, 'previewStart')}
 				>
-					Find from the sound
+					Use cursor
 				</Button>
-			{/if}
-		</div>
+			</div>
+		</PanelSection>
+		<PanelSection id="song-sections" title="Sections" note={String(sections.length || '')}>
+			<ul class="flex flex-col gap-1">
+				{#each sections as section, index (index)}
+					<li class="flex items-center gap-1">
+						<input
+							class="control"
+							aria-label="Name of section {index + 1}"
+							value={section.name}
+							onchange={(event) =>
+								setSections(sections.with(index, { ...section, name: textOf(event) }))}
+						/>
+						<Button size="small" variant="ghost" onclick={() => markSection(index)}>Mark</Button>
+						<Button
+							size="small"
+							variant="ghost"
+							aria-label="Remove section {index + 1}"
+							onclick={() => setSections(sections.toSpliced(index, 1))}
+						>
+							<XIcon weight="bold" class="size-4" aria-hidden="true" />
+						</Button>
+					</li>
+				{/each}
+			</ul>
+			<div class="flex flex-wrap gap-1">
+				<Button size="small" variant="secondary" onclick={addSection}>Add at cursor</Button>
+				{#if peaks}
+					<Button
+						size="small"
+						variant="secondary"
+						onclick={() => setSections(sectionsOfSound(peaks))}
+					>
+						Find from the sound
+					</Button>
+				{/if}
+			</div>
+		</PanelSection>
 	</div>
 </div>

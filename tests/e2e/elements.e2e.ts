@@ -5,7 +5,7 @@ import type { ElementShow, LightElement } from '../../src/lib/elements/model.ts'
 import { showOf } from '../../src/lib/elements/showFiles.ts';
 import { expect, test } from '../support/browserTest';
 import { createLevelUpload } from '../support/levelFixture';
-import { downloadedLevel, openTab, skipIntroductions } from './editing';
+import { downloadedLevel, openTab, skipIntroductions, unfold } from './editing';
 
 async function openLevel(page: Page, archive: Uint8Array): Promise<void> {
 	await page.goto('/editor');
@@ -279,6 +279,7 @@ test('recommend a saber for a level', async ({ page }) => {
 	const recommended = page.getByRole('region', { name: 'Recommended saber' });
 	const picker = page.getByRole('dialog', { name: 'Choose a saber' });
 
+	await unfold(page, 'Recommended saber');
 	await recommended.getByRole('button').click();
 	await picker.getByRole('button', { name: 'Helix' }).click();
 	await expect(picker).toBeHidden();

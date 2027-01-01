@@ -26,7 +26,7 @@ export function isInSpan(seconds: number, span: Span): boolean {
 }
 
 /** Some mods place notes outside the grid, which the generator does not know. */
-function isInGrid({ x, y, direction }: Note): boolean {
+export function isInGrid({ x, y, direction }: Note): boolean {
 	const isWhole = Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(direction);
 	const isInside = x >= 0 && x < columnCount && y >= 0 && y < rowCount;
 	return isWhole && isInside && direction >= 0 && direction <= 8;

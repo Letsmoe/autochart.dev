@@ -12,6 +12,8 @@
 	import { difficultyNames } from '#lib/level/index.ts';
 
 	interface Props {
+		/** Above the switches, where nothing else says what they are. */
+		title?: string;
 		/** Of the difficulties that are on, by name. */
 		densities: Record<string, number>;
 		/** The difficulties to choose from. */
@@ -21,6 +23,7 @@
 	}
 
 	let {
+		title = '',
 		densities = $bindable(),
 		available = difficultyNames,
 		withDensity = true
@@ -40,6 +43,9 @@
 </script>
 
 <div class="flex flex-col gap-3">
+	{#if title}
+		<p class="-mb-2 text-sm font-semibold">{title}</p>
+	{/if}
 	<div class="flex flex-wrap gap-2" role="group" aria-label="Difficulties">
 		{#each available as name (name)}
 			<Toggle
@@ -53,7 +59,7 @@
 	{#if withDensity}
 		{#each difficultiesIn(densities) as name (name)}
 			<Slider
-				label={titleOf(name)}
+				label="Notes in {titleOf(name)}"
 				{...densityScale}
 				format={densityLabel}
 				bind:value={

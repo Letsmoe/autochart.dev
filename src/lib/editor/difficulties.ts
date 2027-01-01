@@ -3,11 +3,14 @@ import {
 	customData,
 	difficultyNames,
 	emptyBeatmap,
+	environmentOf,
+	isRotating,
 	objectsOf,
 	recordOf,
 	seedKey,
 	seedOf,
 	TempoMap,
+	withEnvironmentFor,
 	withRecord,
 	type Beatmap,
 	type Difficulty,
@@ -15,6 +18,8 @@ import {
 	type LevelObject
 } from '#lib/level/index.ts';
 import { isInSpan, type Span } from './continuation';
+import { withAllowedLanes } from './laneEditing';
+import { withCarriedLights } from './lightTransfer';
 import { listNames, sortedByBeat, type ListName } from './operations';
 import { offsetAtTempo, snappedBeat } from './tempoGrid';
 
@@ -50,11 +55,11 @@ export function sameDifficulty(first: Difficulty, second: Difficulty): boolean {
 	return first.name === second.name && first.characteristic === second.characteristic;
 }
 
-/** The names of Standard that the level does not have yet. */
-export function missingNames(level: Level): string[] {
+/** The names that the level does not have yet. */
+export function missingNames(level: Level, characteristic = 'Standard'): string[] {
 	const taken = new Set(
 		level.difficulties
-			.filter((difficulty) => difficulty.characteristic === 'Standard')
+			.filter((difficulty) => difficulty.characteristic === characteristic)
 			.map((difficulty) => difficulty.name)
 	);
 	return difficultyNames.filter((name) => !taken.has(name));
@@ -68,14 +73,38 @@ function inOrder(difficulties: Difficulty[]): Difficulty[] {
 	);
 }
 
-/** A new Standard difficulty: empty, or with everything of another one. */
-export function addDifficulty(level: Level, name: string, source?: Difficulty): Level {
+/** Only some characteristics turn the player. Those have a stage of their own, with lights that fit. */
+function inCharacteristic(
+	level: Level,
+	source: Difficulty,
+	characteristic: string,
+	environmentIndex: number
+): Difficulty {
+	const beatmap = withAllowedLanes(source.beatmap, characteristic);
+	const same = { ...source, characteristic, beatmap };
+	if (isRotating(source) === isRotating(same)) {
+		return same;
+	}
+	const from = environmentOf(level.info, source);
+	const to = environmentOf(level.info, { environmentIndex });
+	const moved = { ...same, environmentIndex, beatmap: { ...beatmap, rotationEvents: [] } };
+	return withCarriedLights({ ...level, difficulties: [moved] }, from, to).difficulties[0];
+}
+
+/** A new difficulty: empty, or with everything of another one. */
+export function addDifficulty(
+	level: Level,
+	name: string,
+	source?: Difficulty,
+	characteristic = 'Standard'
+): Level {
+	const { level: staged, environmentIndex } = withEnvironmentFor(level, characteristic);
 	let added: Difficulty = {
-		characteristic: 'Standard',
+		characteristic,
 		name,
 		noteJumpSpeed: jumpSpeeds[name],
 		noteJumpOffset: 0,
-		environmentIndex: 0,
+		environmentIndex,
 		colorSchemeIndex: 0,
 		fileName: '',
 		unknown: {},
@@ -84,13 +113,13 @@ export function addDifficulty(level: Level, name: string, source?: Difficulty): 
 	const [model] = level.difficulties;
 	if (model !== undefined) {
 		added.beatmap.bpmEvents = model.beatmap.bpmEvents;
-		added.environmentIndex = model.environmentIndex;
 		added.colorSchemeIndex = model.colorSchemeIndex;
 	}
 	if (source !== undefined) {
-		added = { ...source, name, characteristic: 'Standard', fileName: '' };
+		const copied = inCharacteristic(staged, source, characteristic, environmentIndex);
+		added = { ...copied, name, fileName: '' };
 	}
-	return { ...level, difficulties: inOrder([...level.difficulties, added]) };
+	return { ...staged, difficulties: inOrder([...level.difficulties, added]) };
 }
 
 export function removeDifficulty(level: Level, difficulty: Difficulty): Level {
@@ -103,15 +132,19 @@ export function removeDifficulty(level: Level, difficulty: Difficulty): Level {
 export type Part = 'notes' | 'lights' | 'everything';
 
 const objectLists: ListName[] = ['notes', 'bombs', 'walls', 'arcs', 'chains'];
+/** Turns of the player are no objects: what is generated or selected anew comes from where they lead. */
+const replaceableLists = listNames.filter((name) => name !== 'rotationEvents');
 
 export function listsOfPart(part: Part): ListName[] {
 	if (part === 'notes') {
 		return objectLists;
 	}
 	if (part === 'lights') {
-		return listNames.filter((name) => !objectLists.includes(name));
+		return replaceableLists.filter(
+			(name) => !objectLists.includes(name) && name !== 'jumpSpeedEvents'
+		);
 	}
-	return listNames;
+	return replaceableLists;
 }
 
 type Timed = LevelObject & { tailBeat?: number; duration?: number };

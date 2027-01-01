@@ -4,7 +4,7 @@ import { send } from '#lib/components/site/siteRequest.ts';
 import { showToast } from '#lib/components/ui/index.ts';
 import type { HotkeyChoices } from '#lib/shared/hotkeys.ts';
 import { actions, type EditorCommands } from './actions';
-import { actionOfKey, assignKeys, keysOf } from './bindings';
+import { actionOfKey, assignKeys, keysOf, rivalsOf } from './bindings';
 import { keyLabel, keyOfPress, printedOn, type KeyboardLayout } from './keys';
 
 const choicesKey = 'editor-hotkeys';
@@ -56,7 +56,9 @@ export class Hotkeys {
 
 	/** Takes the key from the action that had it. Returns that action's name. */
 	assign(actionId: string, key: string): string | undefined {
-		const holder = actionOfKey(actions, this.choices, key);
+		const action = actions.find((candidate) => candidate.id === actionId);
+		if (action === undefined) return undefined;
+		const holder = actionOfKey(rivalsOf(actions, action), this.choices, key);
 		this.change(assignKeys(actions, this.choices, actionId, [key]));
 		if (holder === undefined || holder.id === actionId) return undefined;
 		return holder.label;
@@ -91,7 +93,7 @@ export class Hotkeys {
 		isOffered: (actionId: string) => boolean = () => true
 	): void {
 		this.learn(event);
-		const action = actionOfKey(actions, this.choices, keyOfPress(event));
+		const action = this.actionFor(keyOfPress(event), commands);
 		if (action === undefined || !isOffered(action.id)) return;
 		// A letter on its own is always text there, whatever the user assigned
 		const reachesFields = action.worksInFields && (event.ctrlKey || event.metaKey);
@@ -99,6 +101,14 @@ export class Hotkeys {
 		event.preventDefault();
 		const message = action.run(commands);
 		if (message) showToast(message);
+	}
+
+	/** What is for notes comes first while there is one to work on. */
+	private actionFor(key: string, { editor }: EditorCommands) {
+		const others = actions.filter((action) => !action.isForNotes);
+		if (!editor.hasTarget) return actionOfKey(others, this.choices, key);
+		const forNotes = actions.filter((action) => action.isForNotes);
+		return actionOfKey([...forNotes, ...others], this.choices, key);
 	}
 
 	private async load(): Promise<void> {

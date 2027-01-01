@@ -4,12 +4,20 @@
  */
 import {
 	columnCount,
+	mirroredPrecisely,
+	nearestRow,
+	roundedCells,
 	rowCount,
+	turnedPrecisely,
+	withOwnColor,
+	wallRowCount,
 	type Arc,
 	type Beatmap,
 	type Chain,
+	type Color,
 	type LevelObject
 } from '#lib/level/index.ts';
+import { withLanesCarried, withLanesMirrored, type Lane } from './laneEditing';
 
 export type ListName = Exclude<keyof Beatmap, 'unknown' | 'bpmEvents'>;
 
@@ -21,9 +29,11 @@ export const listNames: ListName[] = [
 	'chains',
 	'basicEvents',
 	'boostEvents',
+	'rotationEvents',
 	'colorGroups',
 	'rotationGroups',
-	'translationGroups'
+	'translationGroups',
+	'jumpSpeedEvents'
 ];
 
 /** The selected objects themselves. */
@@ -38,12 +48,12 @@ export interface Edit {
 export interface Clipping {
 	firstBeat: number;
 	lists: Partial<Record<ListName, LevelObject[]>>;
+	/** From where the objects come, if they are from a difficulty that turns. */
+	lanes?: Lane[];
 }
 
 type Change = (item: LevelObject, list: ListName) => LevelObject | undefined;
 
-/** Wall rows count from 0 to 4. */
-const wallRowCount = 5;
 const beatTolerance = 0.001;
 
 export function listOf(beatmap: Beatmap, name: ListName): LevelObject[] {
@@ -63,6 +73,7 @@ export function changeSelected(beatmap: Beatmap, selection: Selection, change: C
 	let result = beatmap;
 	const selected = new Set<LevelObject>();
 	const moved: [LevelObject, LevelObject | undefined][] = [];
+	const changes: [LevelObject, LevelObject | undefined][] = [];
 	for (const name of listNames) {
 		const items = listOf(result, name);
 		if (!items.some((item) => selection.has(item))) {
@@ -73,6 +84,7 @@ export function changeSelected(beatmap: Beatmap, selection: Selection, change: C
 				return [item];
 			}
 			const next = change(item, name);
+			changes.push([item, next]);
 			if (name === 'notes') {
 				moved.push([item, next]);
 			}
@@ -84,7 +96,8 @@ export function changeSelected(beatmap: Beatmap, selection: Selection, change: C
 		});
 		result = withList(result, name, sortedByBeat(changed));
 	}
-	return { beatmap: followNotes(result, moved, selected), selection: selected };
+	const followed = followNotes(result, moved, selected);
+	return { beatmap: withLanesCarried(beatmap, followed, changes), selection: selected };
 }
 
 interface NotePlace extends LevelObject {
@@ -94,7 +107,7 @@ interface NotePlace extends LevelObject {
 	direction: number;
 }
 
-function endKey(beat: number, color: number, x: number, y: number): string {
+export function endKey(beat: number, color: number, x: number, y: number): string {
 	return `${beat.toFixed(3)}/${color}/${x}/${y}`;
 }
 
@@ -167,8 +180,8 @@ function followingChains(
 		const { beat, x, y, color, direction } = head;
 		const tail = {
 			tailBeat: chain.tailBeat + beat - chain.beat,
-			tailX: chain.tailX + x - chain.x,
-			tailY: chain.tailY + y - chain.y
+			tailX: roundedCells(chain.tailX + x - chain.x),
+			tailY: nearestRow(chain.tailY + y - chain.y)
 		};
 		return [{ ...chain, beat, x, y, color, direction, ...tail }];
 	});
@@ -187,6 +200,16 @@ export function setValues(beatmap: Beatmap, selection: Selection, values: object
 	return changeSelected(beatmap, selection, (item) => ({ ...item, ...values }));
 }
 
+/** Undefined brings the usual colours back. Only notes and walls have colours of their own. */
+export function setOwnColor(beatmap: Beatmap, selection: Selection, color?: Color): Edit {
+	return changeSelected(beatmap, selection, (item, name) => {
+		if (name !== 'notes' && name !== 'walls') {
+			return item;
+		}
+		return withOwnColor(item, color);
+	});
+}
+
 function clamp(value: number, highest: number): number {
 	return Math.min(highest, Math.max(0, value));
 }
@@ -200,12 +223,22 @@ interface Placed extends LevelObject {
 	tailY?: number;
 }
 
-function shifted(
+/** Anywhere, as far as the files can hold it. */
+function freePlace(x: number, y: number, name: ListName): { x: number; y: number } {
+	if (name === 'walls') {
+		return { x: roundedCells(x), y: Math.max(0, roundedCells(y)) };
+	}
+	return { x: roundedCells(x), y: nearestRow(y) };
+}
+
+/** Moved by beats, columns and rows, within the game's grid unless `isFree`; its tail comes along. */
+export function shifted(
 	item: Placed,
 	name: ListName,
 	beats: number,
 	columns: number,
-	rows: number
+	rows: number,
+	isFree: boolean
 ): Placed {
 	const next: Placed = { ...item, beat: Math.max(0, item.beat + beats) };
 	if (next.tailBeat !== undefined) {
@@ -215,16 +248,20 @@ function shifted(
 		return next;
 	}
 	let highestX = columnCount - 1;
-	let highestY = rowCount - 1;
 	if (name === 'walls') {
 		highestX = columnCount - (item.width || 1);
-		highestY = wallRowCount - 1;
 	}
-	next.x = clamp(item.x + columns, highestX);
-	next.y = clamp(item.y + rows, highestY);
+	let place = {
+		x: clamp(item.x + columns, highestX),
+		y: clamp(item.y + rows, rowCount - 1)
+	};
+	if (isFree) {
+		place = freePlace(item.x + columns, item.y + rows, name);
+	}
+	Object.assign(next, place);
 	if (next.tailX !== undefined && next.tailY !== undefined) {
-		next.tailX += next.x - item.x;
-		next.tailY += next.y - item.y;
+		next.tailX = roundedCells(next.tailX + place.x - item.x);
+		next.tailY = nearestRow(next.tailY + place.y - item.y);
 	}
 	return next;
 }
@@ -234,24 +271,71 @@ export function move(
 	selection: Selection,
 	beats: number,
 	columns: number,
-	rows: number
+	rows: number,
+	isFree = false
 ): Edit {
 	return changeSelected(beatmap, selection, (item, name) =>
-		shifted(item, name, beats, columns, rows)
+		shifted(item, name, beats, columns, rows, isFree)
 	);
+}
+
+/** Moves the selection as it is, so that its first column is this one or the last that leaves room for the rest. */
+export function moveToColumn(
+	beatmap: Beatmap,
+	selection: Selection,
+	column: number,
+	isFree = false
+): Edit {
+	const { notes, bombs, walls, arcs, chains } = beatmap;
+	const placed = [...notes, ...bombs, ...walls, ...arcs, ...chains].filter((item) =>
+		selection.has(item)
+	);
+	const first = Math.min(...placed.map((item) => item.x));
+	const last = Math.max(...placed.map((item) => item.x + ((item as Placed).width || 1) - 1));
+	let columns = Math.min(column, columnCount - 1 - (last - first)) - first;
+	if (isFree) {
+		columns = column - first;
+	}
+	if (placed.length === 0 || columns === 0) {
+		return { beatmap, selection };
+	}
+	return move(beatmap, selection, 0, columns, 0, isFree);
 }
 
 // Left and right of the cut directions swap; the others stay.
 const mirroredDirections = [0, 1, 3, 2, 5, 4, 7, 6, 8];
+// Up and down swap.
+const flippedDirections = [1, 0, 2, 3, 6, 7, 4, 5, 8];
+// Clockwise and counterclockwise swap.
+const mirroredAnchors = [0, 2, 1];
 // Left and right lasers and their speeds.
-const mirroredTypes: Record<number, number> = { 2: 3, 3: 2, 12: 13, 13: 12 };
+export const mirroredTypes: Record<number, number> = { 2: 3, 3: 2, 12: 13, 13: 12 };
 
 interface Mirrorable extends Placed {
 	color?: number;
 	direction?: number;
 	tailDirection?: number;
 	angleOffset?: number;
+	midAnchor?: number;
+	height?: number;
 	type?: number;
+}
+
+function mirroredDirection(direction: number): number {
+	const precise = mirroredPrecisely(direction);
+	if (precise !== undefined) {
+		return precise;
+	}
+	return mirroredDirections[direction];
+}
+
+/** Top and bottom are swapped by a mirror and half a turn. */
+function flippedDirection(direction: number): number {
+	const precise = mirroredPrecisely(direction);
+	if (precise !== undefined) {
+		return turnedPrecisely(precise, 180);
+	}
+	return flippedDirections[direction];
 }
 
 function mirrored(item: Mirrorable, name: ListName): Mirrorable {
@@ -266,27 +350,64 @@ function mirrored(item: Mirrorable, name: ListName): Mirrorable {
 	if (name === 'walls' && next.width !== undefined) {
 		width = next.width;
 	}
-	next.x = columnCount - width - next.x;
+	next.x = roundedCells(columnCount - width - next.x);
 	if (next.tailX !== undefined) {
-		next.tailX = columnCount - 1 - next.tailX;
+		next.tailX = roundedCells(columnCount - 1 - next.tailX);
 	}
 	if (next.color !== undefined) {
 		next.color = 1 - next.color;
 	}
-	if (next.direction !== undefined) {
-		next.direction = mirroredDirections[next.direction];
+	return { ...next, ...reflected(next, mirroredDirection) };
+}
+
+/** What any mirror does to the way something is cut. */
+function reflected(
+	item: Mirrorable,
+	directionOf: (direction: number) => number
+): Partial<Mirrorable> {
+	const next: Partial<Mirrorable> = {};
+	if (item.direction !== undefined) {
+		next.direction = directionOf(item.direction);
 	}
-	if (next.tailDirection !== undefined) {
-		next.tailDirection = mirroredDirections[next.tailDirection];
+	if (item.tailDirection !== undefined) {
+		next.tailDirection = directionOf(item.tailDirection);
 	}
-	if (next.angleOffset !== undefined) {
-		next.angleOffset = 0 - next.angleOffset;
+	if (item.angleOffset !== undefined) {
+		next.angleOffset = 0 - item.angleOffset;
+	}
+	if (item.midAnchor !== undefined) {
+		next.midAnchor = mirroredAnchors[item.midAnchor];
+	}
+	return next;
+}
+
+function flipped(item: Mirrorable, name: ListName): Mirrorable {
+	if (item.y === undefined) {
+		return item;
+	}
+	let highestY = rowCount - 1;
+	if (name === 'walls') {
+		highestY = wallRowCount - (item.height || 1);
+	}
+	let y = nearestRow(highestY - item.y);
+	if (name === 'walls') {
+		y = Math.max(0, y);
+	}
+	const next = { ...item, ...reflected(item, flippedDirection), y };
+	if (next.tailY !== undefined) {
+		next.tailY = nearestRow(highestY - next.tailY);
 	}
 	return next;
 }
 
 export function mirror(beatmap: Beatmap, selection: Selection): Edit {
-	return changeSelected(beatmap, selection, mirrored);
+	const edit = changeSelected(beatmap, selection, mirrored);
+	return { ...edit, beatmap: withLanesMirrored(beatmap, edit.beatmap, selection) };
+}
+
+/** Swaps top and bottom. Lights stay as they are. */
+export function flip(beatmap: Beatmap, selection: Selection): Edit {
+	return changeSelected(beatmap, selection, flipped);
 }
 
 export function copy(beatmap: Beatmap, selection: Selection): Clipping | undefined {
@@ -318,7 +439,7 @@ export function paste(beatmap: Beatmap, clipping: Clipping, beat: number): Edit 
 		if (items === undefined) {
 			continue;
 		}
-		const added = items.map((item) => shifted(item, name, beat - clipping.firstBeat, 0, 0));
+		const added = items.map((item) => shifted(item, name, beat - clipping.firstBeat, 0, 0, true));
 		const taken = new Set(added.map(placeKey));
 		const kept = listOf(result, name).filter((item) => !taken.has(placeKey(item)));
 		result = withList(result, name, sortedByBeat([...kept, ...added]));

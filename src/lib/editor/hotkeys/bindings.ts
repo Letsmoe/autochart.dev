@@ -5,6 +5,15 @@ import type { HotkeyChoices } from '#lib/shared/hotkeys.ts';
 export interface Bindable {
 	id: string;
 	keys: string[];
+	isForNotes?: boolean;
+}
+
+/** Those that cannot share a key with the action, which are the ones that work at the same time. */
+export function rivalsOf<Action extends Bindable>(
+	actions: readonly Action[],
+	{ isForNotes = false }: Bindable
+): Action[] {
+	return actions.filter((other) => (other.isForNotes || false) === isForNotes);
 }
 
 export function keysOf(action: Bindable, choices: HotkeyChoices): string[] {
@@ -30,14 +39,16 @@ function withKeys(action: Bindable, choices: HotkeyChoices, keys: string[]): Hot
 	return Object.fromEntries([...others, [action.id, keys]]);
 }
 
-/** Gives the action these keys alone, and takes them from every other action. */
+/** Gives the action these keys alone, and takes them from its rivals. */
 export function assignKeys(
 	actions: readonly Bindable[],
 	choices: HotkeyChoices,
 	id: string,
 	keys: string[]
 ): HotkeyChoices {
-	return actions.reduce((next, action) => {
+	const chosen = actions.find((action) => action.id === id);
+	if (chosen === undefined) return choices;
+	return rivalsOf(actions, chosen).reduce((next, action) => {
 		if (action.id === id) return withKeys(action, next, keys);
 		const current = keysOf(action, next);
 		const kept = current.filter((key) => !keys.includes(key));

@@ -2,6 +2,8 @@
  * A recorded play in the space of the preview, where z points towards the player and the rows have fixed heights.
  * For left-handed players the game mirrors the level; their play is mirrored back onto it.
  */
+import { ownCssColor } from './colors';
+import { recordedColumn, recordedRow, type Note } from '#lib/level/index.ts';
 import type {
 	Frame,
 	PlayEvent,
@@ -101,8 +103,12 @@ export class Replay {
 	private readonly lift: number;
 	private readonly cutSeconds = new Map<TimedNote, number>();
 
-	/** `notes` are those of the played difficulty, in time order. */
-	constructor(recording: Recording, notes: TimedNote[]) {
+	/** `notes` are those of the played difficulty, in time order, and `laneAt` their sides in degrees clockwise. */
+	constructor(
+		recording: Recording,
+		notes: TimedNote[],
+		private readonly laneAt: (beat: number) => number = () => 0
+	) {
 		this.frames = recording.frames;
 		let events = recording.events;
 		let recordedSabers: Record<Hand, number> = { left: 0, right: 1 };
@@ -112,7 +118,12 @@ export class Replay {
 			recordedSabers = { left: 1, right: 0 };
 		}
 		const clean = events.filter(({ kind, isLink }) => kind === 'cut' && !isLink);
-		this.lift = median(clean.map(({ y, cutPoint }) => cellHeight(y) - cutPoint[1]));
+		this.lift = median(
+			clean.map((event) => {
+				const { y } = this.noteOf(event, notes)?.note || event;
+				return cellHeight(y) - event.cutPoint[1];
+			})
+		);
 		const movementOf = (saber: number) => ({
 			at: (seconds: number) => this.saberAt(saber, seconds)
 		});
@@ -181,7 +192,7 @@ export class Replay {
 			if (timed === undefined) continue;
 			this.cutSeconds.set(timed, event.seconds);
 			const early = timed.seconds - event.seconds;
-			this.cuts[timed.hand].push({ ...this.cutOf(event, timed.hand), early });
+			this.cuts[timed.hand].push({ ...this.cutOf(event.seconds, timed), early });
 		}
 		for (const hand of hands) {
 			this.cuts[hand].sort((first, second) => first.seconds - second.seconds);
@@ -192,22 +203,32 @@ export class Replay {
 		const first = countUntil(notes, event.noteSeconds - sameNoteSeconds, (timed) => timed.seconds);
 		const end = countUntil(notes, event.noteSeconds + sameNoteSeconds, (timed) => timed.seconds);
 		return notes.slice(first, end).find(({ hand, note }) => {
-			return hand === handOf(event.color) && note.x === event.x && note.y === event.y;
+			const isSamePlace = this.columnOf(note) === event.x && recordedRow(note.y) === event.y;
+			return hand === handOf(event.color) && isSamePlace;
 		});
 	}
 
-	/** In the direction in which the end of the blade really went. */
-	private cutOf({ seconds, x, y }: PlayEvent, hand: Hand): Swing {
+	/** As the recording has it, after being mirrored back. */
+	private columnOf({ x }: Note): number {
+		if (this.side === 1) return recordedColumn(x);
+		return lastColumn - recordedColumn(lastColumn - x);
+	}
+
+	/** In the direction in which the end of the blade really went, as seen from the note's side. */
+	private cutOf(seconds: number, { hand, note }: TimedNote): Swing {
+		const turn = (this.laneAt(note.beat) * Math.PI) / 180;
 		const tipAt = (moment: number) => {
 			const { grip, blade } = this.movements[hand].at(moment);
-			return { x: grip.x + blade.x, y: grip.y + blade.y };
+			const [tipX, tipZ] = [grip.x + blade.x, grip.z + blade.z];
+			return { x: tipX * Math.cos(turn) + tipZ * Math.sin(turn), y: grip.y + blade.y };
 		};
 		const [from, to] = [tipAt(seconds - cutSpan.before), tipAt(seconds + cutSpan.after)];
 		const length = Math.max(1e-6, Math.hypot(to.x - from.x, to.y - from.y));
 		return {
 			seconds,
-			x: cellX(x),
-			y: cellHeight(y),
+			x: cellX(note.x),
+			y: cellHeight(note.y),
+			ownColor: ownCssColor(note),
 			cutX: (to.x - from.x) / length,
 			cutY: (to.y - from.y) / length,
 			isDot: false,

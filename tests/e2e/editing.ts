@@ -12,6 +12,14 @@ export async function openTab(page: Page, name: string): Promise<void> {
 	await tab.click();
 }
 
+/** The parts of a panel are folded away at first, and the browser remembers which ones are open. */
+export async function unfold(page: Page, name: string | RegExp): Promise<void> {
+	const details = page.getByRole('region', { name }).locator('> details');
+	await expect(details).toBeVisible();
+	if ((await details.getAttribute('open')) === null) await details.locator('> summary').click();
+	await expect(details).toHaveAttribute('open');
+}
+
 /** So that neither the welcome, the first tour nor the headset reminder lies over what a test uses. */
 export async function skipIntroductions(target: Page | BrowserContext): Promise<void> {
 	await target.addInitScript(() => {

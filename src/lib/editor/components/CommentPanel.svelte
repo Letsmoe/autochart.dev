@@ -89,7 +89,7 @@
 		const comment = { parentId: '', difficulty: shownKey, startSeconds, endSeconds, text };
 		if (!(await run(() => comments.add(comment)))) return;
 		text = '';
-		editor.span = undefined;
+		editor.clearSpan();
 	}
 
 	async function addAnswer({ first }: CommentThread): Promise<void> {

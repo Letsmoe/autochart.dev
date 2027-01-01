@@ -1,95 +1,66 @@
-<!-- @component The buttons of the floating bar that only notes, walls and chains have. -->
+<!-- @component The buttons of the floating bar that only notes, arcs and chains have. -->
 <script lang="ts">
+	import AngleIcon from 'phosphor-svelte/lib/AngleIcon';
 	import BezierCurveIcon from 'phosphor-svelte/lib/BezierCurveIcon';
 	import DotsThreeIcon from 'phosphor-svelte/lib/DotsThreeIcon';
-	import ResizeIcon from 'phosphor-svelte/lib/ResizeIcon';
-	import SlidersHorizontalIcon from 'phosphor-svelte/lib/SlidersHorizontalIcon';
 	import SwapIcon from 'phosphor-svelte/lib/SwapIcon';
-	import { Field } from '#lib/components/ui/index.ts';
+	import { Button, Field, showToast } from '#lib/components/ui/index.ts';
+	import { isPreciseDirection } from '#lib/level/index.ts';
 	import type { EditorState } from '../editorState.svelte';
+	import { turned } from '../flow';
 	import BarButton from './bar/BarButton.svelte';
 	import BarPopover from './bar/BarPopover.svelte';
+	import Kbd from './Kbd.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
 
-	const anyDirection = 8;
-
-	let beatmap = $derived(editor.difficulty.beatmap);
-	let notes = $derived(beatmap.notes.filter((note) => editor.selection.has(note)));
-	let walls = $derived(beatmap.walls.filter((wall) => editor.selection.has(wall)));
-	let chains = $derived(beatmap.chains.filter((chain) => editor.selection.has(chain)));
-	let hasColors = $derived(
-		notes.length + chains.length > 0 || beatmap.arcs.some((arc) => editor.selection.has(arc))
+	let notes = $derived(
+		editor.difficulty.beatmap.notes.filter((note) => editor.selection.has(note))
 	);
-	let isJoinable = $derived(notes.length === 2 && notes[0].color === notes[1].color);
-	let canBeChain = $derived(notes.length === 1 && notes[0].direction !== anyDirection);
+	/** Without the directions that only Mapping Extensions has. */
+	let angleOffset = $derived.by(() => {
+		const [first] = notes;
+		if (first !== undefined && isPreciseDirection(first.direction)) {
+			return turned(first, 0).angleOffset;
+		}
+		return first?.angleOffset;
+	});
 
-	/** Only asked while everything selected is of one kind, as other kinds have no such value. */
-	let onlyWalls = $derived(walls.length > 0 && walls.length === editor.selection.size);
-	let onlyChains = $derived(chains.length > 0 && chains.length === editor.selection.size);
+	function tell(message: string): void {
+		if (message) {
+			showToast(message);
+		}
+	}
 
-	function setNumber(key: string, event: Event): void {
-		const value = Number((event.currentTarget as HTMLInputElement).value);
-		if (value > 0) {
-			editor.setSelected({ [key]: value });
+	function setAngle(event: Event): void {
+		const { value, valueAsNumber } = event.currentTarget as HTMLInputElement;
+		if (value !== '') {
+			tell(editor.setAngleOffset(Math.min(180, Math.max(-180, Math.round(valueAsNumber)))));
 		}
 	}
 </script>
 
-{#if onlyWalls}
-	<BarPopover label="Size of the wall" icon={ResizeIcon}>
-		<div class="grid grid-cols-3 gap-2">
-			<Field
-				label="Beats"
-				type="number"
-				step="0.25"
-				min="0.05"
-				value={walls[0].duration}
-				onchange={(event: Event) => setNumber('duration', event)}
-			/>
-			<Field
-				label="Width"
-				type="number"
-				min="1"
-				max="4"
-				value={walls[0].width}
-				onchange={(event: Event) => setNumber('width', event)}
-			/>
-			<Field
-				label="Height"
-				type="number"
-				min="1"
-				max="5"
-				value={walls[0].height}
-				onchange={(event: Event) => setNumber('height', event)}
-			/>
-		</div>
-	</BarPopover>
-{/if}
-{#if onlyChains}
-	<BarPopover label="Shape of the chain" icon={SlidersHorizontalIcon}>
+{#if notes.length > 0}
+	<BarPopover label="Angle" icon={AngleIcon}>
 		<div class="grid grid-cols-2 gap-2">
-			<Field
-				label="Links"
-				type="number"
-				min="2"
-				max="30"
-				value={chains[0].slices}
-				onchange={(event: Event) => setNumber('slices', event)}
-			/>
-			<Field
-				label="Squish"
-				type="number"
-				step="0.05"
-				min="0.1"
-				max="2"
-				value={chains[0].squish}
-				onchange={(event: Event) => setNumber('squish', event)}
-			/>
+			<Button size="small" variant="secondary" onclick={() => tell(editor.turnNotes(15))}>
+				Left 15° <Kbd action="directionTurnLeft" plain />
+			</Button>
+			<Button size="small" variant="secondary" onclick={() => tell(editor.turnNotes(-15))}>
+				Right 15° <Kbd action="directionTurnRight" plain />
+			</Button>
 		</div>
+		<Field
+			label="Degrees left of the arrow’s direction"
+			type="number"
+			min="-180"
+			max="180"
+			value={angleOffset}
+			onchange={setAngle}
+		/>
 	</BarPopover>
 {/if}
-{#if hasColors}
+{#if editor.hasColors}
 	<BarButton
 		label="Swap colours"
 		icon={SwapIcon}
@@ -97,7 +68,7 @@
 		onclick={() => editor.swapColors()}
 	/>
 {/if}
-{#if isJoinable}
+{#if editor.canAddArc}
 	<BarButton
 		label="Join with an arc"
 		icon={BezierCurveIcon}
@@ -105,7 +76,7 @@
 		onclick={() => editor.addArc()}
 	/>
 {/if}
-{#if canBeChain}
+{#if editor.canAddChain}
 	<BarButton
 		label="Make a chain"
 		icon={DotsThreeIcon}

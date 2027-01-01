@@ -2,7 +2,7 @@
  * How notes travel, as the game moves them: they rush in from afar, then jump towards the player at the note jump
  * speed while rising from the floor to their row. The player stands at the origin and looks along negative z.
  */
-import { CutDirection } from '#lib/level/index.ts';
+import { CutDirection, isDot, isPreciseDirection, turnOf } from '#lib/level/index.ts';
 
 export const laneWidth = 0.6;
 /** Where along z a note is cut. */
@@ -10,7 +10,9 @@ export const hitZ = -1;
 const centerColumn = 1.5;
 const startHeight = 0.25;
 const rowHeights = [0.85, 1.4, 1.9];
-const rowSpacing = 0.525;
+/** Of the line on which Mapping Extensions puts all other rows, also those between two of the grid. */
+const lowestOtherRow = 0.9;
+export const rowSpacing = 0.5;
 
 const longestHalfJumpBeats = 4;
 const shortestHalfJumpBeats = 0.25;
@@ -66,11 +68,19 @@ export const directions: Direction[] = [
 ];
 
 export function directionOf(direction: number): Direction {
+	if (isPreciseDirection(direction) && !isDot(direction)) {
+		const turn = inRadians(turnOf(direction));
+		return { x: Math.sin(turn), y: -Math.cos(turn) };
+	}
 	const found = directions[direction];
 	if (found === undefined) {
 		return directions[CutDirection.any];
 	}
 	return found;
+}
+
+function inRadians(degrees: number): number {
+	return (degrees * Math.PI) / 180;
 }
 
 /** A place in the grid. */
@@ -83,11 +93,11 @@ export function cellX(column: number): number {
 	return (column - centerColumn) * laneWidth;
 }
 
-/** Height of a note's centre when it is cut. Rows outside the grid are spaced evenly. */
+/** Height of a note's centre when it is cut. */
 export function cellHeight(row: number): number {
 	const height = rowHeights[row];
 	if (height === undefined) {
-		return rowHeights[0] + row * rowSpacing;
+		return lowestOtherRow + row * rowSpacing;
 	}
 	return height;
 }
@@ -127,11 +137,6 @@ export function noteTurn(
 	secondsUntilHit: number,
 	jump: Jump
 ): number {
-	let turn = 0;
-	const cut = directionOf(direction);
-	if (cut.x !== 0 || cut.y !== 0) {
-		turn = cutTurn(cut);
-	}
-	turn += (angleOffset * Math.PI) / 180;
+	const turn = inRadians(turnOf(direction) + angleOffset);
 	return turn * smoothStep(jumpShare(secondsUntilHit, jump) / turnShareOfJump);
 }

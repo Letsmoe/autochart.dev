@@ -2,16 +2,20 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { Select, showToast } from '#lib/components/ui/index.ts';
+	import type { LevelObject } from '#lib/level/index.ts';
 	import { songOf } from '#lib/preview/levelChoice.ts';
 	import { snapChoices, type EditorState, type TimelineMode } from '../editorState.svelte';
 	import { commentAt, drawCommentMarks } from '../commentMarks';
 	import type { CommentThread } from '../commentThreads';
 	import type { Section } from '../media';
+	import { drawRotationMarks } from '../rotationMarks';
 	import { neighboursOf } from '../presence';
+	import { ObjectWheel } from '../objectWheel';
 	import type { Rewriting } from '../rewriting.svelte';
 	import { SongSpectrogram } from '../spectrogram/songSpectrogram.svelte';
 	import {
 		drawTimeline,
+		itemAt,
 		labelWidth,
 		secondsAtX,
 		spectrogramHeight,
@@ -29,11 +33,15 @@
 		type Drag,
 		type Point
 	} from '../timelinePointer';
+	import { timelineMenu, type MenuPlace } from '../timelineMenu';
 	import type { TimelineMarks } from '../versions/changeMarks';
+	import BeatDialog from './BeatDialog.svelte';
+	import ContextMenu from './ContextMenu.svelte';
 	import CueMenu from './CueMenu.svelte';
 	import IconButton from './IconButton.svelte';
 	import Kbd from './Kbd.svelte';
 	import SelectionMenu from './SelectionMenu.svelte';
+	import TrackChoice from './TrackChoice.svelte';
 
 	interface Props {
 		editor: EditorState;
@@ -103,10 +111,14 @@
 	let pressedAt: Point = { x: 0, y: 0 };
 	let moved = false;
 	let isOnComment = $state(false);
+	let isOnObject = $state(false);
+	let isHolding = $state(false);
+	let menuPlace = $state.raw<MenuPlace & Point>();
 	let ghost = $state.raw<PatternGhost>();
 	let lastEdgeStep = 0;
-	/** Undefined while the pointer is not on the canvas. */
-	let pointedX: number | undefined;
+	/** From the top of what is in sight. Undefined while the pointer is not on the canvas. */
+	let pointed: Point | undefined;
+	const objectWheel = new ObjectWheel();
 
 	let shownMode: TimelineMode = $derived.by(() => {
 		if (editor.elements.active) {
@@ -120,9 +132,9 @@
 			return cueModel(inTimeline, show, editor.content.colors);
 		}
 		if (shownMode === 'notes') {
-			return noteModel(editor.difficulty.beatmap, editor.content.colors);
+			return noteModel(editor.difficulty.beatmap, editor.content.colors, editor.columnSpan);
 		}
-		return lightModel(editor.difficulty.beatmap, editor.tracks, editor.content.colors);
+		return lightModel(editor.difficulty.beatmap, editor.shownTracks, editor.content.colors);
 	});
 	let song = $derived(songOf(editor.level));
 	let lanesTop = $derived.by(() => {
@@ -151,9 +163,6 @@
 	let height = $derived(Math.max(availableHeight, lanesTop + model.labels.length * laneHeight));
 	/** Neither while the selection is still being made nor while it runs away from under the bar. */
 	let isSettled = $derived(area === undefined && !editor.playback.playing);
-	let hasSelection = $derived(
-		editor.selection.size > 1 || (editor.selection.size === 1 && editor.selectedByHand)
-	);
 	let menu = $derived.by(() => {
 		if (isReadOnly) {
 			return undefined;
@@ -164,16 +173,28 @@
 		if (shownMode === 'elements' && isSettled && editor.elements.hasChosenCues) {
 			return 'cues';
 		}
-		if (shownMode !== 'elements' && isSettled && hasSelection) {
+		if (shownMode !== 'elements' && isSettled && editor.hasChosen) {
 			return 'selection';
 		}
 		return undefined;
 	});
+	let cursor = $derived.by(() => {
+		if (isHolding) {
+			return 'cursor-grabbing';
+		}
+		if (isOnComment) {
+			return 'cursor-pointer';
+		}
+		if (isOnObject) {
+			return 'cursor-grab';
+		}
+		return '';
+	});
 	/** Also set while the pointer is on the same thing in a panel. */
 	let hoveredLane = $derived.by(() => {
-		const { elements, hoveredTrack, tracks } = editor;
+		const { elements, hoveredTrack, shownTracks } = editor;
 		if (shownMode === 'lights') {
-			return tracks.findIndex((track) => track === hoveredTrack);
+			return shownTracks.findIndex((track) => track === hoveredTrack);
 		}
 		if (shownMode === 'elements' && elements.hoveredId !== undefined) {
 			// The first lane is the stage's
@@ -248,6 +269,7 @@
 			hoveredLane,
 			neighbours: neighboursOf(editor),
 			drawMarks: (target) => {
+				drawRotationMarks(target, view(), editor.difficulty.beatmap);
 				drawCommentMarks(target, view(), comments, chosenCommentId);
 				changeMarks?.(target, view());
 			},
@@ -264,7 +286,7 @@
 		}
 		const lane = Math.floor((y - lanesTop) / laneHeight);
 		if (shownMode === 'lights') {
-			editor.hoveredTrack = editor.tracks[lane];
+			editor.hoveredTrack = editor.shownTracks[lane];
 		}
 		if (shownMode === 'elements' && lane > 0) {
 			editor.elements.hoveredId = editor.elements.inTimeline[lane - 1]?.id;
@@ -277,23 +299,32 @@
 	}
 
 	function leavePointer(): void {
-		pointedX = undefined;
+		pointed = undefined;
 		clearHovered();
 	}
 
 	/** Asked for when it is needed, because the song also moves on under a resting pointer. */
 	function pointedSeconds(): number | undefined {
-		if (pointedX === undefined || pointedX < labelWidth) {
+		if (pointed === undefined || pointed.x < labelWidth) {
 			return undefined;
 		}
-		return secondsAtX(view(), pointedX);
+		return secondsAtX(view(), pointed.x);
+	}
+
+	function pointedObject(): LevelObject | undefined {
+		if (isReadOnly || shownMode === 'elements' || pointed === undefined) {
+			return undefined;
+		}
+		return objectAt({ x: pointed.x, y: pointed.y + scrollTop });
 	}
 
 	$effect(() => {
-		const pointed = editor;
-		pointed.pointedSeconds = pointedSeconds;
+		const shown = editor;
+		shown.pointedSeconds = pointedSeconds;
+		shown.pointers.add(pointedObject);
 		return () => {
-			pointed.pointedSeconds = () => undefined;
+			shown.pointedSeconds = () => undefined;
+			shown.pointers.delete(pointedObject);
 		};
 	});
 
@@ -303,7 +334,7 @@
 	});
 
 	/** Counted from the top of all lanes. */
-	function pointOf(event: PointerEvent): Point {
+	function pointOf(event: MouseEvent): Point {
 		const bounds = canvas.getBoundingClientRect();
 		return { x: event.clientX - bounds.left, y: event.clientY - bounds.top + scrollTop };
 	}
@@ -328,15 +359,17 @@
 			pressOn = pressToLook;
 		}
 		drag = pressOn(surroundings, pressedAt, event);
+		isHolding = drag?.isHolding === true;
 		canvas.setPointerCapture(event.pointerId);
 	}
 
 	function movePointer(event: PointerEvent): void {
 		const point = pointOf(event);
-		pointedX = point.x;
+		pointed = { x: point.x, y: point.y - scrollTop };
 		if (drag === undefined) {
 			pointAtLabel(point);
 			isOnComment = commentAt(view(), comments, point) !== undefined;
+			isOnObject = !isReadOnly && objectAt(point) !== undefined;
 			return;
 		}
 		moved = moved || Math.hypot(point.x - pressedAt.x, point.y - pressedAt.y) > dragThreshold;
@@ -348,6 +381,29 @@
 	function release(event: PointerEvent): void {
 		drag?.release(pointOf(event), moved);
 		drag = undefined;
+		isHolding = false;
+	}
+
+	function objectAt({ x, y }: Point): LevelObject | undefined {
+		if (x < labelWidth) {
+			return undefined;
+		}
+		return itemAt(view(), model, x, y)?.object;
+	}
+
+	function openMenu(event: MouseEvent): void {
+		event.preventDefault();
+		const point = pointOf(event);
+		if (isReadOnly || point.x < labelWidth) {
+			return;
+		}
+		const object = objectAt(point);
+		let beat = editor.snapped(editor.tempo.beat(secondsAtX(view(), point.x)));
+		if (object !== undefined) {
+			beat = object.beat;
+			editor.select(object, false);
+		}
+		menuPlace = { beat, object, x: event.clientX, y: event.clientY };
 	}
 
 	function beatUnder(event: DragEvent): number | undefined {
@@ -417,6 +473,9 @@
 
 	/** The wheel moves through the song; with Ctrl it zooms. Shift leaves it to scroll the lanes. */
 	function wheel(event: WheelEvent): void {
+		if (objectWheel.handle(editor, event, pointedObject())) {
+			return;
+		}
 		if (event.shiftKey) {
 			return;
 		}
@@ -470,7 +529,7 @@
 				{/if}
 			</div>
 		{/if}
-		<div class="flex items-center gap-1.5">
+		<div class="flex items-center gap-1.5" data-tour="grid">
 			<Select
 				label="Grid"
 				compact
@@ -498,10 +557,38 @@
 			aria-pressed={spectrogram.isShown}
 			onclick={() => spectrogram.toggle()}
 		/>
+		<IconButton
+			icon="repeat"
+			label="Repeat the marked span"
+			action="loop"
+			aria-pressed={editor.loop !== undefined}
+			onclick={() => editor.toggleLoop()}
+		/>
+		{#if shownMode === 'lights'}
+			<div class="flex items-center gap-x-5" data-tour="light-rows">
+				<TrackChoice {editor} />
+				{#if !isReadOnly}
+					<IconButton
+						icon="sides"
+						label="Edit left and right lights as one"
+						action="tieSides"
+						aria-pressed={editor.hasTiedSides}
+						onclick={() => (editor.hasTiedSides = !editor.hasTiedSides)}
+					/>
+				{/if}
+			</div>
+		{/if}
 		{#if !isReadOnly}
+			<IconButton
+				icon="select"
+				label="Select certain beats"
+				action="selectBeats"
+				onclick={() => (editor.asked = 'range')}
+				data-tour="select-beats"
+			/>
 			<IconButton icon="paste" label="Paste at the cursor" action="paste" onclick={pasteCopied} />
 			<span class="ml-auto hidden text-muted xl:inline">
-				Drag to select, Shift-drag the ruler to mark a span
+				Drag to select, right-click for more
 			</span>
 			<span
 				class={[
@@ -527,7 +614,7 @@
 				bind:this={canvas}
 				style:width="{width}px"
 				style:height="{availableHeight}px"
-				class={['sticky top-0 block touch-none select-none', isOnComment && 'cursor-pointer']}
+				class={['sticky top-0 block touch-none select-none', cursor]}
 				aria-label="Timeline of the level"
 				onpointerdown={press}
 				onmousedown={preventAutoscroll}
@@ -537,8 +624,19 @@
 				ondragover={dragPatternOver}
 				ondragleave={() => (ghost = undefined)}
 				ondrop={dropPattern}
-				oncontextmenu={(event) => event.preventDefault()}
+				oncontextmenu={openMenu}
 			></canvas>
 		</div>
 	</div>
 </section>
+
+{#if menuPlace}
+	<ContextMenu
+		label="Timeline"
+		groups={timelineMenu(editor, menuPlace, rewriting)}
+		x={menuPlace.x}
+		y={menuPlace.y}
+		onclose={() => (menuPlace = undefined)}
+	/>
+{/if}
+<BeatDialog {editor} />

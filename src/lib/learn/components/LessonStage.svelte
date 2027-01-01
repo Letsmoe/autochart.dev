@@ -60,6 +60,7 @@
 		seconds={editor.playback.seconds}
 		playing={editor.playback.playing}
 		cameraMode="player"
+		chosen={editor.selection}
 		quality={quality as Quality}
 		editing={placing}
 		workLight={!editor.playback.playing && editor.mode === 'notes'}

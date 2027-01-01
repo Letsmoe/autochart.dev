@@ -1,5 +1,6 @@
 /** Walls and bombs: never a trap, never pointless. */
-import { CutDirection, type Bomb, type Note, type Wall } from '#lib/level/index.ts';
+import { isInSwing } from '#lib/editor/hints/bothHands.ts';
+import type { Wall } from '#lib/level/index.ts';
 import {
 	at,
 	beatText,
@@ -7,44 +8,15 @@ import {
 	handName,
 	secondsBetween,
 	type Finding,
-	type Rule,
-	type Work
+	type Rule
 } from './finding.ts';
-
-/** Where each cut moves the saber, as columns and rows. */
-const steps = [
-	[0, 1],
-	[0, -1],
-	[-1, 0],
-	[1, 0],
-	[-1, 1],
-	[1, 1],
-	[-1, -1],
-	[1, -1]
-];
-
-/** How long before and after its note a saber is still on its way. */
-const windUpSeconds = 0.2;
-const followSeconds = 0.35;
-
-/** Whether the bomb lies where the saber comes from or goes to around the note. */
-function isInSwing(work: Work, note: Note, bomb: Bomb): boolean {
-	const gap = secondsBetween(work, note.beat, bomb.beat);
-	if (note.direction === CutDirection.any || gap < -windUpSeconds || gap > followSeconds) {
-		return false;
-	}
-	let side = 1;
-	if (gap < 0) {
-		side = -1;
-	}
-	const [stepX, stepY] = steps[note.direction];
-	return bomb.x === note.x + stepX * side && bomb.y === note.y + stepY * side;
-}
 
 export const bombsClearOfSwings: Rule = (work) => {
 	const { notes, bombs } = work.beatmap;
 	return bombs.flatMap((bomb) => {
-		const note = notes.find((candidate) => isInSwing(work, candidate, bomb));
+		const note = notes.find((candidate) =>
+			isInSwing(candidate, bomb, secondsBetween(work, candidate.beat, bomb.beat))
+		);
 		if (note === undefined) {
 			return [];
 		}

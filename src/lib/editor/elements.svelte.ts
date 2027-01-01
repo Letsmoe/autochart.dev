@@ -357,6 +357,12 @@ export class ElementEditing {
 		];
 	}
 
+	/** The cues that the timeline shows, from the first beat to just before the other. */
+	chooseCuesBetween(firstBeat: number, endBeat: number): void {
+		const cues = [...this.show.stage, ...this.inTimeline.flatMap(({ cues = [] }) => cues)];
+		this.chosenCues = new Set(cues.filter(({ beat }) => beat >= firstBeat && beat < endBeat));
+	}
+
 	private changeSelected(change: (thing: Thing) => Thing, joinKey = ''): string | void {
 		if (this.selected.length > 0) {
 			return this.set(withChanged(this.show, new Set(this.selectedIds), change), joinKey);

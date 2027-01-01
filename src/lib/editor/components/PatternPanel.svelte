@@ -10,6 +10,7 @@
 	import type { EditorState } from '../editorState.svelte';
 	import { placePattern, startPatternDrag } from '../patternDrag';
 	import PatternDialog from './PatternDialog.svelte';
+	import PanelSection from './PanelSection.svelte';
 	import SharedPatterns from './SharedPatterns.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
@@ -58,11 +59,7 @@
 	}
 </script>
 
-<section class="flex flex-col gap-3 border-t border-line pt-4" aria-label="Patterns">
-	<div class="flex items-center justify-between gap-2">
-		<h2 class="text-sm font-semibold text-muted">Patterns</h2>
-		<Toggle label="Mirrored" bind:checked={mirrored} class="px-3! py-1! text-base!" />
-	</div>
+<PanelSection id="patterns" title="Patterns">
 	<div role="group" aria-label="Shelf" class="grid grid-cols-3 rounded-lg bg-night/60 p-0.5">
 		{#each shelves as { id, label } (id)}
 			<button
@@ -75,6 +72,7 @@
 			</button>
 		{/each}
 	</div>
+	<Toggle label="Mirrored" bind:checked={mirrored} class="self-start px-3! py-1! text-base!" />
 	{#if shelf === 'shared'}
 		<SharedPatterns {store} />
 	{:else}
@@ -121,7 +119,7 @@
 			{/each}
 		</ul>
 	{/if}
-</section>
+</PanelSection>
 
 {#if edited}
 	<PatternDialog {store} pattern={edited} onclose={() => (edited = undefined)} />

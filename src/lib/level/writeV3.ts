@@ -6,9 +6,8 @@ import type { Beatmap, EventBox, EventGroup } from './model';
 export function writeV3(beatmap: Beatmap): JsonObject {
 	const list = (items: { beat: number }[], known: readonly fields.Field[]) =>
 		inBeatOrder(items).map((item) => fields.encodeFields(item, known));
-	return {
+	const file: JsonObject = {
 		// Keys of the format that the model has nothing for; values kept from a read file replace them.
-		rotationEvents: [],
 		waypoints: [],
 		basicEventTypesWithKeywords: { d: [] },
 		useNormalEventsAsCompatibleEvents: true,
@@ -25,6 +24,7 @@ export function writeV3(beatmap: Beatmap): JsonObject {
 			b: event.beat,
 			o: event.on
 		})),
+		rotationEvents: list(beatmap.rotationEvents, fields.rotationEventFields),
 		lightColorEventBoxGroups: groups(beatmap.colorGroups, (box) =>
 			boxJson(box, fields.colorBoxFields, 'e', fields.colorStepFields)
 		),
@@ -35,6 +35,12 @@ export function writeV3(beatmap: Beatmap): JsonObject {
 			boxJson(box, fields.rotationBoxFields, 'l', fields.translationStepFields)
 		)
 	};
+	if (beatmap.jumpSpeedEvents.length > 0) {
+		// Not of this version: the game passes over it, and this site reads it again
+		delete file.njsEventData;
+		file.njsEvents = list(beatmap.jumpSpeedEvents, fields.jumpSpeedFields);
+	}
+	return file;
 }
 
 function inBeatOrder<Item extends { beat: number }>(items: Item[]): Item[] {

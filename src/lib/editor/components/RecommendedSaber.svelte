@@ -6,6 +6,7 @@
 	import { ownSabers } from '#lib/sabers/ownSabers.ts';
 	import { publishedSaberTitle } from '#lib/sabers/saberCatalogue.svelte.ts';
 	import type { EditorState } from '../editorState.svelte';
+	import PanelSection from './PanelSection.svelte';
 
 	let { editor }: { editor: EditorState } = $props();
 
@@ -47,8 +48,7 @@
 	}
 </script>
 
-<section class="flex flex-col gap-1.5" aria-label="Recommended saber">
-	<h3 class="text-sm font-semibold">Recommended saber</h3>
+<PanelSection id="recommended-saber" title="Recommended saber" note={saber ? title : ''}>
 	<button
 		type="button"
 		class="glow flex cursor-pointer items-center gap-3 overflow-hidden rounded-lg border border-line bg-night/60 text-left hover:border-hand-right"
@@ -66,6 +66,6 @@
 			<span class="text-sm text-hand-right">{saber ? 'Change' : 'Choose a saber'}</span>
 		</span>
 	</button>
-</section>
+</PanelSection>
 
 <SaberPicker bind:open={choosing} chosen={saber} {colors} onchoose={recommend} />

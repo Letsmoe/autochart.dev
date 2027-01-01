@@ -2,7 +2,7 @@
  * The levels being edited, kept in the browser. Songs and covers are large and change seldom, so they are
  * kept apart, and so is what a list shows.
  */
-import { summarizeLevel, type Level } from '#lib/level/index.ts';
+import { summarizeLevel, withAllLists, type Level } from '#lib/level/index.ts';
 import type { LevelInProgress } from '#lib/shared/levelsInProgress.ts';
 import type { SongState } from './progressSong';
 import { smallCoverOf } from './smallCover';
@@ -142,7 +142,8 @@ export async function loadDraft(
 		if (summary === undefined || charts === undefined || files === undefined) {
 			return undefined;
 		}
-		return { ...summary, level: { ...charts, files } };
+		const difficulties = charts.difficulties.map(withAllLists);
+		return { ...summary, level: { ...charts, difficulties, files } };
 	});
 	if (draft !== undefined) {
 		storedFiles.set(id, draft.level.files);
